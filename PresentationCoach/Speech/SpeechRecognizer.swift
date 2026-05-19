@@ -34,6 +34,22 @@ final class SpeechRecognizer: ObservableObject {
     private let chunkDuration: Double = 5
     private var samplesPerChunk: Int { Int(sampleRate * chunkDuration) }
     private var transcribeTask: Task<Void, Never>?
+    
+    private let hallucinations: Set<String> = [
+        "[blank_audio]", "(buzzing)", "(typing)", "(music)", "(silence)",
+    ]
+
+    private func isHallucination(_ text: String) -> Bool {
+        let lowercased = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        // Exact match against known hallucinations
+        if hallucinations.contains(lowercased) { return true }
+        // Anything wrapped in brackets or parens with no real words
+        if lowercased.hasPrefix("[") || lowercased.hasPrefix("(") { return true }
+        // Too short to be real speech (single char, punctuation only)
+        let words = lowercased.split(separator: " ")
+        if words.count == 1 && lowercased.count <= 2 { return true }
+        return false
+    }
 
     // Change the parameter type to ModelVariant
     func loadModel(named modelVariant: ModelVariant = .largev3) async throws {
@@ -68,9 +84,15 @@ final class SpeechRecognizer: ObservableObject {
 
     func append(_ buffer: AVAudioPCMBuffer) {
         guard isRunning else { return }
-
         guard let channelData = buffer.floatChannelData?[0] else { return }
         let frames = Int(buffer.frameLength)
+
+        // Skip silent buffers before they accumulate
+        let rms = sqrt(
+            (0..<frames).reduce(0.0) { $0 + Double(channelData[$1] * channelData[$1]) } / Double(frames)
+        )
+        guard rms > 0.01 else { return }  // tune this threshold
+
         audioBuffer.append(contentsOf: UnsafeBufferPointer(start: channelData, count: frames))
         sampleRate = buffer.format.sampleRate
 
@@ -110,8 +132,10 @@ final class SpeechRecognizer: ObservableObject {
         transcribeTask = Task {
             do {
                 let options = DecodingOptions(
-                    verbose: false, language: "id",
-                    wordTimestamps: true
+                    verbose: false,
+                    language: "id",
+                    wordTimestamps: true,
+                    suppressBlank: true
                 )
 
                 let results = try await whisper.transcribe(
@@ -121,7 +145,7 @@ final class SpeechRecognizer: ObservableObject {
 
                 guard let result = results.first else { return }
                 let newText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !newText.isEmpty else { return }
+                guard !newText.isEmpty, !isHallucination(newText) else { return }
 
                 let segments: [WordSegment] = result.segments.flatMap { segment in
                     (segment.words ?? []).map { word in
