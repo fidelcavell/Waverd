@@ -1,18 +1,21 @@
 import AVFoundation
-internal import Combine
+import Combine
 import Foundation
-import Speech
+import WhisperKit
 
 enum SpeechError: LocalizedError {
     case notAuthorized
-    case recognizerUnavailable
+    case modelUnavailable
+    case modelLoadFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .notAuthorized:
-            return "Speech recognition permission is required for transcription and filler word detection."
-        case .recognizerUnavailable:
-            return "Speech recognition is not available for the current locale."
+            return "Microphone permission is required for transcription and filler word detection."
+        case .modelUnavailable:
+            return "WhisperKit model is not available on this device."
+        case .modelLoadFailed(let reason):
+            return "Failed to load speech model: \(reason)"
         }
     }
 }
@@ -20,79 +23,125 @@ enum SpeechError: LocalizedError {
 final class SpeechRecognizer: ObservableObject {
     @Published private(set) var transcript = ""
     @Published private(set) var wordSegments: [WordSegment] = []
+    @Published private(set) var isModelReady = false
     @Published private(set) var latestError: String?
 
-    private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
+    private var whisper: WhisperKit?
+    private(set) var isRunning = false
 
-    func start(locale: Locale = Locale(identifier: "id-ID")) async throws {
-        guard await requestAuthorization() else {
-            throw SpeechError.notAuthorized
+    private var audioBuffer: [Float] = []
+    private var sampleRate: Double = 16000
+    private let chunkDuration: Double = 5
+    private var samplesPerChunk: Int { Int(sampleRate * chunkDuration) }
+    private var transcribeTask: Task<Void, Never>?
+
+    // Change the parameter type to ModelVariant
+    func loadModel(named modelVariant: ModelVariant = .largev3) async throws {
+        guard !isModelReady else { return }
+        do {
+            // ModelVariant has a built-in description property that outputs the correct string
+            whisper = try await WhisperKit(model: modelVariant.description)
+            await MainActor.run { self.isModelReady = true }
+        } catch {
+            await MainActor.run { self.latestError = error.localizedDescription }
+            throw SpeechError.modelLoadFailed(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Start / Stop
+
+    func start() async throws {
+        guard !isRunning else { return }
+
+        // Load model if not ready yet
+        if !isModelReady {
+            try await loadModel()
         }
 
-        recognizer = SFSpeechRecognizer(locale: locale)
-        guard recognizer?.isAvailable == true else {
-            throw SpeechError.recognizerUnavailable
+        guard whisper != nil else {
+            throw SpeechError.modelUnavailable
         }
 
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-        if recognizer?.supportsOnDeviceRecognition == true {
-            request.requiresOnDeviceRecognition = false
-        }
-
-        self.request = request
-        task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
-            guard let self else { return }
-
-            if let result {
-                let transcript = result.bestTranscription.formattedString
-                let segments = result.bestTranscription.segments.map { segment in
-                    WordSegment(
-                        word: segment.substring,
-                        start: segment.timestamp,
-                        end: segment.timestamp + segment.duration,
-                        confidence: segment.confidence
-                    )
-                }
-
-                DispatchQueue.main.async {
-                    self.transcript = transcript
-                    self.wordSegments = segments
-                }
-            }
-
-            if let error {
-                DispatchQueue.main.async {
-                    self.latestError = error.localizedDescription
-                }
-            }
-        }
+        audioBuffer.removeAll()
+        isRunning = true  // set BEFORE returning so ViewModel can trust it
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
-        request?.append(buffer)
+        guard isRunning else { return }
+
+        guard let channelData = buffer.floatChannelData?[0] else { return }
+        let frames = Int(buffer.frameLength)
+        audioBuffer.append(contentsOf: UnsafeBufferPointer(start: channelData, count: frames))
+        sampleRate = buffer.format.sampleRate
+
+        if audioBuffer.count >= samplesPerChunk {
+            let chunk = audioBuffer
+            audioBuffer.removeAll()
+            scheduleTranscription(of: chunk)
+        }
     }
 
     func stop() {
-        task?.finish()
-        request?.endAudio()
-        task = nil
-        request = nil
+        isRunning = false
+        if !audioBuffer.isEmpty {
+            let remaining = audioBuffer
+            audioBuffer.removeAll()
+            scheduleTranscription(of: remaining)
+        }
     }
 
     func reset() {
-        transcript = ""
-        wordSegments = []
-        latestError = nil
+        transcribeTask?.cancel()
+        transcribeTask = nil
+        audioBuffer.removeAll()
+        isRunning = false
+        DispatchQueue.main.async {
+            self.transcript = ""
+            self.wordSegments = []
+            self.latestError = nil
+        }
     }
 
-    private func requestAuthorization() async -> Bool {
-        await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { status in
-                continuation.resume(returning: status == .authorized)
+    // MARK: - Transcription
+
+    private func scheduleTranscription(of samples: [Float]) {
+        guard let whisper else { return }
+
+        transcribeTask = Task {
+            do {
+                let options = DecodingOptions(
+                    verbose: false, language: "id",
+                    wordTimestamps: true
+                )
+
+                let results = try await whisper.transcribe(
+                    audioArray: samples,
+                    decodeOptions: options
+                )
+
+                guard let result = results.first else { return }
+                let newText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !newText.isEmpty else { return }
+
+                let segments: [WordSegment] = result.segments.flatMap { segment in
+                    (segment.words ?? []).map { word in
+                        WordSegment(
+                            word: word.word.trimmingCharacters(in: .whitespaces),
+                            start: Double(word.start),
+                            end: Double(word.end),
+                            confidence: Float(Double(word.probability))
+                        )
+                    }
+                }
+
+                await MainActor.run {
+                    self.transcript = self.transcript.isEmpty ? newText : self.transcript + " " + newText
+                    self.wordSegments.append(contentsOf: segments)
+                }
+            } catch {
+                await MainActor.run {
+                    self.latestError = error.localizedDescription
+                }
             }
         }
     }

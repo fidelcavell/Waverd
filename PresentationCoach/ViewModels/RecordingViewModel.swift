@@ -1,10 +1,11 @@
-internal import Combine
+import Combine
 import Foundation
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
     @Published var isRecording = false
     @Published var isStarting = false
+    @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
     @Published var wordSegments: [WordSegment] = []
@@ -50,14 +51,33 @@ final class RecordingViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    // MARK: - Model Preloading
+
+    /// Call this from .onAppear on your recording screen so the model is
+    /// ready before the user taps record. Shows isLoadingModel during download.
+    func preloadModel() async {
+        guard !speechRecognizer.isModelReady, !isLoadingModel else { return }
+        isLoadingModel = true
+        defer { isLoadingModel = false }
+        try? await speechRecognizer.loadModel()
+    }
+
+    // MARK: - Recording
+
     func startRecording() async {
         guard !isRecording, !isStarting else { return }
         isStarting = true
-        defer { isStarting = false }
 
         do {
             guard await AudioEngine.requestMicrophoneAccess() else {
                 throw AudioEngineError.microphoneDenied
+            }
+
+            // Load model if not preloaded yet — show loading state
+            if !speechRecognizer.isModelReady {
+                isLoadingModel = true
+                try await speechRecognizer.loadModel()
+                isLoadingModel = false
             }
 
             resetSessionState()
@@ -71,11 +91,16 @@ final class RecordingViewModel: ObservableObject {
             startDate = Date()
             try audioEngine.start()
             startElapsedTimer()
+
+            // Only flip isRecording AFTER everything succeeded
             isRecording = true
         } catch {
+            isLoadingModel = false
             stopRuntime()
             errorMessage = error.localizedDescription
         }
+
+        isStarting = false
     }
 
     func stopRecording() -> SpeechSession? {
@@ -97,6 +122,8 @@ final class RecordingViewModel: ObservableObject {
         return session.duration > 1 || !session.transcript.isEmpty ? session : nil
     }
 
+    // MARK: - Private
+
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
         elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -109,7 +136,6 @@ final class RecordingViewModel: ObservableObject {
 
     private func refreshNLP() {
         let filler = fillerDetector.analyze(transcript)
-
         analysis = AnalysisResult(
             fillerCount: filler.fillerCount,
             totalWords: filler.totalWords,

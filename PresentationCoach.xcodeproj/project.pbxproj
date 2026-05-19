@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B7B97A672FBC72CD0052DB1F /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = B7B97A662FBC72CD0052DB1F /* WhisperKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		B78BEC7E2FBC4B73006D4061 /* PresentationCoach.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PresentationCoach.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B7B97A672FBC72CD0052DB1F /* WhisperKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +38,7 @@
 			isa = PBXGroup;
 			children = (
 				B78BEC802FBC4B73006D4061 /* PresentationCoach */,
+				B7B97A652FBC72CD0052DB1F /* Frameworks */,
 				B78BEC7F2FBC4B73006D4061 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +49,13 @@
 				B78BEC7E2FBC4B73006D4061 /* PresentationCoach.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B7B97A652FBC72CD0052DB1F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -65,6 +78,7 @@
 			);
 			name = PresentationCoach;
 			packageProductDependencies = (
+				B7B97A662FBC72CD0052DB1F /* WhisperKit */,
 			);
 			productName = PresentationCoach;
 			productReference = B78BEC7E2FBC4B73006D4061 /* PresentationCoach.app */;
@@ -94,6 +108,9 @@
 			);
 			mainGroup = B78BEC752FBC4B73006D4061;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B7B97A642FBC72C40052DB1F /* XCRemoteSwiftPackageReference "WhisperKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B78BEC7F2FBC4B73006D4061 /* Products */;
 			projectDirPath = "";
@@ -357,6 +374,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B7B97A642FBC72C40052DB1F /* XCRemoteSwiftPackageReference "WhisperKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/WhisperKit";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B7B97A662FBC72CD0052DB1F /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B7B97A642FBC72C40052DB1F /* XCRemoteSwiftPackageReference "WhisperKit" */;
+			productName = WhisperKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B78BEC762FBC4B73006D4061 /* Project object */;
 }

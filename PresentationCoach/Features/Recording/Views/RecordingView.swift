@@ -12,6 +12,10 @@ struct RecordingView: View {
             TranscriptView(segments: vm.wordSegments, transcript: vm.transcript)
             coachingSummary
         }
+        .task {
+            // Preload Whisper model as soon as this screen appears
+            await vm.preloadModel()
+        }
         .alert(
             "SpeechCoach needs access",
             isPresented: Binding(
@@ -29,7 +33,7 @@ struct RecordingView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(vm.isRecording ? "Live coaching" : "Ready to coach")
+                    Text(vm.isRecording ? "Live coaching" : vm.isLoadingModel ? "Loading model..." : "Ready to coach")
                         .font(.title2.weight(.bold))
                     Text(durationText)
                         .font(.subheadline.monospacedDigit())
@@ -38,17 +42,29 @@ struct RecordingView: View {
 
                 Spacer()
 
-                Button {
-                    toggleRecording()
-                } label: {
-                    Image(systemName: vm.isRecording ? "stop.fill" : "mic.fill")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 54, height: 54)
-                        .background(vm.isRecording ? .red : .blue, in: Circle())
+                // Record button — shows spinner while model loads or starting
+                ZStack {
+                    if vm.isLoadingModel || vm.isStarting {
+                        ProgressView()
+                            .progressViewStyle(.circular)
+                            .tint(.white)
+                            .frame(width: 54, height: 54)
+                            .background(.gray, in: Circle())
+                    } else {
+                        Button {
+                            toggleRecording()
+                        } label: {
+                            Image(systemName: vm.isRecording ? "stop.fill" : "mic.fill")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 54, height: 54)
+                                .background(vm.isRecording ? .red : .blue, in: Circle())
+                        }
+                        .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
+                    }
                 }
-                .disabled(vm.isStarting)
-                .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
+                .animation(.easeInOut(duration: 0.2), value: vm.isLoadingModel)
+                .animation(.easeInOut(duration: 0.2), value: vm.isStarting)
             }
 
             HStack(spacing: 10) {

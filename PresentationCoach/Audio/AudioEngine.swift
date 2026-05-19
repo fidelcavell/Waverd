@@ -14,7 +14,9 @@ enum AudioEngineError: LocalizedError {
 
 final class AudioEngine {
     private let engine = AVAudioEngine()
-    private let bufferSize: AVAudioFrameCount = 2048
+    // WhisperKit works best with 16 kHz mono. We request it here so
+    // the buffers fed into SpeechRecognizer don't need resampling.
+    private let bufferSize: AVAudioFrameCount = 4096
 
     private var speechBufferHandler: ((AVAudioPCMBuffer) -> Void)?
 
@@ -34,6 +36,8 @@ final class AudioEngine {
         guard !engine.isRunning else { return }
 
         let session = AVAudioSession.sharedInstance()
+        // Use .measurement mode — disables AEC/AGC processing that can
+        // alter the raw audio signal before WhisperKit sees it.
         try session.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .defaultToSpeaker])
         try session.setActive(true)
 
