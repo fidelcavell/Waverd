@@ -26,7 +26,7 @@ final class SpeechRecognizer: ObservableObject {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
 
-    func start(locale: Locale = Locale(identifier: "en-US")) async throws {
+    func start(locale: Locale = Locale(identifier: "id-ID")) async throws {
         guard await requestAuthorization() else {
             throw SpeechError.notAuthorized
         }

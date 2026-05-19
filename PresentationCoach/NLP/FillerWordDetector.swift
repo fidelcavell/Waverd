@@ -13,8 +13,16 @@ struct FillerResult {
 
 struct FillerWordDetector {
     static let defaultFillers: Set<String> = [
-        "um", "uh", "erm", "like", "basically", "literally", "actually",
-        "right", "so", "okay", "well", "just", "really"
+        // Hesitation sounds
+        "eh", "ah", "oh", "um", "em", "hm",
+        // Common Indonesian fillers
+        "anu", "apa", "gitu", "gini", "kan", "dong", "deh", "sih",
+        "lho", "loh", "nah", "nih", "tuh", "yah", "ya", "ha",
+        // Discourse markers
+        "jadi", "terus", "tapi", "soalnya", "kayak", "kaya",
+        "basically", "literally", "actually", "pokoknya", "intinya",
+        // Informal
+        "udah", "udah", "gimana", "emang", "memang", "beneran"
     ]
     
     private let fillerSet: Set<String>
@@ -29,7 +37,7 @@ struct FillerWordDetector {
             fillerPhrases = normalized.filter { $0.contains(" ") }
         } else {
             fillerSet = Self.defaultFillers
-            fillerPhrases = ["you know", "i mean", "kind of", "sort of"]
+            fillerPhrases = ["ya kan", "gitu kan", "tau gak", "tau nggak", "gimana ya", "kayak gitu", "semacam itu", "dan lain lain", "dan sebagainya", "maksud saya", "maksud aku"]
         }
     }
     
