@@ -2,21 +2,26 @@ import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \SpeechSession.date, order: .reverse) private var sessions: [SpeechSession]
     @StateObject private var viewModel = RecordingViewModel()
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    RecordingView(vm: viewModel)
+            ZStack(alignment: .bottomTrailing) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Recent Sessions")
+                            .font(.title2.weight(.semibold))
 
-                    if !sessions.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Recent Sessions")
-                                .font(.title2.weight(.semibold))
-
+                        if sessions.isEmpty {
+                            ContentUnavailableView(
+                                "No Recent Sessions",
+                                systemImage: "text.badge.checkmark",
+                                description: Text("Record a session to see filler word results here.")
+                            )
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 48)
+                        } else {
                             ForEach(sessions) { session in
                                 NavigationLink {
                                     SessionView(session: session)
@@ -27,10 +32,30 @@ struct HomeView: View {
                             }
                         }
                     }
+                    .padding()
+                    .padding(.bottom, 88)
                 }
-                .padding()
+                .background(Color(.systemGroupedBackground))
+
+                NavigationLink {
+                    ScrollView {
+                        RecordingView(vm: viewModel)
+                            .padding()
+                    }
+                    .background(Color(.systemGroupedBackground))
+                    .navigationTitle("Record")
+                    .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    Image(systemName: "mic.fill")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 60, height: 60)
+                        .background(.blue, in: Circle())
+                        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                }
+                .padding(24)
+                .accessibilityLabel("Start recording")
             }
-            .background(Color(.systemGroupedBackground))
             .navigationTitle("PresentationCoach")
         }
     }
