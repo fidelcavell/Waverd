@@ -21,11 +21,7 @@ struct SessionView: View {
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(
-            session.date.formatted(
-                .dateTime.month().day().hour().minute()
-            )
-        )
+        .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 

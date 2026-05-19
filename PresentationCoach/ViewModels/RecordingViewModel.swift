@@ -1,6 +1,18 @@
 import Combine
 import Foundation
 
+struct RecordingLap: Identifiable, Equatable {
+    let id = UUID()
+    let index: Int
+    let startTime: TimeInterval
+    let endTime: TimeInterval
+    let fallbackTranscript: String
+
+    var duration: TimeInterval {
+        max(0, endTime - startTime)
+    }
+}
+
 @MainActor
 final class RecordingViewModel: ObservableObject {
     @Published var isRecording = false
@@ -9,6 +21,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
     @Published var wordSegments: [WordSegment] = []
+    @Published var laps: [RecordingLap] = []
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
 
@@ -19,6 +32,8 @@ final class RecordingViewModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
+    private var lapStartTime: TimeInterval = 0
+    private var lapTranscriptCheckpoint = ""
 
     init() {
         speechRecognizer.$transcript
@@ -53,13 +68,8 @@ final class RecordingViewModel: ObservableObject {
 
     // MARK: - Model Preloading
 
-    /// Call this from .onAppear on your recording screen so the model is
-    /// ready before the user taps record. Shows isLoadingModel during download.
+    /// WhisperKit is loaded only after recording stops so live capture stays lightweight.
     func preloadModel() async {
-        guard !speechRecognizer.isModelReady, !isLoadingModel else { return }
-        isLoadingModel = true
-        defer { isLoadingModel = false }
-        try? await speechRecognizer.loadModel()
     }
 
     // MARK: - Recording
@@ -71,13 +81,6 @@ final class RecordingViewModel: ObservableObject {
         do {
             guard await AudioEngine.requestMicrophoneAccess() else {
                 throw AudioEngineError.microphoneDenied
-            }
-
-            // Load model if not preloaded yet — show loading state
-            if !speechRecognizer.isModelReady {
-                isLoadingModel = true
-                try await speechRecognizer.loadModel()
-                isLoadingModel = false
             }
 
             resetSessionState()
@@ -96,30 +99,88 @@ final class RecordingViewModel: ObservableObject {
             isRecording = true
         } catch {
             isLoadingModel = false
-            stopRuntime()
+            await stopRuntime()
             errorMessage = error.localizedDescription
         }
 
         isStarting = false
     }
 
-    func stopRecording() -> SpeechSession? {
-        guard isRecording || isStarting else { return nil }
+    var activeTopicIndex: Int {
+        laps.count + 1
+    }
+
+    var currentLapElapsedTime: TimeInterval {
+        guard isRecording else { return 0 }
+        return max(0, elapsedTime - lapStartTime)
+    }
+
+    func addLap() {
+        guard isRecording, elapsedTime > lapStartTime else { return }
+
+        let lapTranscript = transcriptSuffix(from: lapTranscriptCheckpoint, to: transcript)
+        laps.append(
+            RecordingLap(
+                index: laps.count + 1,
+                startTime: lapStartTime,
+                endTime: elapsedTime,
+                fallbackTranscript: lapTranscript
+            )
+        )
+        lapStartTime = elapsedTime
+        lapTranscriptCheckpoint = transcript
+    }
+
+    func stopRecording() async -> [SpeechSession] {
+        guard isRecording || isStarting else { return [] }
         isRecording = false
-        isStarting = false
-        stopRuntime()
+        isStarting = true
+        isLoadingModel = true
+        let liveTranscriptBeforeFinalization = transcript
+        defer {
+            isStarting = false
+            isLoadingModel = false
+        }
+
+        await stopRuntime()
+        transcript = speechRecognizer.transcript
+        wordSegments = speechRecognizer.wordSegments
         refreshNLP()
 
-        let session = SpeechSession(
-            date: startDate ?? Date(),
-            duration: elapsedTime,
-            transcript: transcript,
-            fillerCount: analysis.fillerCount,
-            totalWords: analysis.totalWords,
-            fillerRatio: analysis.fillerRatio
+        let finishedTranscript = transcript
+        let finishedAnalysis = analysis
+        let finishedDuration = elapsedTime
+        let finishedStartDate = startDate ?? Date()
+
+        let masterSession = SpeechSession(
+            date: finishedStartDate,
+            title: "Master Recording",
+            kind: "master",
+            duration: finishedDuration,
+            transcript: finishedTranscript,
+            fillerCount: finishedAnalysis.fillerCount,
+            totalWords: finishedAnalysis.totalWords,
+            fillerRatio: finishedAnalysis.fillerRatio
         )
 
-        return session.duration > 1 || !session.transcript.isEmpty ? session : nil
+        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
+
+        var sessions = [masterSession]
+        let topicLaps = finalizedLaps(liveTranscriptBeforeFinalization: liveTranscriptBeforeFinalization)
+        sessions.append(contentsOf: topicSessions(
+            from: topicLaps,
+            masterID: masterSession.id,
+            startDate: finishedStartDate
+        ))
+
+        return sessions
+    }
+
+    func cancelRecording() async {
+        guard isRecording || isStarting else { return }
+        isRecording = false
+        isStarting = false
+        await stopRuntime()
     }
 
     // MARK: - Private
@@ -127,9 +188,9 @@ final class RecordingViewModel: ObservableObject {
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
         elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let startDate = self.startDate else { return }
-                self.elapsedTime = Date().timeIntervalSince(startDate)
+            Task { @MainActor [weak self] in
+                guard let viewModel = self, let startDate = viewModel.startDate else { return }
+                viewModel.elapsedTime = Date().timeIntervalSince(startDate)
             }
         }
     }
@@ -147,14 +208,87 @@ final class RecordingViewModel: ObservableObject {
         elapsedTime = 0
         transcript = ""
         wordSegments = []
+        laps = []
+        lapStartTime = 0
+        lapTranscriptCheckpoint = ""
         analysis = AnalysisResult()
         speechRecognizer.reset()
     }
 
-    private func stopRuntime() {
+    private func stopRuntime() async {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         audioEngine.stop()
-        speechRecognizer.stop()
+        await speechRecognizer.stop()
+    }
+
+    private func finalizedLaps(liveTranscriptBeforeFinalization: String) -> [RecordingLap] {
+        guard !laps.isEmpty else { return [] }
+
+        var topicLaps = laps
+        if elapsedTime > lapStartTime {
+            topicLaps.append(
+                RecordingLap(
+                    index: topicLaps.count + 1,
+                    startTime: lapStartTime,
+                    endTime: elapsedTime,
+                    fallbackTranscript: transcriptSuffix(
+                        from: lapTranscriptCheckpoint,
+                        to: liveTranscriptBeforeFinalization
+                    )
+                )
+            )
+        }
+
+        return topicLaps
+    }
+
+    private func topicSessions(
+        from topicLaps: [RecordingLap],
+        masterID: UUID,
+        startDate: Date
+    ) -> [SpeechSession] {
+        topicLaps.compactMap { lap in
+            let topicTranscript = transcriptForLap(lap)
+            let topicAnalysis = fillerDetector.analyze(topicTranscript)
+            let topicDate = startDate.addingTimeInterval(lap.startTime)
+
+            guard lap.duration > 0.5 || !topicTranscript.isEmpty else { return nil }
+
+            return SpeechSession(
+                date: topicDate,
+                title: "Topic \(lap.index)",
+                kind: "topic",
+                parentID: masterID,
+                topicIndex: lap.index,
+                duration: lap.duration,
+                transcript: topicTranscript,
+                fillerCount: topicAnalysis.fillerCount,
+                totalWords: topicAnalysis.totalWords,
+                fillerRatio: topicAnalysis.fillerRatio
+            )
+        }
+    }
+
+    private func transcriptForLap(_ lap: RecordingLap) -> String {
+        let words = wordSegments
+            .filter { segment in
+                segment.end > lap.startTime && segment.start < lap.endTime
+            }
+            .map(\.word)
+
+        let finalTranscript = words.joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return finalTranscript.isEmpty ? lap.fallbackTranscript : finalTranscript
+    }
+
+    private func transcriptSuffix(from checkpoint: String, to fullTranscript: String) -> String {
+        if fullTranscript.hasPrefix(checkpoint) {
+            return String(fullTranscript.dropFirst(checkpoint.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        return fullTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

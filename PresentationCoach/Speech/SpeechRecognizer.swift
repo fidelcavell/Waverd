@@ -1,21 +1,28 @@
 import AVFoundation
 import Combine
 import Foundation
+import Speech
 import WhisperKit
 
 enum SpeechError: LocalizedError {
     case notAuthorized
     case modelUnavailable
     case modelLoadFailed(String)
+    case speechRecognizerUnavailable
+    case audioFileUnavailable
 
     var errorDescription: String? {
         switch self {
         case .notAuthorized:
-            return "Microphone permission is required for transcription and filler word detection."
+            return "Speech recognition permission is required for live transcription."
         case .modelUnavailable:
             return "WhisperKit model is not available on this device."
         case .modelLoadFailed(let reason):
             return "Failed to load speech model: \(reason)"
+        case .speechRecognizerUnavailable:
+            return "Speech recognition is not available for the selected language."
+        case .audioFileUnavailable:
+            return "No recording was captured for final transcription."
         }
     }
 }
@@ -29,12 +36,15 @@ final class SpeechRecognizer: ObservableObject {
     private var whisper: WhisperKit?
     private(set) var isRunning = false
 
-    private var audioBuffer: [Float] = []
-    private var sampleRate: Double = 16000
-    private let chunkDuration: Double = 5
-    private var samplesPerChunk: Int { Int(sampleRate * chunkDuration) }
-    private var transcribeTask: Task<Void, Never>?
-    
+    private let liveRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "id-ID"))
+    private var liveRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var liveTask: SFSpeechRecognitionTask?
+
+    private let sampleRate = Double(WhisperKit.sampleRate)
+    private lazy var finalAudioFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+    private var finalAudioFile: AVAudioFile?
+    private var finalAudioURL: URL?
+
     private let hallucinations: Set<String> = [
         "[blank_audio]", "(buzzing)", "(typing)", "(music)", "(silence)",
     ]
@@ -51,12 +61,18 @@ final class SpeechRecognizer: ObservableObject {
         return false
     }
 
-    // Change the parameter type to ModelVariant
-    func loadModel(named modelVariant: ModelVariant = .largev3) async throws {
+    static func requestSpeechAuthorization() async -> Bool {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { status in
+                continuation.resume(returning: status == .authorized)
+            }
+        }
+    }
+
+    func loadModel() async throws {
         guard !isModelReady else { return }
         do {
-            // ModelVariant has a built-in description property that outputs the correct string
-            whisper = try await WhisperKit(model: modelVariant.description)
+            whisper = try await WhisperKit(WhisperKitConfig(model: ModelVariant.medium.description))
             await MainActor.run { self.isModelReady = true }
         } catch {
             await MainActor.run { self.latestError = error.localizedDescription }
@@ -68,54 +84,54 @@ final class SpeechRecognizer: ObservableObject {
 
     func start() async throws {
         guard !isRunning else { return }
-
-        // Load model if not ready yet
-        if !isModelReady {
-            try await loadModel()
+        guard await Self.requestSpeechAuthorization() else {
+            throw SpeechError.notAuthorized
+        }
+        guard liveRecognizer != nil else {
+            throw SpeechError.speechRecognizerUnavailable
         }
 
-        guard whisper != nil else {
-            throw SpeechError.modelUnavailable
-        }
-
-        audioBuffer.removeAll()
-        isRunning = true  // set BEFORE returning so ViewModel can trust it
+        try prepareFinalAudioFile()
+        startLiveRecognition()
+        isRunning = true
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         guard isRunning else { return }
-        guard let channelData = buffer.floatChannelData?[0] else { return }
-        let frames = Int(buffer.frameLength)
+        liveRequest?.append(buffer)
 
-        // Skip silent buffers before they accumulate
-        let rms = sqrt(
-            (0..<frames).reduce(0.0) { $0 + Double(channelData[$1] * channelData[$1]) } / Double(frames)
-        )
-        guard rms > 0.01 else { return }  // tune this threshold
+        guard let normalizedBuffer = normalizedBuffer(from: buffer) else { return }
 
-        audioBuffer.append(contentsOf: UnsafeBufferPointer(start: channelData, count: frames))
-        sampleRate = buffer.format.sampleRate
-
-        if audioBuffer.count >= samplesPerChunk {
-            let chunk = audioBuffer
-            audioBuffer.removeAll()
-            scheduleTranscription(of: chunk)
+        do {
+            try finalAudioFile?.write(from: normalizedBuffer)
+        } catch {
+            Task { @MainActor in
+                self.latestError = error.localizedDescription
+            }
         }
     }
 
-    func stop() {
+    func stop() async {
         isRunning = false
-        if !audioBuffer.isEmpty {
-            let remaining = audioBuffer
-            audioBuffer.removeAll()
-            scheduleTranscription(of: remaining)
-        }
+        liveRequest?.endAudio()
+        liveTask?.finish()
+        liveRequest = nil
+        liveTask = nil
+        finalAudioFile = nil
+
+        guard let finalAudioURL else { return }
+        await transcribeFinalAudio(at: finalAudioURL)
     }
 
     func reset() {
-        transcribeTask?.cancel()
-        transcribeTask = nil
-        audioBuffer.removeAll()
+        liveTask?.cancel()
+        liveTask = nil
+        liveRequest = nil
+        finalAudioFile = nil
+        if let finalAudioURL {
+            try? FileManager.default.removeItem(at: finalAudioURL)
+        }
+        finalAudioURL = nil
         isRunning = false
         DispatchQueue.main.async {
             self.transcript = ""
@@ -126,27 +142,98 @@ final class SpeechRecognizer: ObservableObject {
 
     // MARK: - Transcription
 
-    private func scheduleTranscription(of samples: [Float]) {
-        guard let whisper else { return }
+    private func prepareFinalAudioFile() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PresentationCoach-\(UUID().uuidString)")
+            .appendingPathExtension("wav")
 
-        transcribeTask = Task {
-            do {
-                let options = DecodingOptions(
-                    verbose: false,
-                    language: "id",
-                    wordTimestamps: true,
-                    suppressBlank: true
-                )
+        finalAudioURL = url
+        finalAudioFile = try AVAudioFile(
+            forWriting: url,
+            settings: finalAudioFormat.settings,
+            commonFormat: finalAudioFormat.commonFormat,
+            interleaved: finalAudioFormat.isInterleaved
+        )
+    }
 
-                let results = try await whisper.transcribe(
-                    audioArray: samples,
-                    decodeOptions: options
-                )
+    private func startLiveRecognition() {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        liveRequest = request
 
-                guard let result = results.first else { return }
-                let newText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !newText.isEmpty, !isHallucination(newText) else { return }
+        liveTask = liveRecognizer?.recognitionTask(with: request) { [weak self] result, error in
+            guard let self else { return }
 
+            if let result, self.isRunning {
+                let liveText = result.bestTranscription.formattedString
+                Task { @MainActor in
+                    self.transcript = liveText
+                }
+            }
+
+            if let error, self.isRunning {
+                Task { @MainActor in
+                    self.latestError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func normalizedBuffer(from buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        var normalizedBuffer = buffer
+
+        if buffer.format.channelCount > 1,
+           let monoBuffer = AudioProcessor.convertToMono(buffer, mode: .sumChannels(nil)) {
+            normalizedBuffer = monoBuffer
+        }
+
+        if !normalizedBuffer.format.sampleRate.isEqual(to: sampleRate) || normalizedBuffer.format.channelCount != 1 {
+            guard let resampledBuffer = AudioProcessor.resampleAudio(
+                fromBuffer: normalizedBuffer,
+                toSampleRate: sampleRate,
+                channelCount: 1
+            ) else {
+                return nil
+            }
+            normalizedBuffer = resampledBuffer
+        }
+
+        return normalizedBuffer
+    }
+
+    private func transcribeFinalAudio(at url: URL) async {
+        defer {
+            try? FileManager.default.removeItem(at: url)
+            finalAudioURL = nil
+        }
+
+        do {
+            if whisper == nil {
+                try await loadModel()
+            }
+
+            guard let whisper else {
+                throw SpeechError.modelUnavailable
+            }
+
+            let options = DecodingOptions(
+                verbose: false,
+                language: "id",
+                wordTimestamps: true,
+                suppressBlank: true
+            )
+
+            let results = try await whisper.transcribe(
+                audioPath: url.path,
+                decodeOptions: options
+            )
+
+            guard let result = results.first else {
+                throw SpeechError.audioFileUnavailable
+            }
+
+            let finalText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !finalText.isEmpty, !isHallucination(finalText) {
                 let segments: [WordSegment] = result.segments.flatMap { segment in
                     (segment.words ?? []).map { word in
                         WordSegment(
@@ -159,14 +246,20 @@ final class SpeechRecognizer: ObservableObject {
                 }
 
                 await MainActor.run {
-                    self.transcript = self.transcript.isEmpty ? newText : self.transcript + " " + newText
-                    self.wordSegments.append(contentsOf: segments)
-                }
-            } catch {
-                await MainActor.run {
-                    self.latestError = error.localizedDescription
+                    self.transcript = finalText
+                    self.wordSegments = segments
                 }
             }
+        } catch {
+            await MainActor.run {
+                self.latestError = error.localizedDescription
+            }
+        }
+
+        await whisper?.unloadModels()
+        whisper = nil
+        await MainActor.run {
+            self.isModelReady = false
         }
     }
 }

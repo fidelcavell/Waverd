@@ -3,7 +3,6 @@ import SwiftUI
 
 struct HomeView: View {
     @Query(sort: \SpeechSession.date, order: .reverse) private var sessions: [SpeechSession]
-    @StateObject private var viewModel = RecordingViewModel()
 
     var body: some View {
         NavigationStack {
@@ -39,7 +38,7 @@ struct HomeView: View {
 
                 NavigationLink {
                     ScrollView {
-                        RecordingView(vm: viewModel)
+                        RecordingView()
                             .padding()
                     }
                     .background(Color(.systemGroupedBackground))
@@ -73,10 +72,13 @@ private struct SessionRow: View {
                 .background(.indigo, in: RoundedRectangle(cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(session.date, format: .dateTime.month().day().hour().minute())
+                Text(session.title)
                     .font(.headline)
-                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers - \(Int(session.fillerRatio * 100))%")
+                Text(session.date, format: .dateTime.month().day().hour().minute())
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers - \(Int(session.fillerRatio * 100))%")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }

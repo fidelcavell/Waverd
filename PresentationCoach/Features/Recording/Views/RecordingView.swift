@@ -3,14 +3,13 @@ import SwiftUI
 
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
-    @ObservedObject var vm: RecordingViewModel
+    @StateObject private var vm = RecordingViewModel()
+    @State private var savedSessions: [SpeechSession] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            header
-            LiveMetricsView(vm: vm)
-            TranscriptView(segments: vm.wordSegments, transcript: vm.transcript)
-            coachingSummary
+            stopwatch
+            lapList
         }
         .task {
             // Preload Whisper model as soon as this screen appears
@@ -29,137 +28,145 @@ struct RecordingView: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(vm.isRecording ? "Live coaching" : vm.isLoadingModel ? "Loading model..." : "Ready to coach")
-                        .font(.title2.weight(.bold))
-                    Text(durationText)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
+    private var stopwatch: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 6) {
+                Text(statusText)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
 
-                Spacer()
+                Text(stopwatchText(vm.elapsedTime))
+                    .font(.system(size: 56, weight: .semibold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
-                // Record button — shows spinner while model loads or starting
-                ZStack {
-                    if vm.isLoadingModel || vm.isStarting {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(.white)
-                            .frame(width: 54, height: 54)
-                            .background(.gray, in: Circle())
-                    } else {
-                        Button {
-                            toggleRecording()
-                        } label: {
-                            Image(systemName: vm.isRecording ? "stop.fill" : "mic.fill")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 54, height: 54)
-                                .background(vm.isRecording ? .red : .blue, in: Circle())
-                        }
-                        .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
-                    }
+                Text("Topic \(vm.activeTopicIndex)  \(stopwatchText(vm.currentLapElapsedTime))")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .opacity(vm.isRecording || !vm.laps.isEmpty ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 14) {
+                Button {
+                    vm.addLap()
+                } label: {
+                    Label("Lap", systemImage: "flag.fill")
+                        .frame(maxWidth: .infinity)
                 }
-                .animation(.easeInOut(duration: 0.2), value: vm.isLoadingModel)
-                .animation(.easeInOut(duration: 0.2), value: vm.isStarting)
+                .buttonStyle(.bordered)
+                .disabled(!vm.isRecording || vm.isLoadingModel || vm.isStarting)
+
+                Button {
+                    toggleRecording()
+                } label: {
+                    Label(vm.isRecording ? "Stop" : "Start", systemImage: vm.isRecording ? "stop.fill" : "mic.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(vm.isRecording ? .red : .blue)
+                .disabled(vm.isLoadingModel || vm.isStarting)
             }
 
-            HStack(spacing: 10) {
-                StatPill(title: "Fillers", value: "\(vm.analysis.fillerCount)", unit: "words")
-                StatPill(title: "Rate", value: "\(Int(vm.analysis.fillerRatio * 100))", unit: "%")
-                StatPill(title: "Total", value: "\(vm.analysis.totalWords)", unit: "words")
+            if vm.isLoadingModel || vm.isStarting {
+                ProgressView(vm.isLoadingModel ? "Finalizing" : "Starting")
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private var coachingSummary: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Filler Word Summary", systemImage: "text.badge.checkmark")
+    private var lapList: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Topics", systemImage: "flag")
                 .font(.headline)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                SignalTile(title: "Filler words", value: "\(vm.analysis.fillerCount)", tint: .red)
-                SignalTile(title: "Total words", value: "\(vm.analysis.totalWords)", tint: .blue)
+            if vm.laps.isEmpty {
+                Text(vm.isRecording ? "Tap Lap when a topic ends." : "Start recording to create topic laps.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if !vm.isRecording, !savedTopicSessions.isEmpty {
+                ForEach(savedTopicSessions) { session in
+                    NavigationLink {
+                        SessionView(session: session)
+                    } label: {
+                        HStack {
+                            Text(session.title)
+                                .font(.body.weight(.medium))
+                            Spacer()
+                            Text(stopwatchText(session.duration))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                ForEach(vm.laps) { lap in
+                    HStack {
+                        Text("Topic \(lap.index)")
+                            .font(.body.weight(.medium))
+                        Spacer()
+                        Text("\(stopwatchText(lap.startTime)) - \(stopwatchText(lap.endTime))")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
+                }
             }
         }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private var durationText: String {
-        let minutes = Int(vm.elapsedTime) / 60
-        let seconds = Int(vm.elapsedTime) % 60
-        return String(format: "%02d:%02d", minutes, seconds)
+    private var savedTopicSessions: [SpeechSession] {
+        savedSessions
+            .filter { $0.kind == "topic" }
+            .sorted { ($0.topicIndex ?? 0) < ($1.topicIndex ?? 0) }
+    }
+
+    private var statusText: String {
+        if vm.isLoadingModel { return "Finalizing with WhisperKit" }
+        if vm.isStarting { return "Starting" }
+        return vm.isRecording ? "Recording" : "Ready"
+    }
+
+    private func stopwatchText(_ time: TimeInterval) -> String {
+        let totalSeconds = Int(time)
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        let tenths = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
+        return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
     }
 
     private func toggleRecording() {
         if vm.isRecording {
-            if let session = vm.stopRecording() {
-                modelContext.insert(session)
+            Task { @MainActor in
+                let sessions = await vm.stopRecording()
+                savedSessions = sessions
+                for session in sessions {
+                    modelContext.insert(session)
+                }
                 try? modelContext.save()
             }
         } else {
-            Task {
+            Task { @MainActor in
+                savedSessions = []
                 await vm.startRecording()
             }
         }
     }
 }
 
-private struct StatPill: View {
-    let title: String
-    let value: String
-    let unit: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value)
-                    .font(.headline.monospacedDigit())
-                Text(unit)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-private struct SignalTile: View {
-    let title: String
-    let value: String
-    let tint: Color
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            Spacer()
-            Circle()
-                .fill(tint)
-                .frame(width: 10, height: 10)
-        }
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
 #Preview {
     ScrollView {
-        RecordingView(vm: RecordingViewModel())
+        RecordingView()
             .padding()
     }
 }

@@ -5,6 +5,10 @@ import SwiftData
 final class SpeechSession {
     var id: UUID = UUID()
     var date: Date = Date()
+    var title: String = "Master Recording"
+    var kind: String = "master"
+    var parentID: UUID?
+    var topicIndex: Int?
     var duration: TimeInterval = 0
     var transcript: String = ""
 
@@ -14,6 +18,10 @@ final class SpeechSession {
 
     init(
         date: Date = Date(),
+        title: String = "Master Recording",
+        kind: String = "master",
+        parentID: UUID? = nil,
+        topicIndex: Int? = nil,
         duration: TimeInterval = 0,
         transcript: String = "",
         fillerCount: Int = 0,
@@ -21,6 +29,10 @@ final class SpeechSession {
         fillerRatio: Double = 0
     ) {
         self.date = date
+        self.title = title
+        self.kind = kind
+        self.parentID = parentID
+        self.topicIndex = topicIndex
         self.duration = duration
         self.transcript = transcript
         self.fillerCount = fillerCount
