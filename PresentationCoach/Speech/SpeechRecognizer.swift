@@ -34,18 +34,18 @@ final class SpeechRecognizer: ObservableObject {
     private var finalAudioFile: AVAudioFile?
     private var finalAudioURL: URL?
 
-    private let hallucinations: Set<String> = [
-        "[blank_audio]", "(buzzing)", "(typing)", "(music)", "(silence)",
-    ]
-
-    private func isHallucination(_ text: String) -> Bool {
-        let lowercased = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        if hallucinations.contains(lowercased) { return true }
-        if lowercased.hasPrefix("[") || lowercased.hasPrefix("(") { return true }
-        let words = lowercased.split(separator: " ")
-        if words.count == 1 && lowercased.count <= 2 { return true }
-        return false
-    }
+//    private let hallucinations: Set<String> = [
+//        "[blank_audio]", "(buzzing)", "(typing)", "(music)", "(silence)",
+//    ]
+//
+//    private func isHallucination(_ text: String) -> Bool {
+//        let lowercased = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+//        if hallucinations.contains(lowercased) { return true }
+//        if lowercased.hasPrefix("[") || lowercased.hasPrefix("(") { return true }
+//        let words = lowercased.split(separator: " ")
+//        if words.count == 1 && lowercased.count <= 2 { return true }
+//        return false
+//    }
 
     // MARK: - Model Loading
 
@@ -170,7 +170,8 @@ final class SpeechRecognizer: ObservableObject {
             }
 
             let finalText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !finalText.isEmpty, !isHallucination(finalText) else { return }
+//            guard !finalText.isEmpty, !isHallucination(finalText) else { return }
+            guard !finalText.isEmpty else { return }
 
             let segments: [WordSegment] = result.segments.flatMap { segment in
                 (segment.words ?? []).map { word in
