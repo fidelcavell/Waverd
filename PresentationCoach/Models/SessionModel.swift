@@ -14,7 +14,6 @@ final class SpeechSession {
 
     var fillerCount: Int = 0
     var totalWords: Int = 0
-    var fillerRatio: Double = 0
 
     init(
         date: Date = Date(),
@@ -25,8 +24,7 @@ final class SpeechSession {
         duration: TimeInterval = 0,
         transcript: String = "",
         fillerCount: Int = 0,
-        totalWords: Int = 0,
-        fillerRatio: Double = 0
+        totalWords: Int = 0
     ) {
         self.date = date
         self.title = title
@@ -37,6 +35,5 @@ final class SpeechSession {
         self.transcript = transcript
         self.fillerCount = fillerCount
         self.totalWords = totalWords
-        self.fillerRatio = fillerRatio
     }
 }

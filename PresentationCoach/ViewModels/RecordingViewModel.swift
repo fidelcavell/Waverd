@@ -140,8 +140,7 @@ final class RecordingViewModel: ObservableObject {
             duration: finishedDuration,
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount,
-            totalWords: finishedAnalysis.totalWords,
-            fillerRatio: finishedAnalysis.fillerRatio
+            totalWords: finishedAnalysis.totalWords
         )
 
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
@@ -180,8 +179,7 @@ final class RecordingViewModel: ObservableObject {
         let filler = fillerDetector.analyze(transcript)
         analysis = AnalysisResult(
             fillerCount: filler.fillerCount,
-            totalWords: filler.totalWords,
-            fillerRatio: filler.fillerRatio
+            totalWords: filler.totalWords
         )
     }
 
@@ -241,8 +239,7 @@ final class RecordingViewModel: ObservableObject {
                 duration: lap.duration,
                 transcript: topicTranscript,
                 fillerCount: topicAnalysis.fillerCount,
-                totalWords: topicAnalysis.totalWords,
-                fillerRatio: topicAnalysis.fillerRatio
+                totalWords: topicAnalysis.totalWords
             )
         }
     }

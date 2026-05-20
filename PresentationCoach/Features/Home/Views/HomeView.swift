@@ -77,7 +77,7 @@ private struct SessionRow: View {
                 Text(session.date, format: .dateTime.month().day().hour().minute())
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers - \(Int(session.fillerRatio * 100))%")
+                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

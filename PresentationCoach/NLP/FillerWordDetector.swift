@@ -5,10 +5,6 @@ struct FillerResult {
     let fillerCount: Int
     let totalWords: Int
     let highlighted: [(word: String, isFiller: Bool)]
-
-    var fillerRatio: Double {
-        totalWords > 0 ? Double(fillerCount) / Double(totalWords) : 0
-    }
 }
 
 struct FillerWordDetector {

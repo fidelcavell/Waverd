@@ -26,10 +26,15 @@ struct SessionView: View {
     }
 
     private var summaryGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+        let columns = [
+            GridItem(.flexible()),
+            GridItem(.flexible()),
+            GridItem(.flexible())
+        ]
+        
+        return LazyVGrid(columns: columns, spacing: 10) {
             DetailMetric(title: "Duration", value: "\(Int(session.duration)) sec", color: .blue)
             DetailMetric(title: "Fillers", value: "\(session.fillerCount)", color: .red)
-            DetailMetric(title: "Filler rate", value: "\(Int(session.fillerRatio * 100))%", color: .orange)
             DetailMetric(title: "Total words", value: "\(session.totalWords)", color: .teal)
         }
     }
