@@ -16,7 +16,7 @@ struct RecordingView: View {
             await vm.preloadModel()
         }
         .alert(
-            "SpeechCoach needs access",
+            "Alert",
             isPresented: Binding(
                 get: { vm.errorMessage != nil },
                 set: { if !$0 { vm.errorMessage = nil } }

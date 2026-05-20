@@ -6,7 +6,6 @@ struct RecordingLap: Identifiable, Equatable {
     let index: Int
     let startTime: TimeInterval
     let endTime: TimeInterval
-    let fallbackTranscript: String
 
     var duration: TimeInterval {
         max(0, endTime - startTime)
@@ -33,43 +32,30 @@ final class RecordingViewModel: ObservableObject {
     private var elapsedTimer: Timer?
     private var startDate: Date?
     private var lapStartTime: TimeInterval = 0
-    private var lapTranscriptCheckpoint = ""
 
     init() {
-        speechRecognizer.$transcript
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] transcript in
-                Task { @MainActor in
-                    self?.transcript = transcript
-                    self?.refreshNLP()
-                }
-            }
-            .store(in: &cancellables)
-
-        speechRecognizer.$wordSegments
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] segments in
-                Task { @MainActor in
-                    self?.wordSegments = segments
-                }
-            }
-            .store(in: &cancellables)
-
+        // Only observe errors and final results — no live transcript sink needed
         speechRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] error in
-                Task { @MainActor in
-                    self?.errorMessage = error
-                }
+                self?.errorMessage = error
             }
             .store(in: &cancellables)
     }
 
     // MARK: - Model Preloading
 
-    /// WhisperKit is loaded only after recording stops so live capture stays lightweight.
+    /// Warm up WhisperKit while the user is on this screen so Stop → results is faster.
     func preloadModel() async {
+        guard !speechRecognizer.isModelReady else { return }
+        isLoadingModel = true
+        do {
+            try await speechRecognizer.loadModel()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoadingModel = false
     }
 
     // MARK: - Recording
@@ -84,7 +70,7 @@ final class RecordingViewModel: ObservableObject {
             }
 
             resetSessionState()
-            try await speechRecognizer.start()
+            try speechRecognizer.start()
 
             let recognizer = speechRecognizer
             audioEngine.setSpeechBufferHandler { [weak recognizer] buffer in
@@ -95,10 +81,8 @@ final class RecordingViewModel: ObservableObject {
             try audioEngine.start()
             startElapsedTimer()
 
-            // Only flip isRecording AFTER everything succeeded
             isRecording = true
         } catch {
-            isLoadingModel = false
             await stopRuntime()
             errorMessage = error.localizedDescription
         }
@@ -117,18 +101,14 @@ final class RecordingViewModel: ObservableObject {
 
     func addLap() {
         guard isRecording, elapsedTime > lapStartTime else { return }
-
-        let lapTranscript = transcriptSuffix(from: lapTranscriptCheckpoint, to: transcript)
         laps.append(
             RecordingLap(
                 index: laps.count + 1,
                 startTime: lapStartTime,
-                endTime: elapsedTime,
-                fallbackTranscript: lapTranscript
+                endTime: elapsedTime
             )
         )
         lapStartTime = elapsedTime
-        lapTranscriptCheckpoint = transcript
     }
 
     func stopRecording() async -> [SpeechSession] {
@@ -136,13 +116,14 @@ final class RecordingViewModel: ObservableObject {
         isRecording = false
         isStarting = true
         isLoadingModel = true
-        let liveTranscriptBeforeFinalization = transcript
         defer {
             isStarting = false
             isLoadingModel = false
         }
 
         await stopRuntime()
+
+        // Pull WhisperKit's final transcript and word segments
         transcript = speechRecognizer.transcript
         wordSegments = speechRecognizer.wordSegments
         refreshNLP()
@@ -166,7 +147,7 @@ final class RecordingViewModel: ObservableObject {
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
 
         var sessions = [masterSession]
-        let topicLaps = finalizedLaps(liveTranscriptBeforeFinalization: liveTranscriptBeforeFinalization)
+        let topicLaps = finalizedLaps()
         sessions.append(contentsOf: topicSessions(
             from: topicLaps,
             masterID: masterSession.id,
@@ -189,8 +170,8 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimer?.invalidate()
         elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let viewModel = self, let startDate = viewModel.startDate else { return }
-                viewModel.elapsedTime = Date().timeIntervalSince(startDate)
+                guard let self, let startDate = self.startDate else { return }
+                self.elapsedTime = Date().timeIntervalSince(startDate)
             }
         }
     }
@@ -210,7 +191,6 @@ final class RecordingViewModel: ObservableObject {
         wordSegments = []
         laps = []
         lapStartTime = 0
-        lapTranscriptCheckpoint = ""
         analysis = AnalysisResult()
         speechRecognizer.reset()
     }
@@ -222,7 +202,9 @@ final class RecordingViewModel: ObservableObject {
         await speechRecognizer.stop()
     }
 
-    private func finalizedLaps(liveTranscriptBeforeFinalization: String) -> [RecordingLap] {
+    /// Seals the current open lap (if any) and returns the complete lap list.
+    private func finalizedLaps() -> [RecordingLap] {
+        guard !laps.isEmpty || elapsedTime > lapStartTime else { return [] }
         guard !laps.isEmpty else { return [] }
 
         var topicLaps = laps
@@ -231,15 +213,10 @@ final class RecordingViewModel: ObservableObject {
                 RecordingLap(
                     index: topicLaps.count + 1,
                     startTime: lapStartTime,
-                    endTime: elapsedTime,
-                    fallbackTranscript: transcriptSuffix(
-                        from: lapTranscriptCheckpoint,
-                        to: liveTranscriptBeforeFinalization
-                    )
+                    endTime: elapsedTime
                 )
             )
         }
-
         return topicLaps
     }
 
@@ -271,24 +248,10 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func transcriptForLap(_ lap: RecordingLap) -> String {
-        let words = wordSegments
-            .filter { segment in
-                segment.end > lap.startTime && segment.start < lap.endTime
-            }
+        wordSegments
+            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
             .map(\.word)
-
-        let finalTranscript = words.joined(separator: " ")
+            .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return finalTranscript.isEmpty ? lap.fallbackTranscript : finalTranscript
-    }
-
-    private func transcriptSuffix(from checkpoint: String, to fullTranscript: String) -> String {
-        if fullTranscript.hasPrefix(checkpoint) {
-            return String(fullTranscript.dropFirst(checkpoint.count))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-
-        return fullTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
