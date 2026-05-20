@@ -2,7 +2,11 @@ import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    @Query(sort: \SpeechSession.date, order: .reverse) private var sessions: [SpeechSession]
+    @Query(
+        filter: #Predicate<SpeechSession> { $0.kind == "master" },
+        sort: \SpeechSession.date,
+        order: .reverse
+    ) private var sessions: [SpeechSession]
     @StateObject private var recordingVM = RecordingViewModel()
 
     var body: some View {

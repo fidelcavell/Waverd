@@ -1,7 +1,23 @@
+import SwiftData
 import SwiftUI
 
 struct SessionView: View {
     let session: SpeechSession
+
+    @Query private var topicSessions: [SpeechSession]
+
+    init(session: SpeechSession) {
+        self.session = session
+        let parentID = session.id
+        _topicSessions = Query(
+            filter: #Predicate<SpeechSession> {
+                $0.kind == "topic" && $0.parentID == parentID
+            },
+            sort: \SpeechSession.topicIndex
+        )
+    }
+
+    // MARK: - Highlighted transcript
 
     private var highlightedTranscript: AttributedString {
         let segments = session.highlightedSegments
@@ -22,26 +38,18 @@ struct SessionView: View {
         return attributed
     }
 
+    // MARK: - Body
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 summaryGrid
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Transcript", systemImage: "text.quote")
-                        .font(.headline)
-
-                    if session.transcript.isEmpty {
-                        Text("No transcript captured.")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        Text(highlightedTranscript)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                if !topicSessions.isEmpty {
+                    topicList
                 }
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+
+                transcriptCard
             }
             .padding()
         }
@@ -49,6 +57,8 @@ struct SessionView: View {
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    // MARK: - Summary grid
 
     private var summaryGrid: some View {
         let columns = [
@@ -63,7 +73,90 @@ struct SessionView: View {
             DetailMetric(title: "Total words", value: "\(session.totalWords)", color: .teal)
         }
     }
+
+    // MARK: - Topic list (master only)
+
+    private var topicList: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Topics", systemImage: "list.number")
+                .font(.headline)
+
+            ForEach(topicSessions) { topic in
+                NavigationLink {
+                    SessionView(session: topic)
+                } label: {
+                    TopicRow(session: topic)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+    }
+
+    // MARK: - Transcript card
+
+    private var transcriptCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Transcript", systemImage: "text.quote")
+                .font(.headline)
+
+            if session.transcript.isEmpty {
+                Text("No transcript captured.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(highlightedTranscript)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(14)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+    }
 }
+
+// MARK: - Topic row
+
+private struct TopicRow: View {
+    let session: SpeechSession
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(session.topicIndex ?? 0)")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(.orange, in: RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.title)
+                    .font(.headline)
+                Text("\(Int(session.duration)) sec · \(session.fillerCount) fillers · \(session.totalWords) words")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(10)
+        .background(
+            Color(.tertiarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+    }
+}
+
+// MARK: - Detail metric
 
 private struct DetailMetric: View {
     let title: String
