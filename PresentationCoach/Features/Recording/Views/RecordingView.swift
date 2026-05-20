@@ -3,8 +3,8 @@ import SwiftUI
 
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
-    @StateObject private var vm = RecordingViewModel()
     @State private var savedSessions: [SpeechSession] = []
+    @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -166,7 +166,7 @@ struct RecordingView: View {
 
 #Preview {
     ScrollView {
-        RecordingView()
+        RecordingView(vm: RecordingViewModel())
             .padding()
     }
 }

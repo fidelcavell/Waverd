@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Query(sort: \SpeechSession.date, order: .reverse) private var sessions: [SpeechSession]
+    @StateObject private var recordingVM = RecordingViewModel()
 
     var body: some View {
         NavigationStack {
@@ -38,7 +39,7 @@ struct HomeView: View {
 
                 NavigationLink {
                     ScrollView {
-                        RecordingView()
+                        RecordingView(vm: recordingVM)
                             .padding()
                     }
                     .background(Color(.systemGroupedBackground))
