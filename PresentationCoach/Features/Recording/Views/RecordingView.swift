@@ -79,10 +79,19 @@ struct RecordingView: View {
 
     private var lapList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Topics", systemImage: "flag")
-                .font(.headline)
+            Label(
+                showingMasterTranscript ? "Transcript" : "Topics",
+                systemImage: showingMasterTranscript ? "text.alignleft" : "flag"
+            )
+            .font(.headline)
 
-            if vm.laps.isEmpty {
+            if showingMasterTranscript, let master = savedMasterSession {
+                // No laps were used — show the full master transcript instead
+                Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
+                    .font(.body)
+                    .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if vm.laps.isEmpty {
                 Text(vm.isRecording ? "Tap Lap when a topic ends." : "Start recording to create topic laps.")
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -125,10 +134,23 @@ struct RecordingView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
     }
 
+    // MARK: - Computed Helpers
+
     private var savedTopicSessions: [SpeechSession] {
         savedSessions
             .filter { $0.kind == "topic" }
             .sorted { ($0.topicIndex ?? 0) < ($1.topicIndex ?? 0) }
+    }
+
+    private var savedMasterSession: SpeechSession? {
+        savedSessions.first { $0.kind == "master" }
+    }
+
+    /// True when recording has stopped, sessions were saved, but no topic laps were created.
+    private var showingMasterTranscript: Bool {
+        !vm.isRecording
+            && !savedSessions.isEmpty
+            && savedTopicSessions.isEmpty
     }
 
     private var statusText: String {
