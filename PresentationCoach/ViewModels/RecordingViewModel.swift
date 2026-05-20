@@ -28,13 +28,16 @@ final class RecordingViewModel: ObservableObject {
     private let speechRecognizer = SpeechRecognizer()
     private let fillerDetector = FillerWordDetector()
 
+    // Retained after stopRecording so the master session's segments are
+    // available without re-analyzing.
+    private var lastFillerResult: FillerResult?
+
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
     private var lapStartTime: TimeInterval = 0
 
     init() {
-        // Only observe errors and final results — no live transcript sink needed
         speechRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
@@ -46,7 +49,6 @@ final class RecordingViewModel: ObservableObject {
 
     // MARK: - Model Preloading
 
-    /// Warm up WhisperKit while the user is on this screen so Stop → results is faster.
     func preloadModel() async {
         guard !speechRecognizer.isModelReady else { return }
         isLoadingModel = true
@@ -123,7 +125,6 @@ final class RecordingViewModel: ObservableObject {
 
         await stopRuntime()
 
-        // Pull WhisperKit's final transcript and word segments
         transcript = speechRecognizer.transcript
         wordSegments = speechRecognizer.wordSegments
         refreshNLP()
@@ -132,6 +133,8 @@ final class RecordingViewModel: ObservableObject {
         let finishedAnalysis = analysis
         let finishedDuration = elapsedTime
         let finishedStartDate = startDate ?? Date()
+        // lastFillerResult is set by refreshNLP() above
+        let masterSegments = lastFillerResult.map(toHighlightedSegments) ?? []
 
         let masterSession = SpeechSession(
             date: finishedStartDate,
@@ -140,7 +143,8 @@ final class RecordingViewModel: ObservableObject {
             duration: finishedDuration,
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount,
-            totalWords: finishedAnalysis.totalWords
+            totalWords: finishedAnalysis.totalWords,
+            highlightedSegments: masterSegments
         )
 
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
@@ -176,10 +180,11 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func refreshNLP() {
-        let filler = fillerDetector.analyze(transcript)
+        let result = fillerDetector.analyze(transcript)
+        lastFillerResult = result
         analysis = AnalysisResult(
-            fillerCount: filler.fillerCount,
-            totalWords: filler.totalWords
+            fillerCount: result.fillerCount,
+            totalWords: result.totalWords
         )
     }
 
@@ -190,6 +195,7 @@ final class RecordingViewModel: ObservableObject {
         laps = []
         lapStartTime = 0
         analysis = AnalysisResult()
+        lastFillerResult = nil
         speechRecognizer.reset()
     }
 
@@ -200,7 +206,6 @@ final class RecordingViewModel: ObservableObject {
         await speechRecognizer.stop()
     }
 
-    /// Seals the current open lap (if any) and returns the complete lap list.
     private func finalizedLaps() -> [RecordingLap] {
         guard !laps.isEmpty || elapsedTime > lapStartTime else { return [] }
         guard !laps.isEmpty else { return [] }
@@ -225,7 +230,7 @@ final class RecordingViewModel: ObservableObject {
     ) -> [SpeechSession] {
         topicLaps.compactMap { lap in
             let topicTranscript = transcriptForLap(lap)
-            let topicAnalysis = fillerDetector.analyze(topicTranscript)
+            let topicResult = fillerDetector.analyze(topicTranscript)
             let topicDate = startDate.addingTimeInterval(lap.startTime)
 
             guard lap.duration > 0.5 || !topicTranscript.isEmpty else { return nil }
@@ -238,8 +243,9 @@ final class RecordingViewModel: ObservableObject {
                 topicIndex: lap.index,
                 duration: lap.duration,
                 transcript: topicTranscript,
-                fillerCount: topicAnalysis.fillerCount,
-                totalWords: topicAnalysis.totalWords
+                fillerCount: topicResult.fillerCount,
+                totalWords: topicResult.totalWords,
+                highlightedSegments: toHighlightedSegments(from: topicResult)
             )
         }
     }
@@ -250,5 +256,10 @@ final class RecordingViewModel: ObservableObject {
             .map(\.word)
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Converts a FillerResult into the Codable type stored in SpeechSession.
+    private func toHighlightedSegments(from result: FillerResult) -> [HighlightedSegment] {
+        result.highlighted.map { HighlightedSegment(word: $0.word, isFiller: $0.isFiller) }
     }
 }

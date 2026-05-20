@@ -1,6 +1,14 @@
 import Foundation
 import SwiftData
 
+// Stored as a JSON-encoded array in SpeechSession.
+// Keeping it as a plain Codable struct (not a SwiftData @Model) avoids
+// a relationship migration and lets us encode/decode cheaply.
+struct HighlightedSegment: Codable {
+    let word: String
+    let isFiller: Bool
+}
+
 @Model
 final class SpeechSession {
     var id: UUID = UUID()
@@ -11,9 +19,17 @@ final class SpeechSession {
     var topicIndex: Int?
     var duration: TimeInterval = 0
     var transcript: String = ""
-
     var fillerCount: Int = 0
     var totalWords: Int = 0
+
+    // JSON-encoded [HighlightedSegment]. Using Data keeps SwiftData happy
+    // (no unsupported types) and avoids a separate relationship.
+    var highlightedSegmentsData: Data = Data()
+
+    // Convenience accessor — decodes on the fly (cheap for typical transcript lengths).
+    var highlightedSegments: [HighlightedSegment] {
+        (try? JSONDecoder().decode([HighlightedSegment].self, from: highlightedSegmentsData)) ?? []
+    }
 
     init(
         date: Date = Date(),
@@ -24,7 +40,8 @@ final class SpeechSession {
         duration: TimeInterval = 0,
         transcript: String = "",
         fillerCount: Int = 0,
-        totalWords: Int = 0
+        totalWords: Int = 0,
+        highlightedSegments: [HighlightedSegment] = []
     ) {
         self.date = date
         self.title = title
@@ -35,5 +52,6 @@ final class SpeechSession {
         self.transcript = transcript
         self.fillerCount = fillerCount
         self.totalWords = totalWords
+        self.highlightedSegmentsData = (try? JSONEncoder().encode(highlightedSegments)) ?? Data()
     }
 }

@@ -3,6 +3,25 @@ import SwiftUI
 struct SessionView: View {
     let session: SpeechSession
 
+    private var highlightedTranscript: AttributedString {
+        let segments = session.highlightedSegments
+        guard !segments.isEmpty else { return AttributedString() }
+
+        var attributed = AttributedString()
+        for (index, segment) in segments.enumerated() {
+            var part = AttributedString(segment.word)
+            if segment.isFiller {
+                part.foregroundColor = .red
+                part.backgroundColor = .red.opacity(0.12)
+            }
+            attributed.append(part)
+            if index < segments.count - 1 {
+                attributed.append(AttributedString(" "))
+            }
+        }
+        return attributed
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -11,9 +30,15 @@ struct SessionView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Transcript", systemImage: "text.quote")
                         .font(.headline)
-                    Text(session.transcript.isEmpty ? "No transcript captured." : session.transcript)
-                        .foregroundStyle(session.transcript.isEmpty ? .secondary : .primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if session.transcript.isEmpty {
+                        Text("No transcript captured.")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(highlightedTranscript)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .padding(14)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
@@ -31,7 +56,7 @@ struct SessionView: View {
             GridItem(.flexible()),
             GridItem(.flexible())
         ]
-        
+
         return LazyVGrid(columns: columns, spacing: 10) {
             DetailMetric(title: "Duration", value: "\(Int(session.duration)) sec", color: .blue)
             DetailMetric(title: "Fillers", value: "\(session.fillerCount)", color: .red)
