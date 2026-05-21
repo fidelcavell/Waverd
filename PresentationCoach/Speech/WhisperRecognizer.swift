@@ -20,7 +20,7 @@ enum SpeechError: LocalizedError {
     }
 }
 
-final class SpeechRecognizer: ObservableObject {
+final class WhisperRecognizer: ObservableObject {
     @Published private(set) var transcript = ""
     @Published private(set) var wordSegments: [WordSegment] = []
     @Published private(set) var isModelReady = false

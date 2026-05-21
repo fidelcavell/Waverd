@@ -25,7 +25,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     private let audioEngine = AudioEngine()
-    private let speechRecognizer = SpeechRecognizer()
+    private let whisperRecognizer = WhisperRecognizer()
     private let fillerDetector = FillerWordDetector()
 
     // Retained after stopRecording so the master session's segments are
@@ -38,7 +38,7 @@ final class RecordingViewModel: ObservableObject {
     private var lapStartTime: TimeInterval = 0
 
     init() {
-        speechRecognizer.$latestError
+        whisperRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] error in
@@ -50,10 +50,10 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Model Preloading
 
     func preloadModel() async {
-        guard !speechRecognizer.isModelReady else { return }
+        guard !whisperRecognizer.isModelReady else { return }
         isLoadingModel = true
         do {
-            try await speechRecognizer.loadModel()
+            try await whisperRecognizer.loadModel()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -72,9 +72,9 @@ final class RecordingViewModel: ObservableObject {
             }
 
             resetSessionState()
-            try speechRecognizer.start()
+            try whisperRecognizer.start()
 
-            let recognizer = speechRecognizer
+            let recognizer = whisperRecognizer
             audioEngine.setSpeechBufferHandler { [weak recognizer] buffer in
                 recognizer?.append(buffer)
             }
@@ -125,8 +125,8 @@ final class RecordingViewModel: ObservableObject {
 
         await stopRuntime()
 
-        transcript = speechRecognizer.transcript
-        wordSegments = speechRecognizer.wordSegments
+        transcript = whisperRecognizer.transcript
+        wordSegments = whisperRecognizer.wordSegments
         refreshNLP()
 
         let finishedTranscript = transcript
@@ -196,14 +196,14 @@ final class RecordingViewModel: ObservableObject {
         lapStartTime = 0
         analysis = AnalysisResult()
         lastFillerResult = nil
-        speechRecognizer.reset()
+        whisperRecognizer.reset()
     }
 
     private func stopRuntime() async {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         audioEngine.stop()
-        await speechRecognizer.stop()
+        await whisperRecognizer.stop()
     }
 
     private func finalizedLaps() -> [RecordingLap] {
