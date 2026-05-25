@@ -12,7 +12,7 @@ import SwiftData
 struct PresentationCoachApp: App {
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            AppRouter()
         }
         .modelContainer(for: SpeechSession.self)
     }
