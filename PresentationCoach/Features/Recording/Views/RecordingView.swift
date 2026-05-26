@@ -74,7 +74,7 @@ struct RecordingView: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(Color.secondaryGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var lapList: some View {
@@ -131,7 +131,7 @@ struct RecordingView: View {
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(Color.secondaryGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - Computed Helpers
