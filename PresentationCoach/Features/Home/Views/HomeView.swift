@@ -39,18 +39,15 @@ struct HomeView: View {
                     .padding()
                     .padding(.bottom, 88)
                 }
-                .background(Color(Color.groupedBackground))
+                .background(Color(.windowBackgroundColor))
 
                 NavigationLink {
                     ScrollView {
                         RecordingView(vm: recordingVM)
                             .padding()
                     }
-                    .background(Color(Color.groupedBackground))
+                    .background(Color(.windowBackgroundColor))
                     .navigationTitle("Record")
-#if os(iOS)
-.navigationBarTitleDisplayMode(.inline)
-#endif
                 } label: {
                     Image(systemName: "mic.fill")
                         .font(.title2.weight(.semibold))
@@ -97,7 +94,7 @@ private struct SessionRow: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(12)
-        .background(Color(Color.secondaryGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

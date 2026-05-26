@@ -53,11 +53,8 @@ struct SessionView: View {
             }
             .padding()
         }
-        .background(Color(Color.groupedBackground))
+        .background(Color(.windowBackgroundColor))
         .navigationTitle(session.title)
-#if os(iOS)
-.navigationBarTitleDisplayMode(.inline)
-#endif
     }
 
     // MARK: - Summary grid
@@ -94,7 +91,7 @@ struct SessionView: View {
         }
         .padding(14)
         .background(
-            Color(Color.secondaryGroupedBackground),
+            Color(.controlBackgroundColor),
             in: RoundedRectangle(cornerRadius: 8)
         )
     }
@@ -117,7 +114,7 @@ struct SessionView: View {
         }
         .padding(14)
         .background(
-            Color(Color.secondaryGroupedBackground),
+            Color(.controlBackgroundColor),
             in: RoundedRectangle(cornerRadius: 8)
         )
     }
@@ -152,7 +149,7 @@ private struct TopicRow: View {
         }
         .padding(10)
         .background(
-            Color(Color.tertiaryGroupedBackground),
+            Color(.underPageBackgroundColor),
             in: RoundedRectangle(cornerRadius: 8)
         )
     }

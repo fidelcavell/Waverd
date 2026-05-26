@@ -33,12 +33,6 @@ final class AudioEngine {
     func start() throws {
         guard !engine.isRunning else { return }
 
-#if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetoothHFP, .defaultToSpeaker])
-        try session.setActive(true)
-#endif
-
         let inputNode = engine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
 
@@ -57,8 +51,5 @@ final class AudioEngine {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         setSpeechBufferHandler(nil)
-#if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-#endif
     }
 }
