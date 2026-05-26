@@ -52,7 +52,7 @@ final class WhisperRecognizer: ObservableObject {
     func loadModel() async throws {
         guard !isModelReady else { return }
         
-        let modelFolder = Bundle.main.bundleURL
+        let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
         
         do {
             let config = WhisperKitConfig(modelFolder: modelFolder.path)

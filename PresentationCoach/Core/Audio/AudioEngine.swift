@@ -14,8 +14,6 @@ enum AudioEngineError: LocalizedError {
 
 final class AudioEngine {
     private let engine = AVAudioEngine()
-    // Use small buffers so SFSpeech can update the live transcript quickly.
-    // SpeechRecognizer normalizes a separate WAV copy for WhisperKit finalization.
     private let bufferSize: AVAudioFrameCount = 4096
 
     private var speechBufferHandler: ((AVAudioPCMBuffer) -> Void)?
@@ -35,12 +33,6 @@ final class AudioEngine {
     func start() throws {
         guard !engine.isRunning else { return }
 
-        let session = AVAudioSession.sharedInstance()
-        // Use .measurement mode — disables AEC/AGC processing that can
-        // alter the raw audio signal before WhisperKit sees it.
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetoothHFP, .defaultToSpeaker])
-        try session.setActive(true)
-
         let inputNode = engine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
 
@@ -59,6 +51,5 @@ final class AudioEngine {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         setSpeechBufferHandler(nil)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
