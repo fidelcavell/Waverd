@@ -62,6 +62,10 @@ PresentationCoach/
 │       ├── Views/SessionView.swift
 │       └── ViewModels/SessionViewModel.swift
 │
+├── Helpers/                         # App-wide utilities & extensions
+│   └── Extensions/
+│       └── Color+Extension.swift    # Custom Color helpers/constants
+│
 ├── Models/                          # SwiftData models & plain Codable structs
 │   ├── SessionModel.swift           # SpeechSession (@Model) + HighlightedSegment
 │   └── AnalysisResult.swift
@@ -252,6 +256,18 @@ for session in sessions {
 }
 try? modelContext.save()
 ```
+
+### 6. Extensions & utilities go in `Helpers/`
+Any Swift extension on a system type (e.g. `Color`, `String`, `Date`) or a small stateless utility used across features belongs in `Helpers/Extensions/`. Follow the `TypeName+Extension.swift` naming convention.
+
+```
+Helpers/
+└── Extensions/
+    ├── Color+Extension.swift      # ✅ correct
+    └── String+Extension.swift     # ✅ correct
+```
+
+Do **not** define extensions on system types inside a feature folder — they won't be reusable and will cause duplication.
 
 ---
 
