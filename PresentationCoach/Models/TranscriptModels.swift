@@ -8,35 +8,14 @@ struct TranscriptSegment: Identifiable, Codable, Hashable {
 }
 
 enum FillerType: String, Codable, CaseIterable, Hashable {
-    case eee
-    case umm
-    case hmm
     case pause
 
     var displayName: String {
-        switch self {
-        case .eee:
-            return "Eee"
-        case .umm:
-            return "Umm"
-        case .hmm:
-            return "Hmm"
-        case .pause:
-            return "Pause"
-        }
+        "Pause"
     }
 
     var transcriptToken: String {
-        switch self {
-        case .eee:
-            return "[eee]"
-        case .umm:
-            return "[umm]"
-        case .hmm:
-            return "[hmm]"
-        case .pause:
-            return "[pause]"
-        }
+        "[pause]"
     }
 }
 

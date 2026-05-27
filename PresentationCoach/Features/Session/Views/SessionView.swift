@@ -174,29 +174,11 @@ private struct FillerEventRow: View {
     }
 
     private var iconName: String {
-        switch event.type {
-        case .eee:
-            return "waveform"
-        case .umm:
-            return "ellipsis.message"
-        case .hmm:
-            return "brain.head.profile"
-        case .pause:
-            return "pause.fill"
-        }
+        "pause.fill"
     }
 
     private var eventColor: Color {
-        switch event.type {
-        case .eee:
-            return .purple
-        case .umm:
-            return .orange
-        case .hmm:
-            return .indigo
-        case .pause:
-            return .gray
-        }
+        .gray
     }
 
     private func timestamp(_ time: TimeInterval) -> String {

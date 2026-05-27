@@ -10,21 +10,24 @@ struct TranscriptAnnotationMerger {
             HighlightedSegment(word: $0.word, isFiller: $0.isFiller)
         }
 
-        guard !audioEvents.isEmpty else { return words }
+        // Only pauses are stable enough to inject into the visible transcript.
+        let annotatableAudioEvents = audioEvents.filter { $0.type == .pause }
+
+        guard !annotatableAudioEvents.isEmpty else { return words }
         guard !words.isEmpty else {
-            return audioEvents
+            return annotatableAudioEvents
                 .sorted { $0.start < $1.start }
                 .map { HighlightedSegment(word: $0.type.transcriptToken, isFiller: true) }
         }
 
         let alignedWords = align(words: words, with: wordSegments)
         guard !alignedWords.isEmpty else {
-            return appendAudioTokens(to: words, audioEvents: audioEvents)
+            return appendAudioTokens(to: words, audioEvents: annotatableAudioEvents)
         }
 
         var merged: [HighlightedSegment] = []
         var eventIndex = 0
-        let sortedEvents = audioEvents.sorted { $0.start < $1.start }
+        let sortedEvents = annotatableAudioEvents.sorted { $0.start < $1.start }
 
         for word in alignedWords {
             while eventIndex < sortedEvents.count,
@@ -38,6 +41,10 @@ struct TranscriptAnnotationMerger {
             }
 
             merged.append(word.segment)
+        }
+
+        if alignedWords.count < words.count {
+            merged.append(contentsOf: words.dropFirst(alignedWords.count))
         }
 
         while eventIndex < sortedEvents.count {
