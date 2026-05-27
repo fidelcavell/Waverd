@@ -25,10 +25,15 @@ final class SpeechSession {
     // JSON-encoded [HighlightedSegment]. Using Data keeps SwiftData happy
     // (no unsupported types) and avoids a separate relationship.
     var highlightedSegmentsData: Data = Data()
+    var fillerEventsData: Data = Data()
 
     // Convenience accessor — decodes on the fly (cheap for typical transcript lengths).
     var highlightedSegments: [HighlightedSegment] {
         (try? JSONDecoder().decode([HighlightedSegment].self, from: highlightedSegmentsData)) ?? []
+    }
+
+    var fillerEvents: [FillerEvent] {
+        (try? JSONDecoder().decode([FillerEvent].self, from: fillerEventsData)) ?? []
     }
 
     init(
@@ -41,7 +46,8 @@ final class SpeechSession {
         transcript: String = "",
         fillerCount: Int = 0,
         totalWords: Int = 0,
-        highlightedSegments: [HighlightedSegment] = []
+        highlightedSegments: [HighlightedSegment] = [],
+        fillerEvents: [FillerEvent] = []
     ) {
         self.date = date
         self.title = title
@@ -53,5 +59,6 @@ final class SpeechSession {
         self.fillerCount = fillerCount
         self.totalWords = totalWords
         self.highlightedSegmentsData = (try? JSONEncoder().encode(highlightedSegments)) ?? Data()
+        self.fillerEventsData = (try? JSONEncoder().encode(fillerEvents)) ?? Data()
     }
 }

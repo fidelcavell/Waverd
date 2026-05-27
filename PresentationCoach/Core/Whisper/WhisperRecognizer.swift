@@ -22,6 +22,7 @@ enum SpeechError: LocalizedError {
 
 final class WhisperRecognizer: ObservableObject {
     @Published private(set) var transcript = ""
+    @Published private(set) var transcriptSegments: [TranscriptSegment] = []
     @Published private(set) var wordSegments: [WordSegment] = []
     @Published private(set) var isModelReady = false
     @Published private(set) var latestError: String?
@@ -101,6 +102,7 @@ final class WhisperRecognizer: ObservableObject {
         isRunning = false
         DispatchQueue.main.async {
             self.transcript = ""
+            self.transcriptSegments = []
             self.wordSegments = []
             self.latestError = nil
         }
@@ -177,6 +179,15 @@ final class WhisperRecognizer: ObservableObject {
             //            guard !finalText.isEmpty, !isHallucination(finalText) else { return }
             guard !finalText.isEmpty else { return }
             
+            let transcriptSegments = result.segments.map { segment in
+                TranscriptSegment(
+                    start: Double(segment.start),
+                    end: Double(segment.end),
+                    text: segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                )
+            }
+            .filter { !$0.text.isEmpty }
+
             let segments: [WordSegment] = result.segments.flatMap { segment in
                 (segment.words ?? []).map { word in
                     WordSegment(
@@ -190,6 +201,7 @@ final class WhisperRecognizer: ObservableObject {
             
             await MainActor.run {
                 self.transcript = finalText
+                self.transcriptSegments = transcriptSegments
                 self.wordSegments = segments
             }
         } catch {
