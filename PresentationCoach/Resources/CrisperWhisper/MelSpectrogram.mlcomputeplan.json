@@ -1,0 +1,199 @@
+{
+    "1_ios16.reshape_shape_x": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.2235
+    },
+    "5_pad_pad_x_constant_val_mode": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU"
+        ],
+        "cost": 2.2245
+    },
+    "7_ios16.reshape_shape_x": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.2254
+    },
+    "9_expand_dims_x_axes": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.2254
+    },
+    "12_expand_dims_x_axes": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.2254
+    },
+    "18_ios16.conv_groups_weight_x_dilations_strides_pad_pad_type": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU"
+        ],
+        "cost": 28.5084
+    },
+    "24_ios16.conv_groups_weight_x_dilations_strides_pad_pad_type": {
+        "dispatch": "CPU",
+        "supported": [
+            "CPU"
+        ],
+        "cost": 28.5084
+    },
+    "26_squeeze_x_axes": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3285
+    },
+    "28_squeeze_x_axes": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3285
+    },
+    "29_ios16.square_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3285
+    },
+    "30_ios16.square_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3285
+    },
+    "31_ios16.add_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 4.7252
+    },
+    "32_identity_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3285
+    },
+    "36_slice_by_index_begin_end_end_mask_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 2.3282
+    },
+    "40_ios16.matmul_y_transpose_y_transpose_x_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 0.9672
+    },
+    "42_ios16.add_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.5041
+    },
+    "44_ios16.log_epsilon_x": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.4824
+    },
+    "46_ios16.mul_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.2585
+    },
+    "48_ios16.reduce_max_x_keep_dims": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 0.7412
+    },
+    "50_ios16.sub_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 0.0
+    },
+    "51_ios16.maximum_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.4824
+    },
+    "53_ios16.add_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.5041
+    },
+    "55_ios16.mul_x_y": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.2585
+    },
+    "57_expand_dims_x_axes": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.4824
+    },
+    "59_expand_dims_x_axes": {
+        "dispatch": "ANE",
+        "supported": [
+            "CPU",
+            "ANE"
+        ],
+        "cost": 1.4824
+    }
+}

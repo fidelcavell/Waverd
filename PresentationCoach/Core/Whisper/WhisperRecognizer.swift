@@ -52,10 +52,35 @@ final class WhisperRecognizer: ObservableObject {
     func loadModel() async throws {
         guard !isModelReady else { return }
         
-        let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
-        
         do {
-            let config = WhisperKitConfig(modelFolder: modelFolder.path)
+            guard let resourceURL = Bundle.main.resourceURL else {
+                throw SpeechError.modelLoadFailed("Bundle resource path unavailable.")
+            }
+            
+            let fileManager = FileManager.default
+            let nestedCrisperModelURL = resourceURL.appendingPathComponent("CrisperWhisper", isDirectory: true)
+            let nestedTokenizerURL = nestedCrisperModelURL.appendingPathComponent("Tokenizer_Crisper", isDirectory: true)
+            
+            let modelFolderURL: URL
+            if fileManager.fileExists(atPath: nestedCrisperModelURL.path) {
+                modelFolderURL = nestedCrisperModelURL
+            } else {
+                // Xcode can flatten copied resources into the bundle root.
+                modelFolderURL = resourceURL
+            }
+            
+            let tokenizerURL: URL
+            if fileManager.fileExists(atPath: nestedTokenizerURL.path) {
+                tokenizerURL = nestedTokenizerURL
+            } else {
+                tokenizerURL = resourceURL
+            }
+            
+            let config = WhisperKitConfig(
+                modelFolder: modelFolderURL.path,
+                tokenizerFolder: tokenizerURL,
+                download: false
+            )
             whisper = try await WhisperKit(config)
             await MainActor.run { self.isModelReady = true }
         } catch {
@@ -159,7 +184,7 @@ final class WhisperRecognizer: ObservableObject {
             
             let options = DecodingOptions(
                 verbose: false,
-                language: "id",
+                language: "en",
                 wordTimestamps: true,
                 suppressBlank: true
             )
