@@ -186,7 +186,7 @@ final class WhisperRecognizer: ObservableObject {
             
             let options = DecodingOptions(
                 verbose: false,
-                language: "en",
+                language: "id",
                 wordTimestamps: true,
                 suppressBlank: true
             )
