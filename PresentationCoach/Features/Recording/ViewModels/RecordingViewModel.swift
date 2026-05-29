@@ -20,13 +20,17 @@ final class RecordingViewModel: ObservableObject {
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
     @Published var wordSegments: [WordSegment] = []
+    @Published var fillerEvents: [FillerEvent] = []
+    @Published var annotatedTranscript = AnnotatedTranscript()
     @Published var laps: [RecordingLap] = []
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
 
     private let audioEngine = AudioEngine()
     private let whisperRecognizer = WhisperRecognizer()
-    private let fillerDetector = FillerWordDetector()
+    private let textFillerDetector = FillerWordDetector()
+    private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
+    private let audioFillerDetector: AudioFillerDetecting = HeuristicAudioFillerDetector()
 
     // Retained after stopRecording so the master session's segments are
     // available without re-analyzing.
@@ -73,10 +77,15 @@ final class RecordingViewModel: ObservableObject {
 
             resetSessionState()
             try whisperRecognizer.start()
+            audioFillerDetector.start()
 
             let recognizer = whisperRecognizer
-            audioEngine.setSpeechBufferHandler { [weak recognizer] buffer in
-                recognizer?.append(buffer)
+            let detector = audioFillerDetector
+            audioEngine.addBufferHandler { [weak recognizer] event in
+                recognizer?.append(event.buffer)
+            }
+            audioEngine.addBufferHandler { event in
+                detector.process(event)
             }
 
             startDate = Date()
@@ -85,7 +94,7 @@ final class RecordingViewModel: ObservableObject {
 
             isRecording = true
         } catch {
-            await stopRuntime()
+            _ = await stopRuntime()
             errorMessage = error.localizedDescription
         }
 
@@ -123,18 +132,29 @@ final class RecordingViewModel: ObservableObject {
             isLoadingModel = false
         }
 
-        await stopRuntime()
+        let detectedFillerEvents = await stopRuntime()
 
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
-        refreshNLP()
+        fillerEvents = detectedFillerEvents
+        annotatedTranscript = AnnotatedTranscript(
+            segments: whisperRecognizer.transcriptSegments,
+            fillerEvents: detectedFillerEvents
+        )
+        refreshNLP(with: detectedFillerEvents)
 
         let finishedTranscript = transcript
         let finishedAnalysis = analysis
         let finishedDuration = elapsedTime
         let finishedStartDate = startDate ?? Date()
         // lastFillerResult is set by refreshNLP() above
-        let masterSegments = lastFillerResult.map(toHighlightedSegments) ?? []
+        let masterSegments = lastFillerResult.map {
+            transcriptAnnotationMerger.merge(
+                textResult: $0,
+                wordSegments: wordSegments,
+                audioEvents: detectedFillerEvents
+            )
+        } ?? []
 
         let masterSession = SpeechSession(
             date: finishedStartDate,
@@ -144,7 +164,8 @@ final class RecordingViewModel: ObservableObject {
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount,
             totalWords: finishedAnalysis.totalWords,
-            highlightedSegments: masterSegments
+            highlightedSegments: masterSegments,
+            fillerEvents: detectedFillerEvents
         )
 
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
@@ -164,7 +185,7 @@ final class RecordingViewModel: ObservableObject {
         guard isRecording || isStarting else { return }
         isRecording = false
         isStarting = false
-        await stopRuntime()
+        _ = await stopRuntime()
     }
 
     // MARK: - Private
@@ -179,11 +200,11 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
-    private func refreshNLP() {
-        let result = fillerDetector.analyze(transcript)
+    private func refreshNLP(with audioEvents: [FillerEvent]) {
+        let result = textFillerDetector.analyze(transcript)
         lastFillerResult = result
         analysis = AnalysisResult(
-            fillerCount: result.fillerCount,
+            fillerCount: result.fillerCount + audioEvents.count,
             totalWords: result.totalWords
         )
     }
@@ -192,18 +213,23 @@ final class RecordingViewModel: ObservableObject {
         elapsedTime = 0
         transcript = ""
         wordSegments = []
+        fillerEvents = []
+        annotatedTranscript = AnnotatedTranscript()
         laps = []
         lapStartTime = 0
         analysis = AnalysisResult()
         lastFillerResult = nil
+        audioFillerDetector.reset()
         whisperRecognizer.reset()
     }
 
-    private func stopRuntime() async {
+    private func stopRuntime() async -> [FillerEvent] {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         audioEngine.stop()
+        let detectedFillerEvents = audioFillerDetector.stop()
         await whisperRecognizer.stop()
+        return detectedFillerEvents
     }
 
     private func finalizedLaps() -> [RecordingLap] {
@@ -230,7 +256,9 @@ final class RecordingViewModel: ObservableObject {
     ) -> [SpeechSession] {
         topicLaps.compactMap { lap in
             let topicTranscript = transcriptForLap(lap)
-            let topicResult = fillerDetector.analyze(topicTranscript)
+            let topicResult = textFillerDetector.analyze(topicTranscript)
+            let topicWordSegments = wordSegmentsForLap(lap)
+            let topicFillerEvents = fillerEventsForLap(lap)
             let topicDate = startDate.addingTimeInterval(lap.startTime)
 
             guard lap.duration > 0.5 || !topicTranscript.isEmpty else { return nil }
@@ -243,9 +271,14 @@ final class RecordingViewModel: ObservableObject {
                 topicIndex: lap.index,
                 duration: lap.duration,
                 transcript: topicTranscript,
-                fillerCount: topicResult.fillerCount,
+                fillerCount: topicResult.fillerCount + topicFillerEvents.count,
                 totalWords: topicResult.totalWords,
-                highlightedSegments: toHighlightedSegments(from: topicResult)
+                highlightedSegments: transcriptAnnotationMerger.merge(
+                    textResult: topicResult,
+                    wordSegments: topicWordSegments,
+                    audioEvents: topicFillerEvents
+                ),
+                fillerEvents: topicFillerEvents
             )
         }
     }
@@ -258,8 +291,32 @@ final class RecordingViewModel: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Converts a FillerResult into the Codable type stored in SpeechSession.
-    private func toHighlightedSegments(from result: FillerResult) -> [HighlightedSegment] {
-        result.highlighted.map { HighlightedSegment(word: $0.word, isFiller: $0.isFiller) }
+    private func wordSegmentsForLap(_ lap: RecordingLap) -> [WordSegment] {
+        wordSegments
+            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
+            .map {
+                WordSegment(
+                    word: $0.word,
+                    start: max(0, $0.start - lap.startTime),
+                    end: max(0, $0.end - lap.startTime),
+                    confidence: $0.confidence
+                )
+            }
+    }
+
+    private func fillerEventsForLap(_ lap: RecordingLap) -> [FillerEvent] {
+        fillerEvents
+            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
+            .compactMap { event in
+                let clippedStart = max(event.start, lap.startTime)
+                let clippedEnd = min(event.end, lap.endTime)
+                guard clippedEnd > clippedStart else { return nil }
+                return FillerEvent(
+                    start: clippedStart - lap.startTime,
+                    end: clippedEnd - lap.startTime,
+                    type: event.type,
+                    confidence: event.confidence
+                )
+            }
     }
 }
