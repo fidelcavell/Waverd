@@ -29,6 +29,8 @@ struct SessionView: View {
             if segment.isFiller {
                 part.foregroundColor = .red
                 part.backgroundColor = .red.opacity(0.12)
+            } else if segment.word == "[pause]" {
+                part.foregroundColor = .gray
             }
             attributed.append(part)
             if index < segments.count - 1 {
