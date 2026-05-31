@@ -112,13 +112,21 @@ struct FillerWordDetector {
             let tokenWord = String(text[range]).lowercased()
             let rawToken = String(text[range])
             
-            words.append(tokenWord)
+            let isDictFiller = fillerSet.contains(tokenWord)
+            let isRepetition = isRepetitionSound(tokenWord)
+            let isTextStretch = isStretchedWord(rawToken)
+            let isAcousticStretch = isAcousticallyStretched(segmentIndex: &segmentIndex, wordSegments: wordSegments, audioEvents: audioEvents, tokenWord: tokenWord)
             
-            let isFiller = fillerSet.contains(tokenWord)
-                || isRepetitionSound(tokenWord)
-                || isStretchedWord(rawToken)
-                || isAcousticallyStretched(segmentIndex: &segmentIndex, wordSegments: wordSegments, audioEvents: audioEvents, tokenWord: tokenWord)
+            let isFiller = isDictFiller || isRepetition || isTextStretch || isAcousticStretch
+            
+            var displayWord = tokenWord
+            if isTextStretch || isAcousticStretch {
+                displayWord += "..."
+            }
+            
+            words.append(displayWord)
             isFillers.append(isFiller)
+            
             tokenIndex += 1
             return true
         }
