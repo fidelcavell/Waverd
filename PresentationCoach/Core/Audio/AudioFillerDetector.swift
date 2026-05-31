@@ -17,8 +17,8 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
 
     private let processingQueue = DispatchQueue(label: "PresentationCoach.AudioFillerDetector", qos: .userInitiated)
 
-    private let silenceThreshold: Float = 0.012
-    private let pauseMinimumDuration: TimeInterval = 0.75
+    private let silenceThreshold: Float = 0.015
+    private let pauseMinimumDuration: TimeInterval = 1.5
     private let mergeGap: TimeInterval = 0.22
 
     private var isRunning = false
@@ -27,6 +27,7 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
     private var silenceEnd: TimeInterval?
 
     func start() {
+        print("DEBUG AudioFillerDetector: start()")
         processingQueue.sync {
             resetLocked()
             isRunning = true
@@ -43,10 +44,13 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
     }
 
     func stop() -> [FillerEvent] {
-        processingQueue.sync {
+        print("DEBUG AudioFillerDetector: stop() called. Finalizing events...")
+        return processingQueue.sync {
             finalizePause(endingAt: nil)
             isRunning = false
-            return events.sorted { $0.start < $1.start }
+            let finalEvents = events.sorted { $0.start < $1.start }
+            print("DEBUG AudioFillerDetector: Detected \(finalEvents.count) pause events.")
+            return finalEvents
         }
     }
 
@@ -59,12 +63,16 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
     private func consume(_ features: BufferFeatures) {
         if features.rms < silenceThreshold {
             if silenceStart == nil {
+                print("DEBUG AudioFillerDetector: Silence started at \(String(format: "%.2f", features.start))")
                 silenceStart = features.start
             }
             silenceEnd = features.end
             return
         }
 
+        if let _ = silenceStart {
+            print("DEBUG AudioFillerDetector: Silence interrupted by sound at \(String(format: "%.2f", features.start)) (RMS: \(features.rms))")
+        }
         finalizePause(endingAt: features.start)
     }
 
@@ -74,13 +82,27 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
         silenceStart = nil
         silenceEnd = nil
 
-        guard end - start >= pauseMinimumDuration else { return }
+        let duration = end - start
+        if duration < 0.35 { 
+            print("DEBUG AudioFillerDetector: Silence too short (\(String(format: "%.2f", duration))s). Ignored.")
+            return 
+        }
+        
+        let type: FillerType = duration >= pauseMinimumDuration ? .pause : .shortSilence
+        let confidence = min(0.95, Float(0.65 + (duration) * 0.12))
+        
+        if type == .pause {
+            print("DEBUG AudioFillerDetector: Valid pause detected. Dur: \(String(format: "%.2f", duration))s, Conf: \(confidence)")
+        } else {
+            print("DEBUG AudioFillerDetector: Short silence detected. Dur: \(String(format: "%.2f", duration))s")
+        }
+        
         appendEvent(
             FillerEvent(
                 start: start,
                 end: end,
-                type: .pause,
-                confidence: min(0.95, Float(0.65 + (end - start) * 0.12))
+                type: type,
+                confidence: confidence
             )
         )
     }

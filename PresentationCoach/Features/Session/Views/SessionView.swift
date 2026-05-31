@@ -107,7 +107,7 @@ struct SessionView: View {
             Label("Filler Events", systemImage: "waveform.badge.exclamationmark")
                 .font(.headline)
 
-            ForEach(session.fillerEvents.sorted { $0.start < $1.start }) { event in
+            ForEach(session.fillerEvents.filter { $0.type != .shortSilence }.sorted { $0.start < $1.start }) { event in
                 FillerEventRow(event: event)
             }
         }

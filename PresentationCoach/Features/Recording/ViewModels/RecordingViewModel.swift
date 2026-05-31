@@ -155,6 +155,7 @@ final class RecordingViewModel: ObservableObject {
                 audioEvents: detectedFillerEvents
             )
         } ?? []
+        let injectedFillerCount = masterSegments.filter { $0.word == "[filler]" }.count
 
         let masterSession = SpeechSession(
             date: finishedStartDate,
@@ -162,7 +163,7 @@ final class RecordingViewModel: ObservableObject {
             kind: "master",
             duration: finishedDuration,
             transcript: finishedTranscript,
-            fillerCount: finishedAnalysis.fillerCount,
+            fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
             highlightedSegments: masterSegments,
             fillerEvents: detectedFillerEvents
@@ -201,10 +202,10 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func refreshNLP(with audioEvents: [FillerEvent]) {
-        let result = textFillerDetector.analyze(transcript)
+        let result = textFillerDetector.analyze(transcript, wordSegments: wordSegments, audioEvents: audioEvents)
         lastFillerResult = result
         analysis = AnalysisResult(
-            fillerCount: result.fillerCount + audioEvents.count,
+            fillerCount: result.fillerCount,
             totalWords: result.totalWords
         )
     }
@@ -256,12 +257,19 @@ final class RecordingViewModel: ObservableObject {
     ) -> [SpeechSession] {
         topicLaps.compactMap { lap in
             let topicTranscript = transcriptForLap(lap)
-            let topicResult = textFillerDetector.analyze(topicTranscript)
             let topicWordSegments = wordSegmentsForLap(lap)
             let topicFillerEvents = fillerEventsForLap(lap)
+            let topicResult = textFillerDetector.analyze(topicTranscript, wordSegments: topicWordSegments, audioEvents: topicFillerEvents)
             let topicDate = startDate.addingTimeInterval(lap.startTime)
 
             guard lap.duration > 0.5 || !topicTranscript.isEmpty else { return nil }
+
+            let topicSegments = transcriptAnnotationMerger.merge(
+                textResult: topicResult,
+                wordSegments: topicWordSegments,
+                audioEvents: topicFillerEvents
+            )
+            let topicInjectedFillers = topicSegments.filter { $0.word == "[filler]" }.count
 
             return SpeechSession(
                 date: topicDate,
@@ -271,13 +279,9 @@ final class RecordingViewModel: ObservableObject {
                 topicIndex: lap.index,
                 duration: lap.duration,
                 transcript: topicTranscript,
-                fillerCount: topicResult.fillerCount + topicFillerEvents.count,
+                fillerCount: topicResult.fillerCount + topicInjectedFillers,
                 totalWords: topicResult.totalWords,
-                highlightedSegments: transcriptAnnotationMerger.merge(
-                    textResult: topicResult,
-                    wordSegments: topicWordSegments,
-                    audioEvents: topicFillerEvents
-                ),
+                highlightedSegments: topicSegments,
                 fillerEvents: topicFillerEvents
             )
         }
