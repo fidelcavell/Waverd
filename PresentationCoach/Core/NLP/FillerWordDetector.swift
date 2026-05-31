@@ -220,23 +220,58 @@ struct FillerWordDetector {
                 
                 if isStretched {
                     // Prevent false positives caused by WhisperKit absorbing adjacent silence into a word.
-                    // WhisperKit does NOT overlap the word timestamp with the pause — it places the silence
-                    // ADJACENT to the word, so the word's end time equals the pause's start time (or vice versa).
-                    // Strategy: if any silence event (pause or short silence) is within 0.8s of this word's
-                    // boundary, assume the silence was absorbed into this word's duration → not a real stretch.
                     let proximityThreshold: Double = 0.8
                     let nearSilence = audioEvents.contains { silence in
-                        // Silence starts just after word ends (word absorbed silence before pause)
                         let silenceStartsNearWordEnd = abs(silence.start - segment.end) < proximityThreshold
-                        // Silence ends just before word starts (word absorbed silence after previous pause)
                         let silenceEndsNearWordStart = abs(silence.end - segment.start) < proximityThreshold
-                        // Word timestamps directly overlap with silence
                         let overlaps = min(segment.end, silence.end) - max(segment.start, silence.start) > 0
                         return silenceStartsNearWordEnd || silenceEndsNearWordStart || overlaps
                     }
                     if nearSilence {
                         print("DEBUG AcousticStretch: Ignored [\(tokenWord)] because it is adjacent to a silence/pause event (WhisperKit timestamp absorption).")
                         isStretched = false
+                    }
+                }
+                
+                // Duration Redistribution Heuristic:
+                // WhisperKit sometimes "steals" the stretched portion of a word and assigns it
+                // to the NEXT word's timestamp. Example:
+                //   "presentasiiii" → Word[8] 'presentasi' 0.9s + Word[9] 'mengenai' 3.3s
+                // The 3.3s of "mengenai" is inflated because it absorbed the "iiiii" stretch.
+                // We detect this by checking if the next word has an abnormally high duration/char
+                // ratio AND is adjacent to a silence event, then redistribute the excess back.
+                if !isStretched && segmentIndex < wordSegments.count {
+                    let nextSegment = wordSegments[segmentIndex]
+                    let gapToNext = nextSegment.start - segment.end
+                    let nextDuration = nextSegment.end - nextSegment.start
+                    let nextWord = nextSegment.word.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let nextCharCount = Double(max(1, nextWord.count))
+                    let nextRatio = nextDuration / nextCharCount
+                    
+                    // Check if current word ends with a stretchable sound (vowel)
+                    let stretchableVowels: Set<Character> = ["a", "e", "i", "o", "u"]
+                    let lastChar = tokenWord.lowercased().last
+                    let endsWithStretchable = lastChar.map { stretchableVowels.contains($0) } ?? false
+                    
+                    // Check if next word is adjacent to a silence event (its duration is inflated)
+                    let nextNearSilence = audioEvents.contains { silence in
+                        let nearEnd = abs(silence.start - nextSegment.end) < 0.8
+                        let nearStart = abs(silence.end - nextSegment.start) < 0.8
+                        let overlaps = min(nextSegment.end, silence.end) - max(nextSegment.start, silence.start) > 0
+                        return nearEnd || nearStart || overlaps
+                    }
+                    
+                    if gapToNext < 0.15 && nextRatio > 0.25 && nextNearSilence && endsWithStretchable {
+                        // Redistribute: estimate the next word's true duration, give excess back
+                        let expectedNextDuration = max(0.5, nextCharCount * 0.08)
+                        let stolenDuration = max(0, nextDuration - expectedNextDuration)
+                        let redistributedDuration = duration + stolenDuration
+                        let redistributedRatio = redistributedDuration / max(1.0, charCount)
+                        
+                        if redistributedDuration >= 1.5 && redistributedRatio >= 0.15 {
+                            print("DEBUG AcousticStretch: Duration Redistribution: '\(tokenWord)' actual=\(String(format: "%.2f", duration))s + stolen=\(String(format: "%.2f", stolenDuration))s from '\(nextWord)' → total=\(String(format: "%.2f", redistributedDuration))s, ratio=\(String(format: "%.3f", redistributedRatio)) → STRETCHED")
+                            isStretched = true
+                        }
                     }
                 }
                 
