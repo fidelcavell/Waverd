@@ -7,8 +7,10 @@ struct RecordingView: View {
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            stopwatch
+        VStack(alignment: .leading, spacing: 16) {
+            timerSection
+            waveformSection
+            controlSection
             transcriptPanel
         }
         .task {
@@ -28,38 +30,65 @@ struct RecordingView: View {
         }
     }
 
-    private var stopwatch: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text(statusText)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+    // MARK: - Timer
 
-                Text(stopwatchText(vm.elapsedTime))
-                    .font(.system(size: 56, weight: .semibold, design: .monospaced))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
+    private var timerSection: some View {
+        VStack(spacing: 4) {
+            Text(statusText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
 
+            Text(stopwatchText(vm.elapsedTime))
+                .font(.system(size: 64, weight: .semibold, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .padding(.horizontal, 16)
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    // MARK: - Waveform
+
+    private var waveformSection: some View {
+        WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
+            .frame(height: 72)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    // MARK: - Controls
+
+    private var controlSection: some View {
+        VStack(spacing: 10) {
             Button {
                 toggleRecording()
             } label: {
-                Label(vm.isRecording ? "Stop" : "Start", systemImage: vm.isRecording ? "stop.fill" : "mic.fill")
-                    .frame(maxWidth: .infinity)
+                Label(
+                    vm.isRecording ? "Stop Recording" : "Start Recording",
+                    systemImage: vm.isRecording ? "stop.fill" : "mic.fill"
+                )
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .tint(vm.isRecording ? .red : .blue)
             .disabled(vm.isLoadingModel || vm.isStarting)
 
             if vm.isLoadingModel || vm.isStarting {
-                ProgressView(vm.isLoadingModel ? "Finalizing" : "Starting")
+                ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .padding(16)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
+
+    // MARK: - Transcript
 
     private var transcriptPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -79,10 +108,10 @@ struct RecordingView: View {
             }
         }
         .padding(14)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 
-
+    // MARK: - Helpers
 
     private var statusText: String {
         if vm.isLoadingModel { return "Finalizing with WhisperKit" }

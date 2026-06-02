@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 
@@ -13,6 +14,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var annotatedTranscript = AnnotatedTranscript()
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
+    @Published var waveformSamples: [Float] = []
 
     private let audioEngine = AudioEngine()
     private let whisperRecognizer = WhisperRecognizer()
@@ -23,6 +25,8 @@ final class RecordingViewModel: ObservableObject {
     // Retained after stopRecording so the master session's segments are
     // available without re-analyzing.
     private var lastFillerResult: FillerResult?
+
+    private static let maxWaveformBars = 60
 
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
@@ -74,6 +78,18 @@ final class RecordingViewModel: ObservableObject {
             audioEngine.addBufferHandler { event in
                 detector.process(event)
             }
+            audioEngine.addBufferHandler { [weak self] event in
+                let rms = Self.rms(buffer: event.buffer)
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.waveformSamples.append(rms)
+                    if self.waveformSamples.count > Self.maxWaveformBars {
+                        self.waveformSamples.removeFirst(
+                            self.waveformSamples.count - Self.maxWaveformBars
+                        )
+                    }
+                }
+            }
 
             startDate = Date()
             try audioEngine.start()
@@ -99,6 +115,7 @@ final class RecordingViewModel: ObservableObject {
         }
 
         let detectedFillerEvents = await stopRuntime()
+        let recordingURL = audioEngine.finishedFileURL
 
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
@@ -132,7 +149,8 @@ final class RecordingViewModel: ObservableObject {
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
             highlightedSegments: masterSegments,
-            fillerEvents: detectedFillerEvents
+            fillerEvents: detectedFillerEvents,
+            audioFileURL: recordingURL
         )
 
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
@@ -176,8 +194,21 @@ final class RecordingViewModel: ObservableObject {
         annotatedTranscript = AnnotatedTranscript()
         analysis = AnalysisResult()
         lastFillerResult = nil
+        waveformSamples = []
         audioFillerDetector.reset()
         whisperRecognizer.reset()
+    }
+
+    // MARK: - Audio helpers
+
+    private static func rms(buffer: AVAudioPCMBuffer) -> Float {
+        guard let channelData = buffer.floatChannelData else { return 0 }
+        let frameLength = Int(buffer.frameLength)
+        guard frameLength > 0 else { return 0 }
+        let channel = channelData[0]
+        var sum: Float = 0
+        for i in 0 ..< frameLength { sum += channel[i] * channel[i] }
+        return (sum / Float(frameLength)).squareRoot()
     }
 
     private func stopRuntime() async -> [FillerEvent] {

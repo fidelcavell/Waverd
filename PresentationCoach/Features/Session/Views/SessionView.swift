@@ -5,6 +5,9 @@ struct SessionView: View {
     let session: SpeechSession
 
     @Query private var topicSessions: [SpeechSession]
+    @State private var audioPlayer = AudioPlayer()
+    @State private var isSeeking = false
+    @State private var seekValue: TimeInterval = 0
 
     init(session: SpeechSession) {
         self.session = session
@@ -47,6 +50,10 @@ struct SessionView: View {
             VStack(alignment: .leading, spacing: 18) {
                 summaryGrid
 
+                if session.audioFileURL != nil {
+                    playerCard
+                }
+
                 if !topicSessions.isEmpty {
                     topicList
                 }
@@ -57,6 +64,14 @@ struct SessionView: View {
         }
         .background(Color(.windowBackgroundColor))
         .navigationTitle(session.title)
+        .onAppear {
+            if let url = session.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+        .onDisappear {
+            if audioPlayer.isPlaying { audioPlayer.playPause() }
+        }
     }
 
     // MARK: - Summary grid
@@ -73,6 +88,71 @@ struct SessionView: View {
             DetailMetric(title: "Fillers", value: "\(session.fillerCount)", color: .red)
             DetailMetric(title: "Total words", value: "\(session.totalWords)", color: .teal)
         }
+    }
+
+    // MARK: - Player card
+
+    private var playerCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Playback", systemImage: "waveform")
+                .font(.headline)
+
+            // Waveform — bars change color at the playhead position
+            WaveformView(
+                samples: audioPlayer.waveformSamples,
+                isActive: false,
+                playedFraction: audioPlayer.duration > 0
+                    ? CGFloat(audioPlayer.currentTime / audioPlayer.duration)
+                    : 0
+            )
+            .frame(height: 64)
+
+            // Scrubber + time labels
+            HStack(spacing: 8) {
+                Text(formatTime(isSeeking ? seekValue : audioPlayer.currentTime))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .leading)
+
+                Slider(
+                    value: Binding(
+                        get: { isSeeking ? seekValue : audioPlayer.currentTime },
+                        set: { seekValue = $0 }
+                    ),
+                    in: 0...max(1, audioPlayer.duration)
+                ) { editing in
+                    if editing {
+                        seekValue = audioPlayer.currentTime
+                    } else {
+                        audioPlayer.seek(to: seekValue)
+                    }
+                    isSeeking = editing
+                }
+
+                Text(formatTime(audioPlayer.duration))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+
+            // Play / Pause button
+            Button {
+                audioPlayer.playPause()
+            } label: {
+                Image(
+                    systemName: audioPlayer.isPlaying
+                        ? "pause.circle.fill"
+                        : "play.circle.fill"
+                )
+                .font(.system(size: 48))
+                .foregroundStyle(.blue)
+                .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+        }
+        .padding(14)
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - Topic list (master only)
@@ -120,53 +200,12 @@ struct SessionView: View {
             in: RoundedRectangle(cornerRadius: 8)
         )
     }
-}
 
-// MARK: - Filler event row
+    // MARK: - Helpers
 
-private struct FillerEventRow: View {
-    let event: FillerEvent
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: iconName)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(eventColor, in: RoundedRectangle(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.type.displayName)
-                    .font(.body.weight(.medium))
-                Text("\(timestamp(event.start)) - \(timestamp(event.end)) · \(Int(event.confidence * 100))%")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-
-            Spacer()
-        }
-        .padding(10)
-        .background(
-            Color(.underPageBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-    }
-
-    private var iconName: String {
-        "pause.fill"
-    }
-
-    private var eventColor: Color {
-        .gray
-    }
-
-    private func timestamp(_ time: TimeInterval) -> String {
-        let totalTenths = Int((time * 10).rounded())
-        let minutes = totalTenths / 600
-        let seconds = (totalTenths / 10) % 60
-        let tenths = totalTenths % 10
-        return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
+    private func formatTime(_ time: TimeInterval) -> String {
+        let t = max(0, Int(time))
+        return String(format: "%d:%02d", t / 60, t % 60)
     }
 }
 
