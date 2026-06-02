@@ -9,7 +9,7 @@ struct RecordingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             stopwatch
-            lapList
+            transcriptPanel
         }
         .task {
             // Preload Whisper model as soon as this screen appears
@@ -39,34 +39,18 @@ struct RecordingView: View {
                     .font(.system(size: 56, weight: .semibold, design: .monospaced))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-
-                Text("Topic \(vm.activeTopicIndex)  \(stopwatchText(vm.currentLapElapsedTime))")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .opacity(vm.isRecording || !vm.laps.isEmpty ? 1 : 0)
             }
             .frame(maxWidth: .infinity)
 
-            HStack(spacing: 14) {
-                Button {
-                    vm.addLap()
-                } label: {
-                    Label("Lap", systemImage: "flag.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!vm.isRecording || vm.isLoadingModel || vm.isStarting)
-
-                Button {
-                    toggleRecording()
-                } label: {
-                    Label(vm.isRecording ? "Stop" : "Start", systemImage: vm.isRecording ? "stop.fill" : "mic.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(vm.isRecording ? .red : .blue)
-                .disabled(vm.isLoadingModel || vm.isStarting)
+            Button {
+                toggleRecording()
+            } label: {
+                Label(vm.isRecording ? "Stop" : "Start", systemImage: vm.isRecording ? "stop.fill" : "mic.fill")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(vm.isRecording ? .red : .blue)
+            .disabled(vm.isLoadingModel || vm.isStarting)
 
             if vm.isLoadingModel || vm.isStarting {
                 ProgressView(vm.isLoadingModel ? "Finalizing" : "Starting")
@@ -77,81 +61,28 @@ struct RecordingView: View {
         .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private var lapList: some View {
+    private var transcriptPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(
-                showingMasterTranscript ? "Transcript" : "Topics",
-                systemImage: showingMasterTranscript ? "text.alignleft" : "flag"
-            )
-            .font(.headline)
+            Label("Transcript", systemImage: "text.alignleft")
+                .font(.headline)
 
-            if showingMasterTranscript, let master = savedMasterSession {
-                // No laps were used — show the full master transcript instead
+            if let master = savedSessions.first(where: { $0.kind == "master" }) {
                 Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
                     .font(.body)
                     .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else if vm.laps.isEmpty {
-                Text(vm.isRecording ? "Tap Lap when a topic ends." : "Start recording to create topic laps.")
+            } else {
+                Text(vm.isRecording ? "Listening…" : "Start recording to see your transcript.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else if !vm.isRecording, !savedTopicSessions.isEmpty {
-                ForEach(savedTopicSessions) { session in
-                    NavigationLink {
-                        SessionView(session: session)
-                    } label: {
-                        HStack {
-                            Text(session.title)
-                                .font(.body.weight(.medium))
-                            Spacer()
-                            Text(stopwatchText(session.duration))
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                ForEach(vm.laps) { lap in
-                    HStack {
-                        Text("Topic \(lap.index)")
-                            .font(.body.weight(.medium))
-                        Spacer()
-                        Text("\(stopwatchText(lap.startTime)) - \(stopwatchText(lap.endTime))")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 6)
-                }
             }
         }
         .padding(14)
         .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    // MARK: - Computed Helpers
 
-    private var savedTopicSessions: [SpeechSession] {
-        savedSessions
-            .filter { $0.kind == "topic" }
-            .sorted { ($0.topicIndex ?? 0) < ($1.topicIndex ?? 0) }
-    }
-
-    private var savedMasterSession: SpeechSession? {
-        savedSessions.first { $0.kind == "master" }
-    }
-
-    /// True when recording has stopped, sessions were saved, but no topic laps were created.
-    private var showingMasterTranscript: Bool {
-        !vm.isRecording
-            && !savedSessions.isEmpty
-            && savedTopicSessions.isEmpty
-    }
 
     private var statusText: String {
         if vm.isLoadingModel { return "Finalizing with WhisperKit" }
