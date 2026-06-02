@@ -51,10 +51,6 @@ struct SessionView: View {
                     topicList
                 }
 
-                if !session.fillerEvents.isEmpty {
-                    fillerEventsCard
-                }
-
                 transcriptCard
             }
             .padding()
@@ -93,24 +89,6 @@ struct SessionView: View {
                     TopicRow(session: topic)
                 }
                 .buttonStyle(.plain)
-            }
-        }
-        .padding(14)
-        .background(
-            Color(.controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-    }
-
-    // MARK: - Filler events
-
-    private var fillerEventsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Filler Events", systemImage: "waveform.badge.exclamationmark")
-                .font(.headline)
-
-            ForEach(session.fillerEvents.filter { $0.type != .shortSilence }.sorted { $0.start < $1.start }) { event in
-                FillerEventRow(event: event)
             }
         }
         .padding(14)
