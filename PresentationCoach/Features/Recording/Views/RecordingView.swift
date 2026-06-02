@@ -4,6 +4,9 @@ import SwiftUI
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var savedSessions: [SpeechSession] = []
+    @State private var audioPlayer = AudioPlayer()
+    @State private var isSeeking = false
+    @State private var seekValue: TimeInterval = 0
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
@@ -16,6 +19,13 @@ struct RecordingView: View {
         .task {
             // Preload Whisper model as soon as this screen appears
             await vm.preloadModel()
+        }
+        .onChange(of: vm.isPaused) { _, paused in
+            if paused, let url = vm.pendingAudioURL {
+                audioPlayer.load(url: url)
+            } else {
+                if audioPlayer.isPlaying { audioPlayer.playPause() }
+            }
         }
         .alert(
             "Alert",
@@ -55,11 +65,17 @@ struct RecordingView: View {
     // MARK: - Waveform
 
     private var waveformSection: some View {
-        WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
-            .frame(height: 72)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        WaveformView(
+            samples: vm.isPaused ? audioPlayer.waveformSamples : vm.waveformSamples,
+            isActive: vm.isRecording,
+            playedFraction: vm.isPaused && audioPlayer.duration > 0
+                ? CGFloat(audioPlayer.currentTime / audioPlayer.duration)
+                : 0
+        )
+        .frame(height: 72)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Controls
@@ -113,6 +129,9 @@ struct RecordingView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
+
+            // Audio preview
+            audioPreview
 
             HStack(spacing: 12) {
                 // Retry — discard everything and go back to idle
@@ -187,6 +206,54 @@ struct RecordingView: View {
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
+    /// Inline scrubber + play/pause shown inside the paused panel.
+    /// The waveform above already shows playback position via playedFraction.
+    private var audioPreview: some View {
+        VStack(spacing: 8) {
+            // Scrubber + time labels
+            HStack(spacing: 6) {
+                Text(formatTime(isSeeking ? seekValue : audioPlayer.currentTime))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 38, alignment: .leading)
+
+                Slider(
+                    value: Binding(
+                        get: { isSeeking ? seekValue : audioPlayer.currentTime },
+                        set: { seekValue = $0 }
+                    ),
+                    in: 0...max(1, audioPlayer.duration)
+                ) { editing in
+                    if editing { seekValue = audioPlayer.currentTime }
+                    else { audioPlayer.seek(to: seekValue) }
+                    isSeeking = editing
+                }
+
+                Text(formatTime(audioPlayer.duration))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 38, alignment: .trailing)
+            }
+
+            // Play / Pause
+            Button {
+                audioPlayer.playPause()
+            } label: {
+                Image(
+                    systemName: audioPlayer.isPlaying
+                        ? "pause.circle.fill"
+                        : "play.circle.fill"
+                )
+                .font(.system(size: 38))
+                .foregroundStyle(.blue)
+                .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .background(Color(.underPageBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+    }
+
     // MARK: - Transcript
 
     private var transcriptPanel: some View {
@@ -217,6 +284,11 @@ struct RecordingView: View {
         if vm.isStarting { return "Starting" }
         if vm.isPaused { return "Paused" }
         return vm.isRecording ? "Recording" : "Ready"
+    }
+
+    private func formatTime(_ time: TimeInterval) -> String {
+        let t = max(0, Int(time))
+        return String(format: "%d:%02d", t / 60, t % 60)
     }
 
     private func stopwatchText(_ time: TimeInterval) -> String {

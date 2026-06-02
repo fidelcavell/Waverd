@@ -35,7 +35,7 @@ final class RecordingViewModel: ObservableObject {
     /// Elapsed time accumulated before the current segment (used when resuming).
     private var elapsedTimeAtPause: TimeInterval = 0
     /// URL of the in-progress audio file, kept so Retry can delete it.
-    private var pendingAudioURL: URL?
+    @Published var pendingAudioURL: URL?
 
     init() {
         whisperRecognizer.$latestError
@@ -120,10 +120,9 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         elapsedTimeAtPause = elapsedTime
-        pendingAudioURL = audioEngine.finishedFileURL   // nil until engine stops
-        audioEngine.stop()                              // flushes file; sets finishedFileURL
-        pendingAudioURL = audioEngine.finishedFileURL
+        audioEngine.pauseCapture()          // stops tap + engine, keeps audio file open
         audioFillerDetector.stop()
+        pendingAudioURL = audioEngine.currentFileURL  // same file, still accumulating
         // Leave whisperRecognizer running — its accumulated state is needed for Resume or Submit.
     }
 
@@ -135,31 +134,10 @@ final class RecordingViewModel: ObservableObject {
 
         do {
             audioFillerDetector.start()
-
-            let recognizer = whisperRecognizer
-            let detector = audioFillerDetector
-            audioEngine.addBufferHandler { [weak recognizer] event in
-                recognizer?.append(event.buffer)
-            }
-            audioEngine.addBufferHandler { event in
-                detector.process(event)
-            }
-            audioEngine.addBufferHandler { [weak self] event in
-                let rms = Self.rms(buffer: event.buffer)
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    self.waveformSamples.append(rms)
-                    if self.waveformSamples.count > Self.maxWaveformBars {
-                        self.waveformSamples.removeFirst(
-                            self.waveformSamples.count - Self.maxWaveformBars
-                        )
-                    }
-                }
-            }
-
-            // Resume the engine (opens a new audio file segment)
+            // Buffer handlers are still registered from startRecording() — no need to re-add them.
+            // resumeCapture() reinstalls the tap; audio flows to the same handlers + same audio file.
             startDate = Date()
-            try audioEngine.start()
+            try audioEngine.resumeCapture()
             resumeElapsedTimer()
             isRecording = true
         } catch {
@@ -185,8 +163,8 @@ final class RecordingViewModel: ObservableObject {
     }
 
     func stopRecording() async -> [SpeechSession] {
-        // stopRecording() is now called only after pauseRecording() has already
-        // stopped the engine. We just need to run the Whisper/NLP pipeline.
+        // stopRecording() is called after pauseRecording() — engine is already stopped,
+        // but the audio file is still open. Call audioEngine.stop() to close and finalize it.
         guard isPaused else { return [] }
         isPaused = false
         isStarting = true
@@ -196,11 +174,12 @@ final class RecordingViewModel: ObservableObject {
             isLoadingModel = false
         }
 
-        // Finish Whisper transcription
+        // Close the audio file and finalize Whisper transcription
+        audioEngine.stop()
+        let recordingURL = audioEngine.finishedFileURL
+        pendingAudioURL = nil
         await whisperRecognizer.stop()
         let detectedFillerEvents = audioFillerDetector.stop()
-        let recordingURL = pendingAudioURL
-        pendingAudioURL = nil
 
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
@@ -256,11 +235,10 @@ final class RecordingViewModel: ObservableObject {
 
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, let startDate = self.startDate else { return }
-                self.elapsedTime = Date().timeIntervalSince(startDate)
-            }
+        let capturedStart = startDate
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self, let startDate = capturedStart else { return }
+            self.elapsedTime = Date().timeIntervalSince(startDate)
         }
     }
 
@@ -313,11 +291,9 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimer?.invalidate()
         let base = elapsedTimeAtPause
         let resumeDate = Date()
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
-            }
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
         }
     }
 }
