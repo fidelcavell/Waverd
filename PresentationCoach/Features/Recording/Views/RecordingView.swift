@@ -37,6 +37,7 @@ struct RecordingView: View {
             Text(statusText)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
+                .animation(.easeInOut(duration: 0.2), value: statusText)
 
             Text(stopwatchText(vm.elapsedTime))
                 .font(.system(size: 64, weight: .semibold, design: .monospaced))
@@ -63,10 +64,27 @@ struct RecordingView: View {
 
     // MARK: - Controls
 
+    @ViewBuilder
     private var controlSection: some View {
+        if vm.isPaused {
+            pausedControls
+        } else {
+            recordingControls
+        }
+    }
+
+    /// Standard single Start / Stop button shown while idle or recording.
+    private var recordingControls: some View {
         VStack(spacing: 10) {
             Button {
-                toggleRecording()
+                if vm.isRecording {
+                    vm.pauseRecording()
+                } else {
+                    Task { @MainActor in
+                        savedSessions = []
+                        await vm.startRecording()
+                    }
+                }
             } label: {
                 Label(
                     vm.isRecording ? "Stop Recording" : "Start Recording",
@@ -86,6 +104,87 @@ struct RecordingView: View {
         }
         .padding(16)
         .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// Three-button panel shown after the user taps Stop.
+    private var pausedControls: some View {
+        VStack(spacing: 12) {
+            Text("What would you like to do?")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+
+            HStack(spacing: 12) {
+                // Retry — discard everything and go back to idle
+                Button {
+                    vm.discardRecording()
+                    savedSessions = []
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.title2.weight(.semibold))
+                        Text("Retry")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                }
+                .buttonStyle(.bordered)
+                .tint(.orange)
+                .disabled(vm.isStarting || vm.isLoadingModel)
+
+                // Resume — restart mic and keep going
+                Button {
+                    Task { @MainActor in
+                        await vm.resumeRecording()
+                    }
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: "mic.fill")
+                            .font(.title2.weight(.semibold))
+                        Text("Resume")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                }
+                .buttonStyle(.bordered)
+                .tint(.blue)
+                .disabled(vm.isStarting || vm.isLoadingModel)
+
+                // Submit — process and save
+                Button {
+                    Task { @MainActor in
+                        let sessions = await vm.stopRecording()
+                        savedSessions = sessions
+                        for session in sessions {
+                            modelContext.insert(session)
+                        }
+                        try? modelContext.save()
+                    }
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title2.weight(.semibold))
+                        Text("Submit")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .disabled(vm.isStarting || vm.isLoadingModel)
+            }
+
+            if vm.isLoadingModel || vm.isStarting {
+                ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .padding(16)
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     // MARK: - Transcript
@@ -116,6 +215,7 @@ struct RecordingView: View {
     private var statusText: String {
         if vm.isLoadingModel { return "Finalizing with WhisperKit" }
         if vm.isStarting { return "Starting" }
+        if vm.isPaused { return "Paused" }
         return vm.isRecording ? "Recording" : "Ready"
     }
 
@@ -125,24 +225,6 @@ struct RecordingView: View {
         let seconds = totalSeconds % 60
         let tenths = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
         return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
-    }
-
-    private func toggleRecording() {
-        if vm.isRecording {
-            Task { @MainActor in
-                let sessions = await vm.stopRecording()
-                savedSessions = sessions
-                for session in sessions {
-                    modelContext.insert(session)
-                }
-                try? modelContext.save()
-            }
-        } else {
-            Task { @MainActor in
-                savedSessions = []
-                await vm.startRecording()
-            }
-        }
     }
 }
 
