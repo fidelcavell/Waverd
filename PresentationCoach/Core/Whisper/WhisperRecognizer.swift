@@ -176,7 +176,9 @@ final class WhisperRecognizer: ObservableObject {
         }
         
         do {
+            print("DEBUG WhisperRecognizer: Starting transcription for audio at \(url.path)")
             if whisper == nil {
+                print("DEBUG WhisperRecognizer: Model not loaded, loading now...")
                 try await loadModel()
             }
             
@@ -196,12 +198,15 @@ final class WhisperRecognizer: ObservableObject {
                 decodeOptions: options
             )
             
+            print("DEBUG WhisperRecognizer: Transcription finished. Found \(results.count) results.")
+            
             guard let result = results.first else {
+                print("DEBUG WhisperRecognizer: No results returned from WhisperKit.")
                 throw SpeechError.audioFileUnavailable
             }
             
             let finalText = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            //            guard !finalText.isEmpty, !isHallucination(finalText) else { return }
+            print("DEBUG WhisperRecognizer: Final Text: [\(finalText)]")
             guard !finalText.isEmpty else { return }
             
             let transcriptSegments = result.segments.map { segment in
@@ -214,14 +219,21 @@ final class WhisperRecognizer: ObservableObject {
             .filter { !$0.text.isEmpty }
 
             let segments: [WordSegment] = result.segments.flatMap { segment in
-                (segment.words ?? []).map { word in
-                    WordSegment(
-                        word: word.word.trimmingCharacters(in: .whitespaces),
+                (segment.words ?? []).compactMap { word in
+                    let trimmed = word.word.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.isEmpty else { return nil }
+                    return WordSegment(
+                        word: trimmed,
                         start: Double(word.start),
                         end: Double(word.end),
                         confidence: Float(Double(word.probability))
                     )
                 }
+            }
+            
+            print("DEBUG WhisperRecognizer: Parsed \(transcriptSegments.count) text segments and \(segments.count) word segments.")
+            for (i, seg) in segments.enumerated() {
+                print("DEBUG WhisperRecognizer: Word[\(i)]: '\(seg.word)' [\(String(format: "%.2f", seg.start))-\(String(format: "%.2f", seg.end))]s conf=\(String(format: "%.2f", seg.confidence))")
             }
             
             await MainActor.run {

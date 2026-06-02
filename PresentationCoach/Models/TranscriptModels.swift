@@ -9,9 +9,13 @@ struct TranscriptSegment: Identifiable, Codable, Hashable {
 
 enum FillerType: String, Codable, CaseIterable, Hashable {
     case pause
+    case shortSilence
 
     var displayName: String {
-        "Pause"
+        switch self {
+        case .pause: return "Pause"
+        case .shortSilence: return "Short Silence"
+        }
     }
 
     var transcriptToken: String {
@@ -54,7 +58,7 @@ struct AnnotatedTranscript: Equatable {
 
     var timeline: [AnnotatedTranscriptItem] {
         let transcriptItems = segments.map(AnnotatedTranscriptItem.transcript)
-        let fillerItems = fillerEvents.map(AnnotatedTranscriptItem.filler)
+        let fillerItems = fillerEvents.filter { $0.type != .shortSilence }.map(AnnotatedTranscriptItem.filler)
         return (transcriptItems + fillerItems).sorted { $0.start < $1.start }
     }
 }

@@ -29,6 +29,8 @@ struct SessionView: View {
             if segment.isFiller {
                 part.foregroundColor = .red
                 part.backgroundColor = .red.opacity(0.12)
+            } else if segment.word == "[pause]" {
+                part.foregroundColor = .gray
             }
             attributed.append(part)
             if index < segments.count - 1 {
@@ -107,7 +109,7 @@ struct SessionView: View {
             Label("Filler Events", systemImage: "waveform.badge.exclamationmark")
                 .font(.headline)
 
-            ForEach(session.fillerEvents.sorted { $0.start < $1.start }) { event in
+            ForEach(session.fillerEvents.filter { $0.type != .shortSilence }.sorted { $0.start < $1.start }) { event in
                 FillerEventRow(event: event)
             }
         }
