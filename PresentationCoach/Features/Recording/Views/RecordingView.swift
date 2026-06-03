@@ -203,24 +203,10 @@ struct RecordingView: View {
     // MARK: - Transcript
 
     private var transcriptPanel: some View {
-        SectionCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Transcript", systemImage: "text.alignleft")
-                    .font(.headline)
-
-                if let master = savedSessions.first(where: { $0.kind == "master" }) {
-                    Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
-                        .font(.body)
-                        .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text(vm.isRecording ? "Listening…" : "Start recording to see your transcript.")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
+        TranscriptCard(
+            session: savedSessions.first(where: { $0.kind == "master" }),
+            placeholder: vm.isRecording ? "Listening…" : "Start recording to see your transcript."
+        )
     }
 
     // MARK: - Helpers
