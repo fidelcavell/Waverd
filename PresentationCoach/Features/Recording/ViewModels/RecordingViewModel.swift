@@ -239,7 +239,7 @@ final class RecordingViewModel: ObservableObject {
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
 
         // Build per-slide topic sessions from chunk boundaries
-        let topicSessions = buildTopicSessions(
+        let topicSessions = await buildTopicSessions(
             master: masterSession,
             words: wordSegments,
             boundaries: chunkBoundaries,
@@ -291,7 +291,7 @@ final class RecordingViewModel: ObservableObject {
         boundaries: [(slide: Int, elapsed: TimeInterval)],
         totalDuration: TimeInterval,
         fillerEvents: [FillerEvent]
-    ) -> [SpeechSession] {
+    ) async -> [SpeechSession] {
         guard !boundaries.isEmpty else { return [] }
 
         // Build time windows: [0 → first change), [first → second), …, [last → end]
@@ -314,7 +314,9 @@ final class RecordingViewModel: ObservableObject {
             windows.append((slide: boundaries[i].slide, start: start, end: end))
         }
 
-        return windows.enumerated().compactMap { index, window in
+        var topicSessions: [SpeechSession] = []
+        
+        for (index, window) in windows.enumerated() {
             let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
 
@@ -335,8 +337,14 @@ final class RecordingViewModel: ObservableObject {
                 wordSegments: chunkWords,
                 audioEvents: chunkFillers
             )
+            
+            // Trim audio for this topic chunk
+            var chunkAudioURL: URL? = nil
+            if let masterURL = master.audioFileURL {
+                chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
+            }
 
-            return SpeechSession(
+            let topicSession = SpeechSession(
                 date: master.date,
                 title: "Slide \(window.slide)",
                 kind: "topic",
@@ -347,9 +355,14 @@ final class RecordingViewModel: ObservableObject {
                 fillerCount: chunkResult.fillerCount,
                 totalWords: chunkResult.totalWords,
                 highlightedSegments: chunkSegments,
-                fillerEvents: chunkFillers
+                fillerEvents: chunkFillers,
+                audioFileURL: chunkAudioURL
             )
+            
+            topicSessions.append(topicSession)
         }
+        
+        return topicSessions
     }
 
     // MARK: - Private helpers
