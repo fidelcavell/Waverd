@@ -1,3 +1,4 @@
+import AppKit
 import SwiftData
 import SwiftUI
 
@@ -5,6 +6,7 @@ struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var savedSessions: [SpeechSession] = []
     @State private var audioPlayer = AudioPlayer()
+    @State private var window: NSWindow?
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
@@ -12,7 +14,14 @@ struct RecordingView: View {
             timerSection
             waveformSection
             controlSection
-            transcriptPanel
+
+            if !vm.isPIPMode {
+                transcriptPanel
+            }
+        }
+        .background(WindowAccessor(window: $window))
+        .onChange(of: vm.isPIPMode) { _, isPIP in
+            window?.level = isPIP ? .floating : .normal
         }
         .task {
             await vm.preloadModel()
@@ -53,9 +62,32 @@ struct RecordingView: View {
                     .minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
                     .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
+
+                // Keynote slide indicator
+                keynoteIndicator
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)   // SectionCard adds 14pt; add 6pt more for visual breathing room
+            .padding(.vertical, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var keynoteIndicator: some View {
+        if vm.isRecording || vm.isPaused {
+            if vm.isKeynoteActive, let slide = vm.keynoteSlide {
+                Label("Slide \(slide)", systemImage: "rectangle.on.rectangle")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.green.opacity(0.85), in: Capsule())
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                Label("Keynote not detected", systemImage: "rectangle.on.rectangle.slash")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -92,11 +124,47 @@ struct RecordingView: View {
 
     @ViewBuilder
     private var controlSection: some View {
-        if vm.isPaused {
+        if vm.isWaitingForKeynote {
+            waitingControls
+        } else if vm.isPaused {
             pausedControls
         } else {
             recordingControls
         }
+    }
+
+    private var waitingControls: some View {
+        SectionCard {
+            VStack(spacing: 16) {
+                ProgressView()
+                    .controlSize(.large)
+                    .padding(.top, 8)
+
+                VStack(spacing: 4) {
+                    Text("Waiting for Keynote...")
+                        .font(.headline)
+                    Text("Open your presentation, play it in presentation mode, and start presenting.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                HStack(spacing: 12) {
+                    Button("Cancel") {
+                        vm.cancelWaiting()
+                    }
+                    .buttonStyle(.bordered)
+                    
+                    Button("Select Keynote File") {
+                        vm.openKeynoteFile()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        }
+        .transition(.opacity)
     }
 
     private var recordingControls: some View {
@@ -106,10 +174,8 @@ struct RecordingView: View {
                     if vm.isRecording {
                         vm.pauseRecording()
                     } else {
-                        Task { @MainActor in
-                            savedSessions = []
-                            await vm.startRecording()
-                        }
+                        savedSessions = []
+                        vm.startRecordingFlow()
                     }
                 } label: {
                     Label(
