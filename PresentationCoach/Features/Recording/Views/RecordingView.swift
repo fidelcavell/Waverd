@@ -15,7 +15,6 @@ struct RecordingView: View {
             transcriptPanel
         }
         .task {
-            // Preload Whisper model as soon as this screen appears
             await vm.preloadModel()
         }
         .onChange(of: vm.isPaused) { _, paused in
@@ -41,23 +40,23 @@ struct RecordingView: View {
     // MARK: - Timer
 
     private var timerSection: some View {
-        VStack(spacing: 4) {
-            Text(statusText)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .animation(.easeInOut(duration: 0.2), value: statusText)
+        SectionCard {
+            VStack(spacing: 4) {
+                Text(statusText)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .animation(.easeInOut(duration: 0.2), value: statusText)
 
-            Text(stopwatchText(vm.elapsedTime))
-                .font(.system(size: 64, weight: .semibold, design: .monospaced))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
-                .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
+                Text(stopwatchText(vm.elapsedTime))
+                    .font(.system(size: 64, weight: .semibold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                    .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)   // SectionCard adds 14pt; add 6pt more for visual breathing room
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .padding(.horizontal, 16)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Waveform
@@ -100,163 +99,128 @@ struct RecordingView: View {
         }
     }
 
-    /// Standard single Start / Stop button shown while idle or recording.
     private var recordingControls: some View {
-        VStack(spacing: 10) {
-            Button {
-                if vm.isRecording {
-                    vm.pauseRecording()
-                } else {
-                    Task { @MainActor in
-                        savedSessions = []
-                        await vm.startRecording()
-                    }
-                }
-            } label: {
-                Label(
-                    vm.isRecording ? "Stop Recording" : "Start Recording",
-                    systemImage: vm.isRecording ? "stop.fill" : "mic.fill"
-                )
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(vm.isRecording ? .red : .blue)
-            .disabled(vm.isLoadingModel || vm.isStarting)
-
-            if vm.isLoadingModel || vm.isStarting {
-                ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
-        }
-        .padding(16)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    /// Three-button panel shown after the user taps Stop.
-    private var pausedControls: some View {
-        VStack(spacing: 12) {
-            Text("What would you like to do?")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-
-            // Audio preview
-            audioPreview
-
-            HStack(spacing: 12) {
-                // Retry — discard everything and go back to idle
+        SectionCard {
+            VStack(spacing: 10) {
                 Button {
-                    vm.discardRecording()
-                    savedSessions = []
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.title2.weight(.semibold))
-                        Text("Retry")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                }
-                .buttonStyle(.bordered)
-                .tint(.orange)
-                .disabled(vm.isStarting || vm.isLoadingModel)
-
-                // Resume — restart mic and keep going
-                Button {
-                    Task { @MainActor in
-                        await vm.resumeRecording()
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: "mic.fill")
-                            .font(.title2.weight(.semibold))
-                        Text("Resume")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                }
-                .buttonStyle(.bordered)
-                .tint(.blue)
-                .disabled(vm.isStarting || vm.isLoadingModel)
-
-                // Submit — process and save
-                Button {
-                    Task { @MainActor in
-                        let sessions = await vm.stopRecording()
-                        savedSessions = sessions
-                        for session in sessions {
-                            modelContext.insert(session)
+                    if vm.isRecording {
+                        vm.pauseRecording()
+                    } else {
+                        Task { @MainActor in
+                            savedSessions = []
+                            await vm.startRecording()
                         }
-                        try? modelContext.save()
                     }
                 } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title2.weight(.semibold))
-                        Text("Submit")
-                            .font(.subheadline.weight(.medium))
-                    }
+                    Label(
+                        vm.isRecording ? "Stop Recording" : "Start Recording",
+                        systemImage: vm.isRecording ? "stop.fill" : "mic.fill"
+                    )
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .disabled(vm.isStarting || vm.isLoadingModel)
-            }
+                .controlSize(.large)
+                .tint(vm.isRecording ? .red : .blue)
+                .disabled(vm.isLoadingModel || vm.isStarting)
 
-            if vm.isLoadingModel || vm.isStarting {
-                ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
-                    .frame(maxWidth: .infinity, alignment: .center)
+                if vm.isLoadingModel || vm.isStarting {
+                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
             }
         }
-        .padding(16)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
-    /// Play/pause button shown inside the paused panel.
-    /// Seeking is handled directly via the WaveformView scrubber above.
-    private var audioPreview: some View {
-        Button {
-            audioPlayer.playPause()
-        } label: {
-            Image(
-                systemName: audioPlayer.isPlaying
-                    ? "pause.circle.fill"
-                    : "play.circle.fill"
-            )
-            .font(.system(size: 44))
-            .foregroundStyle(.blue)
-            .contentTransition(.symbolEffect(.replace))
+    private var pausedControls: some View {
+        SectionCard {
+            VStack(spacing: 12) {
+                Text("What would you like to do?")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                // Audio preview — play/pause only; scrubbing is on the waveform above
+                Button {
+                    audioPlayer.playPause()
+                } label: {
+                    Image(
+                        systemName: audioPlayer.isPlaying
+                            ? "pause.circle.fill"
+                            : "play.circle.fill"
+                    )
+                    .font(.system(size: 44))
+                    .foregroundStyle(.blue)
+                    .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+
+                HStack(spacing: 12) {
+                    ActionButton(
+                        title: "Retry",
+                        icon: "arrow.counterclockwise",
+                        tint: .orange
+                    ) {
+                        vm.discardRecording()
+                        savedSessions = []
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+
+                    ActionButton(
+                        title: "Resume",
+                        icon: "mic.fill",
+                        tint: .blue
+                    ) {
+                        Task { @MainActor in await vm.resumeRecording() }
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+
+                    ActionButton(
+                        title: "Submit",
+                        icon: "checkmark.circle.fill",
+                        tint: .green,
+                        style: .borderedProminent
+                    ) {
+                        Task { @MainActor in
+                            let sessions = await vm.stopRecording()
+                            savedSessions = sessions
+                            for session in sessions { modelContext.insert(session) }
+                            try? modelContext.save()
+                        }
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+                }
+
+                if vm.isLoadingModel || vm.isStarting {
+                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     // MARK: - Transcript
 
     private var transcriptPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Transcript", systemImage: "text.alignleft")
-                .font(.headline)
+        SectionCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Transcript", systemImage: "text.alignleft")
+                    .font(.headline)
 
-            if let master = savedSessions.first(where: { $0.kind == "master" }) {
-                Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
-                    .font(.body)
-                    .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(vm.isRecording ? "Listening…" : "Start recording to see your transcript.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let master = savedSessions.first(where: { $0.kind == "master" }) {
+                    Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
+                        .font(.body)
+                        .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(vm.isRecording ? "Listening…" : "Start recording to see your transcript.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
-        .padding(14)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Helpers
@@ -274,6 +238,46 @@ struct RecordingView: View {
         let seconds = totalSeconds % 60
         let tenths = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
         return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
+    }
+}
+
+// MARK: - ActionButton
+
+/// Compact icon + label button used in the paused controls row.
+private struct ActionButton: View {
+    let title: String
+    let icon: String
+    let tint: Color
+    var style: ButtonStyle = .bordered
+    let action: () -> Void
+
+    enum ButtonStyle { case bordered, borderedProminent }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.title2.weight(.semibold))
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+        }
+        .modify {
+            switch style {
+            case .bordered:          $0.buttonStyle(.bordered).tint(tint)
+            case .borderedProminent: $0.buttonStyle(.borderedProminent).tint(tint)
+            }
+        }
+    }
+}
+
+// MARK: - View helper
+
+private extension View {
+    func modify<V: View>(@ViewBuilder _ transform: (Self) -> V) -> V {
+        transform(self)
     }
 }
 

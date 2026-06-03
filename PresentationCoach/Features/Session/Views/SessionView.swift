@@ -18,29 +18,6 @@ struct SessionView: View {
         )
     }
 
-    // MARK: - Highlighted transcript
-
-    private var highlightedTranscript: AttributedString {
-        let segments = session.highlightedSegments
-        guard !segments.isEmpty else { return AttributedString() }
-
-        var attributed = AttributedString()
-        for (index, segment) in segments.enumerated() {
-            var part = AttributedString(segment.word)
-            if segment.isFiller {
-                part.foregroundColor = .red
-                part.backgroundColor = .red.opacity(0.12)
-            } else if segment.word == "[pause]" {
-                part.foregroundColor = .gray
-            }
-            attributed.append(part)
-            if index < segments.count - 1 {
-                attributed.append(AttributedString(" "))
-            }
-        }
-        return attributed
-    }
-
     // MARK: - Body
 
     var body: some View {
@@ -49,7 +26,7 @@ struct SessionView: View {
                 summaryGrid
 
                 if session.audioFileURL != nil {
-                    playerCard
+                    AudioPlayerCard(player: audioPlayer)
                 }
 
                 if !topicSessions.isEmpty {
@@ -75,99 +52,74 @@ struct SessionView: View {
     // MARK: - Summary grid
 
     private var summaryGrid: some View {
-        let columns = [
-            GridItem(.flexible()),
-            GridItem(.flexible()),
-            GridItem(.flexible())
-        ]
-
-        return LazyVGrid(columns: columns, spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
             DetailMetric(title: "Duration", value: "\(Int(session.duration)) sec", color: .blue)
-            DetailMetric(title: "Fillers", value: "\(session.fillerCount)", color: .red)
-            DetailMetric(title: "Total words", value: "\(session.totalWords)", color: .teal)
+            DetailMetric(title: "Fillers",  value: "\(session.fillerCount)",        color: .red)
+            DetailMetric(title: "Words",    value: "\(session.totalWords)",         color: .teal)
         }
     }
 
-    // MARK: - Player card
-
-    private var playerCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Playback", systemImage: "waveform")
-                .font(.headline)
-
-            // Waveform scrubber — tap or drag to seek
-            WaveformView(
-                samples: audioPlayer.waveformSamples,
-                currentTime: audioPlayer.currentTime,
-                duration: audioPlayer.duration,
-                onSeek: { audioPlayer.seek(to: $0) }
-            )
-            .frame(height: 80)
-
-            // Play / Pause button
-            Button {
-                audioPlayer.playPause()
-            } label: {
-                Image(
-                    systemName: audioPlayer.isPlaying
-                        ? "pause.circle.fill"
-                        : "play.circle.fill"
-                )
-                .font(.system(size: 48))
-                .foregroundStyle(.blue)
-                .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-        }
-        .padding(14)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    // MARK: - Topic list (master only)
+    // MARK: - Topic list (master sessions only)
 
     private var topicList: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Topics", systemImage: "list.number")
-                .font(.headline)
+        SectionCard(cornerRadius: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Topics", systemImage: "list.number")
+                    .font(.headline)
 
-            ForEach(topicSessions) { topic in
-                NavigationLink {
-                    SessionView(session: topic)
-                } label: {
-                    TopicRow(session: topic)
+                ForEach(topicSessions) { topic in
+                    NavigationLink {
+                        SessionView(session: topic)
+                    } label: {
+                        TopicRow(session: topic)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(14)
-        .background(
-            Color(.controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
     }
 
     // MARK: - Transcript card
 
     private var transcriptCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Transcript", systemImage: "text.quote")
-                .font(.headline)
+        SectionCard(cornerRadius: 8) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Transcript", systemImage: "text.quote")
+                    .font(.headline)
 
-            if session.transcript.isEmpty {
-                Text("No transcript captured.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(highlightedTranscript)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if session.transcript.isEmpty {
+                    Text("No transcript captured.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(highlightedTranscript)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
-        .padding(14)
-        .background(
-            Color(.controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
+    }
+
+    // MARK: - Highlighted transcript
+
+    private var highlightedTranscript: AttributedString {
+        let segments = session.highlightedSegments
+        guard !segments.isEmpty else { return AttributedString() }
+
+        var attributed = AttributedString()
+        for (index, segment) in segments.enumerated() {
+            var part = AttributedString(segment.word)
+            if segment.isFiller {
+                part.foregroundColor = .red
+                part.backgroundColor = .red.opacity(0.12)
+            } else if segment.word == "[pause]" {
+                part.foregroundColor = .gray
+            }
+            attributed.append(part)
+            if index < segments.count - 1 {
+                attributed.append(AttributedString(" "))
+            }
+        }
+        return attributed
     }
 }
 
@@ -199,33 +151,7 @@ private struct TopicRow: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(10)
-        .background(
-            Color(.underPageBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-    }
-}
-
-// MARK: - Detail metric
-
-private struct DetailMetric: View {
-    let title: String
-    let value: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(.underPageBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
