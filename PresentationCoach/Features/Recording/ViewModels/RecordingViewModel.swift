@@ -10,7 +10,6 @@ final class RecordingViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var isStarting = false
     @Published var isWaitingForKeynote = false
-    @Published var isPIPMode = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
@@ -42,8 +41,6 @@ final class RecordingViewModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
-    /// Elapsed time accumulated before the current segment (used when resuming).
-    private var elapsedTimeAtPause: TimeInterval = 0
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
 
@@ -77,28 +74,8 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Recording Flow
 
     func startRecordingFlow() {
-        isWaitingForKeynote = true
-        // Start polling Keynote even before the audio engine starts
-        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
-            guard let self = self else { return }
-            if self.isWaitingForKeynote && isPlaying {
-                self.isWaitingForKeynote = false
-                self.isPIPMode = true
-                self.keynoteMonitor.focusKeynote()
-                Task { await self.startRecording() }
-            }
-        }
-        startKeynoteMonitoring()
-    }
-
-    func cancelWaiting() {
-        isWaitingForKeynote = false
-        keynoteMonitor.reset()
-    }
-
-    func openKeynoteFile() {
+        // Show the file picker immediately — Option B is the only entry point.
         let panel = NSOpenPanel()
-        // Match by extension so iCloud files and different Keynote versions all work
         let keyType = UTType(filenameExtension: "key") ?? UTType.data
         panel.allowedContentTypes = [keyType]
         panel.canChooseFiles = true
@@ -106,9 +83,25 @@ final class RecordingViewModel: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.title = "Choose a Keynote Presentation"
 
-        if panel.runModal() == .OK, let url = panel.url {
-            keynoteMonitor.openAndPresent(url: url)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        // File chosen — open it in Keynote and wait for presentation to start.
+        isWaitingForKeynote = true
+        keynoteMonitor.openAndPresent(url: url)
+
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                self.isWaitingForKeynote = false
+                Task { await self.startRecording() }
+            }
         }
+        keynoteMonitor.start()
+    }
+
+    func cancelWaiting() {
+        isWaitingForKeynote = false
+        keynoteMonitor.reset()
     }
 
     func startRecording() async {
@@ -165,42 +158,17 @@ final class RecordingViewModel: ObservableObject {
         guard isRecording else { return }
         isRecording = false
         isPaused = true
-        isPIPMode = false
         elapsedTimer?.invalidate()
         elapsedTimer = nil
-        elapsedTimeAtPause = elapsedTime
         audioEngine.pauseCapture()
         audioFillerDetector.stop()
         keynoteMonitor.stop()
         pendingAudioURL = audioEngine.currentFileURL
     }
 
-    func resumeRecording() async {
-        guard isPaused, !isRecording, !isStarting else { return }
-        isPaused = false
-        isStarting = true
-
-        do {
-            audioFillerDetector.start()
-            // Buffer handlers are still registered from startRecording() — no need to re-add them.
-            startDate = Date()
-            try audioEngine.resumeCapture()
-            resumeElapsedTimer()
-            startKeynoteMonitoring()
-            isRecording = true
-        } catch {
-            isPaused = true
-            isRecording = false
-            errorMessage = error.localizedDescription
-        }
-
-        isStarting = false
-    }
-
     func discardRecording() {
         guard isPaused else { return }
         isPaused = false
-        isPIPMode = false
         if let url = pendingAudioURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -214,7 +182,6 @@ final class RecordingViewModel: ObservableObject {
     func stopRecording() async -> [SpeechSession] {
         guard isPaused else { return [] }
         isPaused = false
-        isPIPMode = false
         isStarting = true
         isLoadingModel = true
         defer {
@@ -287,7 +254,6 @@ final class RecordingViewModel: ObservableObject {
         isRecording = false
         isStarting = false
         isPaused = false
-        isPIPMode = false
         pendingAudioURL = nil
         keynoteMonitor.reset()
         _ = await stopRuntime()
@@ -405,7 +371,6 @@ final class RecordingViewModel: ObservableObject {
 
     private func resetSessionState() {
         elapsedTime = 0
-        elapsedTimeAtPause = 0
         transcript = ""
         wordSegments = []
         fillerEvents = []
@@ -417,7 +382,6 @@ final class RecordingViewModel: ObservableObject {
         keynoteSlide = nil
         isKeynoteActive = false
         isWaitingForKeynote = false
-        isPIPMode = false
         audioFillerDetector.reset()
         whisperRecognizer.reset()
     }
@@ -441,15 +405,6 @@ final class RecordingViewModel: ObservableObject {
         return detectedFillerEvents
     }
 
-    private func resumeElapsedTimer() {
-        elapsedTimer?.invalidate()
-        let base = elapsedTimeAtPause
-        let resumeDate = Date()
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
-        }
-    }
 }
 
 // MARK: - Comparable clamping helper

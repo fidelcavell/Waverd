@@ -1,4 +1,3 @@
-import AppKit
 import SwiftData
 import SwiftUI
 
@@ -6,7 +5,6 @@ struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var savedSessions: [SpeechSession] = []
     @State private var audioPlayer = AudioPlayer()
-    @State private var window: NSWindow?
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
@@ -14,14 +12,7 @@ struct RecordingView: View {
             timerSection
             waveformSection
             controlSection
-
-            if !vm.isPIPMode {
-                transcriptPanel
-            }
-        }
-        .background(WindowAccessor(window: $window))
-        .onChange(of: vm.isPIPMode) { _, isPIP in
-            window?.level = isPIP ? .floating : .normal
+            transcriptPanel
         }
         .task {
             await vm.preloadModel()
@@ -141,25 +132,18 @@ struct RecordingView: View {
                     .padding(.top, 8)
 
                 VStack(spacing: 4) {
-                    Text("Waiting for Keynote...")
+                    Text("Opening Keynote...")
                         .font(.headline)
-                    Text("Open your presentation, play it in presentation mode, and start presenting.")
+                    Text("Starting your presentation. Recording will begin automatically once the slideshow starts.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
 
-                HStack(spacing: 12) {
-                    Button("Cancel") {
-                        vm.cancelWaiting()
-                    }
-                    .buttonStyle(.bordered)
-                    
-                    Button("Select Keynote File") {
-                        vm.openKeynoteFile()
-                    }
-                    .buttonStyle(.borderedProminent)
+                Button("Cancel") {
+                    vm.cancelWaiting()
                 }
+                .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -232,14 +216,6 @@ struct RecordingView: View {
                     }
                     .disabled(vm.isStarting || vm.isLoadingModel)
 
-                    ActionButton(
-                        title: "Resume",
-                        icon: "mic.fill",
-                        tint: .blue
-                    ) {
-                        Task { @MainActor in await vm.resumeRecording() }
-                    }
-                    .disabled(vm.isStarting || vm.isLoadingModel)
 
                     ActionButton(
                         title: "Submit",
