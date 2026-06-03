@@ -1,20 +1,11 @@
+import AVFoundation
 import Combine
 import Foundation
-
-struct RecordingLap: Identifiable, Equatable {
-    let id = UUID()
-    let index: Int
-    let startTime: TimeInterval
-    let endTime: TimeInterval
-
-    var duration: TimeInterval {
-        max(0, endTime - startTime)
-    }
-}
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
     @Published var isRecording = false
+    @Published var isPaused = false
     @Published var isStarting = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
@@ -22,9 +13,9 @@ final class RecordingViewModel: ObservableObject {
     @Published var wordSegments: [WordSegment] = []
     @Published var fillerEvents: [FillerEvent] = []
     @Published var annotatedTranscript = AnnotatedTranscript()
-    @Published var laps: [RecordingLap] = []
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
+    @Published var waveformSamples: [Float] = []
 
     private let audioEngine = AudioEngine()
     private let whisperRecognizer = WhisperRecognizer()
@@ -36,10 +27,15 @@ final class RecordingViewModel: ObservableObject {
     // available without re-analyzing.
     private var lastFillerResult: FillerResult?
 
+    private static let maxWaveformBars = 60
+
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
-    private var lapStartTime: TimeInterval = 0
+    /// Elapsed time accumulated before the current segment (used when resuming).
+    private var elapsedTimeAtPause: TimeInterval = 0
+    /// URL of the in-progress audio file, kept so Retry can delete it.
+    @Published var pendingAudioURL: URL?
 
     init() {
         whisperRecognizer.$latestError
@@ -87,6 +83,18 @@ final class RecordingViewModel: ObservableObject {
             audioEngine.addBufferHandler { event in
                 detector.process(event)
             }
+            audioEngine.addBufferHandler { [weak self] event in
+                let rms = Self.rms(buffer: event.buffer)
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.waveformSamples.append(rms)
+                    if self.waveformSamples.count > Self.maxWaveformBars {
+                        self.waveformSamples.removeFirst(
+                            self.waveformSamples.count - Self.maxWaveformBars
+                        )
+                    }
+                }
+            }
 
             startDate = Date()
             try audioEngine.start()
@@ -101,30 +109,64 @@ final class RecordingViewModel: ObservableObject {
         isStarting = false
     }
 
-    var activeTopicIndex: Int {
-        laps.count + 1
+    // MARK: - Pause / Resume / Discard
+
+    /// Stops the audio engine and timer without processing anything.
+    /// Sets `isPaused = true` so the UI can show the 3-button choice.
+    func pauseRecording() {
+        guard isRecording else { return }
+        isRecording = false
+        isPaused = true
+        elapsedTimer?.invalidate()
+        elapsedTimer = nil
+        elapsedTimeAtPause = elapsedTime
+        audioEngine.pauseCapture()          // stops tap + engine, keeps audio file open
+        audioFillerDetector.stop()
+        pendingAudioURL = audioEngine.currentFileURL  // same file, still accumulating
+        // Leave whisperRecognizer running — its accumulated state is needed for Resume or Submit.
     }
 
-    var currentLapElapsedTime: TimeInterval {
-        guard isRecording else { return 0 }
-        return max(0, elapsedTime - lapStartTime)
+    /// Restarts audio capture and the timer, appending to the same Whisper session.
+    func resumeRecording() async {
+        guard isPaused, !isRecording, !isStarting else { return }
+        isPaused = false
+        isStarting = true
+
+        do {
+            audioFillerDetector.start()
+            // Buffer handlers are still registered from startRecording() — no need to re-add them.
+            // resumeCapture() reinstalls the tap; audio flows to the same handlers + same audio file.
+            startDate = Date()
+            try audioEngine.resumeCapture()
+            resumeElapsedTimer()
+            isRecording = true
+        } catch {
+            isPaused = true
+            isRecording = false
+            errorMessage = error.localizedDescription
+        }
+
+        isStarting = false
     }
 
-    func addLap() {
-        guard isRecording, elapsedTime > lapStartTime else { return }
-        laps.append(
-            RecordingLap(
-                index: laps.count + 1,
-                startTime: lapStartTime,
-                endTime: elapsedTime
-            )
-        )
-        lapStartTime = elapsedTime
+    /// Discards the paused session — deletes the audio file and resets all state.
+    func discardRecording() {
+        guard isPaused else { return }
+        isPaused = false
+        if let url = pendingAudioURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        pendingAudioURL = nil
+        whisperRecognizer.reset()
+        audioFillerDetector.reset()
+        resetSessionState()
     }
 
     func stopRecording() async -> [SpeechSession] {
-        guard isRecording || isStarting else { return [] }
-        isRecording = false
+        // stopRecording() is called after pauseRecording() — engine is already stopped,
+        // but the audio file is still open. Call audioEngine.stop() to close and finalize it.
+        guard isPaused else { return [] }
+        isPaused = false
         isStarting = true
         isLoadingModel = true
         defer {
@@ -132,7 +174,12 @@ final class RecordingViewModel: ObservableObject {
             isLoadingModel = false
         }
 
-        let detectedFillerEvents = await stopRuntime()
+        // Close the audio file and finalize Whisper transcription
+        audioEngine.stop()
+        let recordingURL = audioEngine.finishedFileURL
+        pendingAudioURL = nil
+        await whisperRecognizer.stop()
+        let detectedFillerEvents = audioFillerDetector.stop()
 
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
@@ -166,26 +213,21 @@ final class RecordingViewModel: ObservableObject {
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
             highlightedSegments: masterSegments,
-            fillerEvents: detectedFillerEvents
+            fillerEvents: detectedFillerEvents,
+            audioFileURL: recordingURL
         )
 
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
 
-        var sessions = [masterSession]
-        let topicLaps = finalizedLaps()
-        sessions.append(contentsOf: topicSessions(
-            from: topicLaps,
-            masterID: masterSession.id,
-            startDate: finishedStartDate
-        ))
-
-        return sessions
+        return [masterSession]
     }
 
     func cancelRecording() async {
-        guard isRecording || isStarting else { return }
+        guard isRecording || isStarting || isPaused else { return }
         isRecording = false
         isStarting = false
+        isPaused = false
+        pendingAudioURL = nil
         _ = await stopRuntime()
     }
 
@@ -193,11 +235,10 @@ final class RecordingViewModel: ObservableObject {
 
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, let startDate = self.startDate else { return }
-                self.elapsedTime = Date().timeIntervalSince(startDate)
-            }
+        let capturedStart = startDate
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self, let startDate = capturedStart else { return }
+            self.elapsedTime = Date().timeIntervalSince(startDate)
         }
     }
 
@@ -212,16 +253,28 @@ final class RecordingViewModel: ObservableObject {
 
     private func resetSessionState() {
         elapsedTime = 0
+        elapsedTimeAtPause = 0
         transcript = ""
         wordSegments = []
         fillerEvents = []
         annotatedTranscript = AnnotatedTranscript()
-        laps = []
-        lapStartTime = 0
         analysis = AnalysisResult()
         lastFillerResult = nil
+        waveformSamples = []
         audioFillerDetector.reset()
         whisperRecognizer.reset()
+    }
+
+    // MARK: - Audio helpers
+
+    private static func rms(buffer: AVAudioPCMBuffer) -> Float {
+        guard let channelData = buffer.floatChannelData else { return 0 }
+        let frameLength = Int(buffer.frameLength)
+        guard frameLength > 0 else { return 0 }
+        let channel = channelData[0]
+        var sum: Float = 0
+        for i in 0 ..< frameLength { sum += channel[i] * channel[i] }
+        return (sum / Float(frameLength)).squareRoot()
     }
 
     private func stopRuntime() async -> [FillerEvent] {
@@ -233,94 +286,14 @@ final class RecordingViewModel: ObservableObject {
         return detectedFillerEvents
     }
 
-    private func finalizedLaps() -> [RecordingLap] {
-        guard !laps.isEmpty || elapsedTime > lapStartTime else { return [] }
-        guard !laps.isEmpty else { return [] }
-
-        var topicLaps = laps
-        if elapsedTime > lapStartTime {
-            topicLaps.append(
-                RecordingLap(
-                    index: topicLaps.count + 1,
-                    startTime: lapStartTime,
-                    endTime: elapsedTime
-                )
-            )
+    /// Timer that adds to `elapsedTimeAtPause` so the clock is continuous across pause/resume.
+    private func resumeElapsedTimer() {
+        elapsedTimer?.invalidate()
+        let base = elapsedTimeAtPause
+        let resumeDate = Date()
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
         }
-        return topicLaps
-    }
-
-    private func topicSessions(
-        from topicLaps: [RecordingLap],
-        masterID: UUID,
-        startDate: Date
-    ) -> [SpeechSession] {
-        topicLaps.compactMap { lap in
-            let topicTranscript = transcriptForLap(lap)
-            let topicWordSegments = wordSegmentsForLap(lap)
-            let topicFillerEvents = fillerEventsForLap(lap)
-            let topicResult = textFillerDetector.analyze(topicTranscript, wordSegments: topicWordSegments, audioEvents: topicFillerEvents)
-            let topicDate = startDate.addingTimeInterval(lap.startTime)
-
-            guard lap.duration > 0.5 || !topicTranscript.isEmpty else { return nil }
-
-            let topicSegments = transcriptAnnotationMerger.merge(
-                textResult: topicResult,
-                wordSegments: topicWordSegments,
-                audioEvents: topicFillerEvents
-            )
-            let topicInjectedFillers = topicSegments.filter { $0.word == "[filler]" }.count
-
-            return SpeechSession(
-                date: topicDate,
-                title: "Topic \(lap.index)",
-                kind: "topic",
-                parentID: masterID,
-                topicIndex: lap.index,
-                duration: lap.duration,
-                transcript: topicTranscript,
-                fillerCount: topicResult.fillerCount + topicInjectedFillers,
-                totalWords: topicResult.totalWords,
-                highlightedSegments: topicSegments,
-                fillerEvents: topicFillerEvents
-            )
-        }
-    }
-
-    private func transcriptForLap(_ lap: RecordingLap) -> String {
-        wordSegments
-            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
-            .map(\.word)
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func wordSegmentsForLap(_ lap: RecordingLap) -> [WordSegment] {
-        wordSegments
-            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
-            .map {
-                WordSegment(
-                    word: $0.word,
-                    start: max(0, $0.start - lap.startTime),
-                    end: max(0, $0.end - lap.startTime),
-                    confidence: $0.confidence
-                )
-            }
-    }
-
-    private func fillerEventsForLap(_ lap: RecordingLap) -> [FillerEvent] {
-        fillerEvents
-            .filter { $0.end > lap.startTime && $0.start < lap.endTime }
-            .compactMap { event in
-                let clippedStart = max(event.start, lap.startTime)
-                let clippedEnd = min(event.end, lap.endTime)
-                guard clippedEnd > clippedStart else { return nil }
-                return FillerEvent(
-                    start: clippedStart - lap.startTime,
-                    end: clippedEnd - lap.startTime,
-                    type: event.type,
-                    confidence: event.confidence
-                )
-            }
     }
 }

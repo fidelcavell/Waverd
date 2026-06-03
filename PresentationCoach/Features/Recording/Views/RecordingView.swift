@@ -4,16 +4,25 @@ import SwiftUI
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var savedSessions: [SpeechSession] = []
+    @State private var audioPlayer = AudioPlayer()
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            stopwatch
-            lapList
+        VStack(alignment: .leading, spacing: 16) {
+            timerSection
+            waveformSection
+            controlSection
+            transcriptPanel
         }
         .task {
-            // Preload Whisper model as soon as this screen appears
             await vm.preloadModel()
+        }
+        .onChange(of: vm.isPaused) { _, paused in
+            if paused, let url = vm.pendingAudioURL {
+                audioPlayer.load(url: url)
+            } else {
+                if audioPlayer.isPlaying { audioPlayer.playPause() }
+            }
         }
         .alert(
             "Alert",
@@ -28,134 +37,184 @@ struct RecordingView: View {
         }
     }
 
-    private var stopwatch: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
+    // MARK: - Timer
+
+    private var timerSection: some View {
+        SectionCard {
+            VStack(spacing: 4) {
                 Text(statusText)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
+                    .animation(.easeInOut(duration: 0.2), value: statusText)
 
                 Text(stopwatchText(vm.elapsedTime))
-                    .font(.system(size: 56, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 64, weight: .semibold, design: .monospaced))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-
-                Text("Topic \(vm.activeTopicIndex)  \(stopwatchText(vm.currentLapElapsedTime))")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .opacity(vm.isRecording || !vm.laps.isEmpty ? 1 : 0)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                    .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
             }
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)   // SectionCard adds 14pt; add 6pt more for visual breathing room
+        }
+    }
 
-            HStack(spacing: 14) {
-                Button {
-                    vm.addLap()
-                } label: {
-                    Label("Lap", systemImage: "flag.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!vm.isRecording || vm.isLoadingModel || vm.isStarting)
+    // MARK: - Waveform
 
+    @ViewBuilder
+    private var waveformSection: some View {
+        if vm.isPaused {
+            // Interactive scrubber — tap / drag to seek
+            WaveformView(
+                samples: audioPlayer.waveformSamples,
+                currentTime: audioPlayer.currentTime,
+                duration: audioPlayer.duration,
+                onSeek: { audioPlayer.seek(to: $0) }
+            )
+            .frame(height: 80)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+            .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+            .transition(.opacity)
+        } else {
+            // Live recording waveform
+            WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
+                .frame(height: 72)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .transition(.opacity)
+        }
+    }
+
+    // MARK: - Controls
+
+    @ViewBuilder
+    private var controlSection: some View {
+        if vm.isPaused {
+            pausedControls
+        } else {
+            recordingControls
+        }
+    }
+
+    private var recordingControls: some View {
+        SectionCard {
+            VStack(spacing: 10) {
                 Button {
-                    toggleRecording()
+                    if vm.isRecording {
+                        vm.pauseRecording()
+                    } else {
+                        Task { @MainActor in
+                            savedSessions = []
+                            await vm.startRecording()
+                        }
+                    }
                 } label: {
-                    Label(vm.isRecording ? "Stop" : "Start", systemImage: vm.isRecording ? "stop.fill" : "mic.fill")
-                        .frame(maxWidth: .infinity)
+                    Label(
+                        vm.isRecording ? "Stop Recording" : "Start Recording",
+                        systemImage: vm.isRecording ? "stop.fill" : "mic.fill"
+                    )
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .tint(vm.isRecording ? .red : .blue)
                 .disabled(vm.isLoadingModel || vm.isStarting)
-            }
 
-            if vm.isLoadingModel || vm.isStarting {
-                ProgressView(vm.isLoadingModel ? "Finalizing" : "Starting")
-                    .frame(maxWidth: .infinity, alignment: .center)
+                if vm.isLoadingModel || vm.isStarting {
+                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
             }
         }
-        .padding(16)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private var lapList: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(
-                showingMasterTranscript ? "Transcript" : "Topics",
-                systemImage: showingMasterTranscript ? "text.alignleft" : "flag"
-            )
-            .font(.headline)
-
-            if showingMasterTranscript, let master = savedMasterSession {
-                // No laps were used — show the full master transcript instead
-                Text(master.transcript.isEmpty ? "No speech detected." : master.transcript)
-                    .font(.body)
-                    .foregroundStyle(master.transcript.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if vm.laps.isEmpty {
-                Text(vm.isRecording ? "Tap Lap when a topic ends." : "Start recording to create topic laps.")
-                    .font(.body)
+    private var pausedControls: some View {
+        SectionCard {
+            VStack(spacing: 12) {
+                Text("What would you like to do?")
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if !vm.isRecording, !savedTopicSessions.isEmpty {
-                ForEach(savedTopicSessions) { session in
-                    NavigationLink {
-                        SessionView(session: session)
-                    } label: {
-                        HStack {
-                            Text(session.title)
-                                .font(.body.weight(.medium))
-                            Spacer()
-                            Text(stopwatchText(session.duration))
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                // Audio preview — play/pause only; scrubbing is on the waveform above
+                Button {
+                    audioPlayer.playPause()
+                } label: {
+                    Image(
+                        systemName: audioPlayer.isPlaying
+                            ? "pause.circle.fill"
+                            : "play.circle.fill"
+                    )
+                    .font(.system(size: 44))
+                    .foregroundStyle(.blue)
+                    .contentTransition(.symbolEffect(.replace))
                 }
-            } else {
-                ForEach(vm.laps) { lap in
-                    HStack {
-                        Text("Topic \(lap.index)")
-                            .font(.body.weight(.medium))
-                        Spacer()
-                        Text("\(stopwatchText(lap.startTime)) - \(stopwatchText(lap.endTime))")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+
+                HStack(spacing: 12) {
+                    ActionButton(
+                        title: "Retry",
+                        icon: "arrow.counterclockwise",
+                        tint: .orange
+                    ) {
+                        vm.discardRecording()
+                        savedSessions = []
                     }
-                    .padding(.vertical, 6)
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+
+                    ActionButton(
+                        title: "Resume",
+                        icon: "mic.fill",
+                        tint: .blue
+                    ) {
+                        Task { @MainActor in await vm.resumeRecording() }
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+
+                    ActionButton(
+                        title: "Submit",
+                        icon: "checkmark.circle.fill",
+                        tint: .green,
+                        style: .borderedProminent
+                    ) {
+                        Task { @MainActor in
+                            let sessions = await vm.stopRecording()
+                            savedSessions = sessions
+                            for session in sessions { modelContext.insert(session) }
+                            try? modelContext.save()
+                        }
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel)
+                }
+
+                if vm.isLoadingModel || vm.isStarting {
+                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
         }
-        .padding(14)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
-    // MARK: - Computed Helpers
+    // MARK: - Transcript
 
-    private var savedTopicSessions: [SpeechSession] {
-        savedSessions
-            .filter { $0.kind == "topic" }
-            .sorted { ($0.topicIndex ?? 0) < ($1.topicIndex ?? 0) }
+    private var transcriptPanel: some View {
+        TranscriptCard(
+            session: savedSessions.first(where: { $0.kind == "master" }),
+            placeholder: vm.isRecording ? "Listening…" : "Start recording to see your transcript."
+        )
     }
 
-    private var savedMasterSession: SpeechSession? {
-        savedSessions.first { $0.kind == "master" }
-    }
-
-    /// True when recording has stopped, sessions were saved, but no topic laps were created.
-    private var showingMasterTranscript: Bool {
-        !vm.isRecording
-            && !savedSessions.isEmpty
-            && savedTopicSessions.isEmpty
-    }
+    // MARK: - Helpers
 
     private var statusText: String {
         if vm.isLoadingModel { return "Finalizing with WhisperKit" }
         if vm.isStarting { return "Starting" }
+        if vm.isPaused { return "Paused" }
         return vm.isRecording ? "Recording" : "Ready"
     }
 
@@ -166,23 +225,45 @@ struct RecordingView: View {
         let tenths = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
         return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
     }
+}
 
-    private func toggleRecording() {
-        if vm.isRecording {
-            Task { @MainActor in
-                let sessions = await vm.stopRecording()
-                savedSessions = sessions
-                for session in sessions {
-                    modelContext.insert(session)
-                }
-                try? modelContext.save()
+// MARK: - ActionButton
+
+/// Compact icon + label button used in the paused controls row.
+private struct ActionButton: View {
+    let title: String
+    let icon: String
+    let tint: Color
+    var style: ButtonStyle = .bordered
+    let action: () -> Void
+
+    enum ButtonStyle { case bordered, borderedProminent }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.title2.weight(.semibold))
+                Text(title)
+                    .font(.subheadline.weight(.medium))
             }
-        } else {
-            Task { @MainActor in
-                savedSessions = []
-                await vm.startRecording()
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+        }
+        .modify {
+            switch style {
+            case .bordered:          $0.buttonStyle(.bordered).tint(tint)
+            case .borderedProminent: $0.buttonStyle(.borderedProminent).tint(tint)
             }
         }
+    }
+}
+
+// MARK: - View helper
+
+private extension View {
+    func modify<V: View>(@ViewBuilder _ transform: (Self) -> V) -> V {
+        transform(self)
     }
 }
 

@@ -31,6 +31,20 @@ final class AudioEngine {
     private let handlersLock = NSLock()
     private var capturedFrameCount: AVAudioFramePosition = 0
 
+    // MARK: - Audio file recording
+
+    /// The audio file that is currently open for writing.
+    /// Stays open across pause/resume so the recording is one continuous file.
+    private var audioFile: AVAudioFile?
+
+    /// URL of the open (or most recently closed) audio file.
+    var currentFileURL: URL? { audioFile?.url }
+
+    /// Set after stop() — URL of the finished, closed recording file.
+    private(set) var finishedFileURL: URL?
+
+    // MARK: - Microphone access
+
     static func requestMicrophoneAccess() async -> Bool {
         await withCheckedContinuation { continuation in
             AVCaptureDevice.requestAccess(for: .audio) { granted in
@@ -38,6 +52,8 @@ final class AudioEngine {
             }
         }
     }
+
+    // MARK: - Buffer handlers
 
     @discardableResult
     func addBufferHandler(_ handler: @escaping (AudioBufferEvent) -> Void) -> UUID {
@@ -60,6 +76,9 @@ final class AudioEngine {
         handlersLock.unlock()
     }
 
+    // MARK: - Lifecycle
+
+    /// Full start: opens a new audio file and begins recording.
     func start() throws {
         guard !engine.isRunning else { return }
 
@@ -67,11 +86,62 @@ final class AudioEngine {
         let format = inputNode.outputFormat(forBus: 0)
 
         capturedFrameCount = 0
-        inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) { [weak self] buffer, _ in
+        finishedFileURL = nil
+
+        // Open the audio file for writing — one file per full session
+        let fileURL = Self.makeRecordingURL()
+        audioFile = try? AVAudioFile(forWriting: fileURL, settings: format.settings)
+
+        installTap(format: format)
+
+        engine.prepare()
+        try engine.start()
+    }
+
+    /// Pause: stops the tap and the engine but keeps the audio file open.
+    /// Resuming will continue writing to the same file seamlessly.
+    func pauseCapture() {
+        engine.inputNode.removeTap(onBus: 0)
+        if engine.isRunning { engine.stop() }
+        // audioFile intentionally NOT closed — resume will continue writing to it
+    }
+
+    /// Resume: reinstalls the tap and restarts the engine.
+    /// Writes continue into the same audio file opened by start().
+    func resumeCapture() throws {
+        guard !engine.isRunning else { return }
+        let inputNode = engine.inputNode
+        let format = inputNode.outputFormat(forBus: 0)
+        installTap(format: format)
+        engine.prepare()
+        try engine.start()
+    }
+
+    /// Full stop: closes and finalizes the audio file, clears all handlers.
+    func stop() {
+        if engine.isRunning {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        removeAllBufferHandlers()
+        capturedFrameCount = 0
+
+        // Always finalize the audio file, even if the engine was already stopped (e.g. after pauseCapture)
+        finishedFileURL = audioFile?.url
+        audioFile = nil
+    }
+
+    // MARK: - Private
+
+    private func installTap(format: AVAudioFormat) {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) { [weak self] buffer, _ in
             guard let self else { return }
             let startFrame = self.capturedFrameCount
             self.capturedFrameCount += AVAudioFramePosition(buffer.frameLength)
+
+            // Write to the single open audio file (audio thread — one writer, safe)
+            try? self.audioFile?.write(from: buffer)
 
             let event = AudioBufferEvent(
                 buffer: buffer,
@@ -82,17 +152,6 @@ final class AudioEngine {
 
             self.currentHandlers().forEach { $0(event) }
         }
-
-        engine.prepare()
-        try engine.start()
-    }
-
-    func stop() {
-        guard engine.isRunning else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        removeAllBufferHandlers()
-        capturedFrameCount = 0
     }
 
     private func currentHandlers() -> [(AudioBufferEvent) -> Void] {
@@ -100,5 +159,11 @@ final class AudioEngine {
         let handlers = Array(bufferHandlers.values)
         handlersLock.unlock()
         return handlers
+    }
+
+    private static func makeRecordingURL() -> URL {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let filename = "recording_\(Int(Date().timeIntervalSince1970)).caf"
+        return documents.appendingPathComponent(filename)
     }
 }

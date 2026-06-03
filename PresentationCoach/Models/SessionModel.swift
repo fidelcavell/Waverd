@@ -26,6 +26,7 @@ final class SpeechSession {
     // (no unsupported types) and avoids a separate relationship.
     var highlightedSegmentsData: Data = Data()
     var fillerEventsData: Data = Data()
+    var audioFileURL: URL?
 
     // Convenience accessor — decodes on the fly (cheap for typical transcript lengths).
     var highlightedSegments: [HighlightedSegment] {
@@ -47,7 +48,8 @@ final class SpeechSession {
         fillerCount: Int = 0,
         totalWords: Int = 0,
         highlightedSegments: [HighlightedSegment] = [],
-        fillerEvents: [FillerEvent] = []
+        fillerEvents: [FillerEvent] = [],
+        audioFileURL: URL? = nil
     ) {
         self.date = date
         self.title = title
@@ -60,5 +62,6 @@ final class SpeechSession {
         self.totalWords = totalWords
         self.highlightedSegmentsData = (try? JSONEncoder().encode(highlightedSegments)) ?? Data()
         self.fillerEventsData = (try? JSONEncoder().encode(fillerEvents)) ?? Data()
+        self.audioFileURL = audioFileURL
     }
 }
