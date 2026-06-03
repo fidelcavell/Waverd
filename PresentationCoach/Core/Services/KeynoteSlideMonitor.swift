@@ -95,26 +95,55 @@ final class KeynoteSlideMonitor {
         // Open the file using default LaunchServices (most reliable)
         NSWorkspace.shared.open(url)
         
-        // Wait a brief moment for Keynote to load the document, then start presentation
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            let source = """
+        // Poll until Keynote has loaded at least one document, then start it.
+        // Retries every 0.5s for up to 10 seconds to handle slow file loads.
+        var attempts = 0
+        let maxAttempts = 20
+        
+        func tryStart() {
+            let checkSource = """
                 if application id "com.apple.Keynote" is running then
                     tell application id "com.apple.Keynote"
-                        activate
-                        tell front document
-                                set current slide to slide 1
-                                start
-                            end tell
+                        return (count of documents)
                     end tell
                 end if
+                return 0
                 """
-            if let script = NSAppleScript(source: source) {
+            var docCount = 0
+            if let check = NSAppleScript(source: checkSource) {
                 var err: NSDictionary?
-                script.executeAndReturnError(&err)
-                if let err = err {
-                    print("AppleScript Auto-Start Error: \(err)")
-                }
+                let result = check.executeAndReturnError(&err)
+                if err == nil { docCount = result.int32Value.signum() > 0 ? 1 : 0 }
             }
+            
+            if docCount > 0 {
+                // Document is ready — activate and start presentation
+                let startSource = """
+                    tell application id "com.apple.Keynote"
+                        activate
+                        tell front document to start
+                    end tell
+                    """
+                if let script = NSAppleScript(source: startSource) {
+                    var err: NSDictionary?
+                    script.executeAndReturnError(&err)
+                    if let err = err {
+                        print("AppleScript Auto-Start Error: \(err)")
+                    }
+                }
+            } else if attempts < maxAttempts {
+                attempts += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    tryStart()
+                }
+            } else {
+                print("openAndPresent: Keynote document did not load within 10 seconds.")
+            }
+        }
+        
+        // Give Keynote a brief head-start before first check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            tryStart()
         }
     }
     
