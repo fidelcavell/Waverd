@@ -1,8 +1,6 @@
 import AVFoundation
 import Combine
 import Foundation
-import UniformTypeIdentifiers
-import AppKit
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
@@ -74,20 +72,9 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Recording Flow
 
     func startRecordingFlow() {
-        // Show the file picker immediately — Option B is the only entry point.
-        let panel = NSOpenPanel()
-        let keyType = UTType(filenameExtension: "key") ?? UTType.data
-        panel.allowedContentTypes = [keyType]
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.title = "Choose a Keynote Presentation"
-
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        // File chosen — open it in Keynote and wait for presentation to start.
+        // Option A: Start monitoring immediately. User opens Keynote and
+        // starts the presentation themselves — recording begins automatically.
         isWaitingForKeynote = true
-        keynoteMonitor.openAndPresent(url: url)
 
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
@@ -96,7 +83,7 @@ final class RecordingViewModel: ObservableObject {
                 Task { await self.startRecording() }
             } else if !isPlaying && self.isRecording {
                 // Auto-stop recording when Keynote presentation ends
-                self.pauseRecording()
+                Task { @MainActor in await self.pauseRecording() }
             }
         }
         keynoteMonitor.start()

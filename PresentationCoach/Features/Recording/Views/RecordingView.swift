@@ -132,9 +132,9 @@ struct RecordingView: View {
                     .padding(.top, 8)
 
                 VStack(spacing: 4) {
-                    Text("Opening Keynote...")
+                    Text("Waiting for Keynote")
                         .font(.headline)
-                    Text("Starting your presentation. Recording will begin automatically once the slideshow starts.")
+                    Text("Open your Keynote file, switch to presentation mode, and recording will start automatically.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
