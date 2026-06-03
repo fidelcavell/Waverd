@@ -6,8 +6,6 @@ struct SessionView: View {
 
     @Query private var topicSessions: [SpeechSession]
     @State private var audioPlayer = AudioPlayer()
-    @State private var isSeeking = false
-    @State private var seekValue: TimeInterval = 0
 
     init(session: SpeechSession) {
         self.session = session
@@ -97,43 +95,14 @@ struct SessionView: View {
             Label("Playback", systemImage: "waveform")
                 .font(.headline)
 
-            // Waveform — bars change color at the playhead position
+            // Waveform scrubber — tap or drag to seek
             WaveformView(
                 samples: audioPlayer.waveformSamples,
-                isActive: false,
-                playedFraction: audioPlayer.duration > 0
-                    ? CGFloat(audioPlayer.currentTime / audioPlayer.duration)
-                    : 0
+                currentTime: audioPlayer.currentTime,
+                duration: audioPlayer.duration,
+                onSeek: { audioPlayer.seek(to: $0) }
             )
-            .frame(height: 64)
-
-            // Scrubber + time labels
-            HStack(spacing: 8) {
-                Text(formatTime(isSeeking ? seekValue : audioPlayer.currentTime))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .leading)
-
-                Slider(
-                    value: Binding(
-                        get: { isSeeking ? seekValue : audioPlayer.currentTime },
-                        set: { seekValue = $0 }
-                    ),
-                    in: 0...max(1, audioPlayer.duration)
-                ) { editing in
-                    if editing {
-                        seekValue = audioPlayer.currentTime
-                    } else {
-                        audioPlayer.seek(to: seekValue)
-                    }
-                    isSeeking = editing
-                }
-
-                Text(formatTime(audioPlayer.duration))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
+            .frame(height: 80)
 
             // Play / Pause button
             Button {
@@ -199,13 +168,6 @@ struct SessionView: View {
             Color(.controlBackgroundColor),
             in: RoundedRectangle(cornerRadius: 8)
         )
-    }
-
-    // MARK: - Helpers
-
-    private func formatTime(_ time: TimeInterval) -> String {
-        let t = max(0, Int(time))
-        return String(format: "%d:%02d", t / 60, t % 60)
     }
 }
 

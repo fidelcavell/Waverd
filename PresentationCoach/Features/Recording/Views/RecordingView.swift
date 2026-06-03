@@ -5,8 +5,6 @@ struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var savedSessions: [SpeechSession] = []
     @State private var audioPlayer = AudioPlayer()
-    @State private var isSeeking = false
-    @State private var seekValue: TimeInterval = 0
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {
@@ -64,18 +62,31 @@ struct RecordingView: View {
 
     // MARK: - Waveform
 
+    @ViewBuilder
     private var waveformSection: some View {
-        WaveformView(
-            samples: vm.isPaused ? audioPlayer.waveformSamples : vm.waveformSamples,
-            isActive: vm.isRecording,
-            playedFraction: vm.isPaused && audioPlayer.duration > 0
-                ? CGFloat(audioPlayer.currentTime / audioPlayer.duration)
-                : 0
-        )
-        .frame(height: 72)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        if vm.isPaused {
+            // Interactive scrubber — tap / drag to seek
+            WaveformView(
+                samples: audioPlayer.waveformSamples,
+                currentTime: audioPlayer.currentTime,
+                duration: audioPlayer.duration,
+                onSeek: { audioPlayer.seek(to: $0) }
+            )
+            .frame(height: 80)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+            .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+            .transition(.opacity)
+        } else {
+            // Live recording waveform
+            WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
+                .frame(height: 72)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .transition(.opacity)
+        }
     }
 
     // MARK: - Controls
@@ -206,52 +217,23 @@ struct RecordingView: View {
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
-    /// Inline scrubber + play/pause shown inside the paused panel.
-    /// The waveform above already shows playback position via playedFraction.
+    /// Play/pause button shown inside the paused panel.
+    /// Seeking is handled directly via the WaveformView scrubber above.
     private var audioPreview: some View {
-        VStack(spacing: 8) {
-            // Scrubber + time labels
-            HStack(spacing: 6) {
-                Text(formatTime(isSeeking ? seekValue : audioPlayer.currentTime))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 38, alignment: .leading)
-
-                Slider(
-                    value: Binding(
-                        get: { isSeeking ? seekValue : audioPlayer.currentTime },
-                        set: { seekValue = $0 }
-                    ),
-                    in: 0...max(1, audioPlayer.duration)
-                ) { editing in
-                    if editing { seekValue = audioPlayer.currentTime }
-                    else { audioPlayer.seek(to: seekValue) }
-                    isSeeking = editing
-                }
-
-                Text(formatTime(audioPlayer.duration))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 38, alignment: .trailing)
-            }
-
-            // Play / Pause
-            Button {
-                audioPlayer.playPause()
-            } label: {
-                Image(
-                    systemName: audioPlayer.isPlaying
-                        ? "pause.circle.fill"
-                        : "play.circle.fill"
-                )
-                .font(.system(size: 38))
-                .foregroundStyle(.blue)
-                .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
+        Button {
+            audioPlayer.playPause()
+        } label: {
+            Image(
+                systemName: audioPlayer.isPlaying
+                    ? "pause.circle.fill"
+                    : "play.circle.fill"
+            )
+            .font(.system(size: 44))
+            .foregroundStyle(.blue)
+            .contentTransition(.symbolEffect(.replace))
         }
-        .padding(12)
-        .background(Color(.underPageBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Transcript
@@ -284,11 +266,6 @@ struct RecordingView: View {
         if vm.isStarting { return "Starting" }
         if vm.isPaused { return "Paused" }
         return vm.isRecording ? "Recording" : "Ready"
-    }
-
-    private func formatTime(_ time: TimeInterval) -> String {
-        let t = max(0, Int(time))
-        return String(format: "%d:%02d", t / 60, t % 60)
     }
 
     private func stopwatchText(_ time: TimeInterval) -> String {
