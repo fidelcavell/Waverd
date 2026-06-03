@@ -94,6 +94,9 @@ final class RecordingViewModel: ObservableObject {
             if self.isWaitingForKeynote && isPlaying {
                 self.isWaitingForKeynote = false
                 Task { await self.startRecording() }
+            } else if !isPlaying && self.isRecording {
+                // Auto-stop recording when Keynote presentation ends
+                self.pauseRecording()
             }
         }
         keynoteMonitor.start()
