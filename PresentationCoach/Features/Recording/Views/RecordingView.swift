@@ -214,8 +214,17 @@ struct RecordingView: View {
                         vm.discardRecording()
                         savedSessions = []
                     }
-                    .disabled(vm.isStarting || vm.isLoadingModel)
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
 
+                    ActionButton(
+                        title: "Resume",
+                        icon: "mic.fill",
+                        tint: .blue
+                    ) {
+                        vm.resumeRecording()
+                        savedSessions = []
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
 
                     ActionButton(
                         title: "Submit",
@@ -230,7 +239,7 @@ struct RecordingView: View {
                             try? modelContext.save()
                         }
                     }
-                    .disabled(vm.isStarting || vm.isLoadingModel)
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
                 }
 
                 if vm.isLoadingModel || vm.isStarting {

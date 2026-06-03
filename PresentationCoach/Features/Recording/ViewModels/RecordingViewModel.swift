@@ -8,6 +8,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var isStarting = false
     @Published var isWaitingForKeynote = false
+    @Published var isProcessing = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
@@ -41,6 +42,9 @@ final class RecordingViewModel: ObservableObject {
     private var startDate: Date?
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
+    @Published var previewMasterSession: SpeechSession? = nil
+    @Published var previewTopics: [SpeechSession] = []
+    private var elapsedTimeAtPause: TimeInterval = 0
 
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
@@ -83,7 +87,7 @@ final class RecordingViewModel: ObservableObject {
                 Task { await self.startRecording() }
             } else if !isPlaying && self.isRecording {
                 // Auto-stop recording when Keynote presentation ends
-                Task { @MainActor in await self.pauseRecording() }
+                self.pauseRecording()
             }
         }
         keynoteMonitor.start()
@@ -92,6 +96,40 @@ final class RecordingViewModel: ObservableObject {
     func cancelWaiting() {
         isWaitingForKeynote = false
         keynoteMonitor.reset()
+    }
+
+    func resumeRecording() {
+        guard isPaused else { return }
+        isPaused = false
+
+        // Go back to waiting — do NOT discard or reset anything.
+        // The same audio file, transcript, and timer will continue.
+        isWaitingForKeynote = true
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                self.isWaitingForKeynote = false
+                Task { await self.actuallyResumeCapture() }
+            } else if !isPlaying && self.isRecording {
+                self.pauseRecording()
+            }
+        }
+        keynoteMonitor.start()
+    }
+
+    private func actuallyResumeCapture() async {
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+        do {
+            audioFillerDetector.start()
+            try audioEngine.resumeCapture()
+            resumeElapsedTimer()
+            startKeynoteMonitoring()
+            isRecording = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isStarting = false
     }
 
     func startRecording() async {
@@ -150,6 +188,7 @@ final class RecordingViewModel: ObservableObject {
         isPaused = true
         elapsedTimer?.invalidate()
         elapsedTimer = nil
+        elapsedTimeAtPause = elapsedTime   // accumulate across segments
         audioEngine.pauseCapture()
         audioFillerDetector.stop()
         keynoteMonitor.stop()
@@ -363,6 +402,16 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
+    private func resumeElapsedTimer() {
+        elapsedTimer?.invalidate()
+        let base = elapsedTimeAtPause
+        let resumeDate = Date()
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
+        }
+    }
+
     private func refreshNLP(with audioEvents: [FillerEvent]) {
         let result = textFillerDetector.analyze(transcript, wordSegments: wordSegments, audioEvents: audioEvents)
         lastFillerResult = result
@@ -374,6 +423,7 @@ final class RecordingViewModel: ObservableObject {
 
     private func resetSessionState() {
         elapsedTime = 0
+        elapsedTimeAtPause = 0
         transcript = ""
         wordSegments = []
         fillerEvents = []
