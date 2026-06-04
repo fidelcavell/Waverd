@@ -47,7 +47,7 @@ final class RecordingViewModel: ObservableObject {
     private var elapsedTimeAtPause: TimeInterval = 0
     /// File path of the Keynote document active when this session started.
     /// Resume is only allowed for the same file.
-    private var activeKeynoteFilePath: String? = nil
+    @Published private(set) var activeKeynoteFilePath: String? = nil
 
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
@@ -109,6 +109,11 @@ final class RecordingViewModel: ObservableObject {
     func cancelWaiting() {
         isWaitingForKeynote = false
         keynoteMonitor.reset()
+        // If we have an active audio file, we were trying to resume.
+        // Go back to the paused state so the session isn't lost.
+        if pendingAudioURL != nil {
+            isPaused = true
+        }
     }
 
     func resumeRecording() {

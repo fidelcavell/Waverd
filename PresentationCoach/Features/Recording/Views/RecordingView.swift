@@ -134,10 +134,17 @@ struct RecordingView: View {
                 VStack(spacing: 4) {
                     Text("Waiting for Keynote")
                         .font(.headline)
-                    Text("Open your Keynote file, switch to presentation mode, and recording will start automatically.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    if let file = vm.activeKeynoteFilePath {
+                        Text("Open \"\(file)\" and switch to presentation mode to resume recording.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        Text("Open your Keynote file, switch to presentation mode, and recording will start automatically.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
                 Button("Cancel") {
