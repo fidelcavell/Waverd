@@ -132,12 +132,19 @@ struct RecordingView: View {
                     .padding(.top, 8)
 
                 VStack(spacing: 4) {
-                    Text("Opening Keynote...")
+                    Text("Waiting for Keynote")
                         .font(.headline)
-                    Text("Starting your presentation. Recording will begin automatically once the slideshow starts.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    if let file = vm.activeKeynoteFilePath {
+                        Text("Open \"\(file)\" and switch to presentation mode to resume recording.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        Text("Open your Keynote file, switch to presentation mode, and recording will start automatically.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
                 Button("Cancel") {
@@ -214,8 +221,17 @@ struct RecordingView: View {
                         vm.discardRecording()
                         savedSessions = []
                     }
-                    .disabled(vm.isStarting || vm.isLoadingModel)
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
 
+                    ActionButton(
+                        title: "Resume",
+                        icon: "mic.fill",
+                        tint: .blue
+                    ) {
+                        vm.resumeRecording()
+                        savedSessions = []
+                    }
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
 
                     ActionButton(
                         title: "Submit",
@@ -230,7 +246,7 @@ struct RecordingView: View {
                             try? modelContext.save()
                         }
                     }
-                    .disabled(vm.isStarting || vm.isLoadingModel)
+                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
                 }
 
                 if vm.isLoadingModel || vm.isStarting {

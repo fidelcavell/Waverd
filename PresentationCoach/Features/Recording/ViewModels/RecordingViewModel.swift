@@ -1,8 +1,6 @@
 import AVFoundation
 import Combine
 import Foundation
-import UniformTypeIdentifiers
-import AppKit
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
@@ -10,6 +8,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var isStarting = false
     @Published var isWaitingForKeynote = false
+    @Published var isProcessing = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
     @Published var transcript = ""
@@ -43,6 +42,12 @@ final class RecordingViewModel: ObservableObject {
     private var startDate: Date?
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
+    @Published var previewMasterSession: SpeechSession? = nil
+    @Published var previewTopics: [SpeechSession] = []
+    private var elapsedTimeAtPause: TimeInterval = 0
+    /// File path of the Keynote document active when this session started.
+    /// Resume is only allowed for the same file.
+    @Published private(set) var activeKeynoteFilePath: String? = nil
 
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
@@ -74,24 +79,23 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Recording Flow
 
     func startRecordingFlow() {
-        // Show the file picker immediately — Option B is the only entry point.
-        let panel = NSOpenPanel()
-        let keyType = UTType(filenameExtension: "key") ?? UTType.data
-        panel.allowedContentTypes = [keyType]
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.title = "Choose a Keynote Presentation"
-
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        // File chosen — open it in Keynote and wait for presentation to start.
+        // Option A: Start monitoring immediately. User opens Keynote and
+        // starts the presentation themselves — recording begins automatically.
+        activeKeynoteFilePath = nil   // clear any leftover from prior session
         isWaitingForKeynote = true
-        keynoteMonitor.openAndPresent(url: url)
 
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
             if self.isWaitingForKeynote && isPlaying {
+                // Capture the active file path — prefer the poll value (set before
+                // full-screen hides documents), fall back to a one-shot query.
+                let pollPath = self.keynoteMonitor.currentDocumentPath
+                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
+                self.activeKeynoteFilePath = pollPath ?? fallbackPath
+                print("[KeynoteTrack] Recording started.")
+                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
+                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath set to: \(self.activeKeynoteFilePath ?? "nil")")
                 self.isWaitingForKeynote = false
                 Task { await self.startRecording() }
             } else if !isPlaying && self.isRecording {
@@ -105,6 +109,59 @@ final class RecordingViewModel: ObservableObject {
     func cancelWaiting() {
         isWaitingForKeynote = false
         keynoteMonitor.reset()
+        // If we have an active audio file, we were trying to resume.
+        // Go back to the paused state so the session isn't lost.
+        if pendingAudioURL != nil {
+            isPaused = true
+        }
+    }
+
+    func resumeRecording() {
+        guard isPaused else { return }
+        isPaused = false
+
+        // Go back to waiting — do NOT discard or reset anything.
+        // The same audio file, transcript, and timer will continue.
+        isWaitingForKeynote = true
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                let currentPath = self.keynoteMonitor.currentDocumentPath
+                print("[KeynoteTrack] Resume - isPlaying fired.")
+                print("[KeynoteTrack]   currentDocumentPath = \(currentPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                // Nil-safe: if we never captured a path, block resume entirely.
+                // If we did capture one, only allow the same file.
+                guard let active = self.activeKeynoteFilePath,
+                      let current = currentPath,
+                      current == active else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
+                    // Wrong or unknown file — keep waiting
+                    return
+                }
+                print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
+                self.isWaitingForKeynote = false
+                Task { await self.actuallyResumeCapture() }
+            } else if !isPlaying && self.isRecording {
+                self.pauseRecording()
+            }
+        }
+        keynoteMonitor.start()
+    }
+
+    private func actuallyResumeCapture() async {
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+        do {
+            audioFillerDetector.start()
+            try audioEngine.resumeCapture()
+            resumeElapsedTimer()
+            startKeynoteMonitoring()
+            isRecording = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isStarting = false
     }
 
     func startRecording() async {
@@ -163,6 +220,7 @@ final class RecordingViewModel: ObservableObject {
         isPaused = true
         elapsedTimer?.invalidate()
         elapsedTimer = nil
+        elapsedTimeAtPause = elapsedTime   // accumulate across segments
         audioEngine.pauseCapture()
         audioFillerDetector.stop()
         keynoteMonitor.stop()
@@ -172,6 +230,7 @@ final class RecordingViewModel: ObservableObject {
     func discardRecording() {
         guard isPaused else { return }
         isPaused = false
+        activeKeynoteFilePath = nil
         if let url = pendingAudioURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -248,7 +307,7 @@ final class RecordingViewModel: ObservableObject {
         )
 
         chunkBoundaries.removeAll()
-
+        activeKeynoteFilePath = nil
         return [masterSession] + topicSessions
     }
 
@@ -257,6 +316,7 @@ final class RecordingViewModel: ObservableObject {
         isRecording = false
         isStarting = false
         isPaused = false
+        activeKeynoteFilePath = nil
         pendingAudioURL = nil
         keynoteMonitor.reset()
         _ = await stopRuntime()
@@ -376,6 +436,16 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
+    private func resumeElapsedTimer() {
+        elapsedTimer?.invalidate()
+        let base = elapsedTimeAtPause
+        let resumeDate = Date()
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
+        }
+    }
+
     private func refreshNLP(with audioEvents: [FillerEvent]) {
         let result = textFillerDetector.analyze(transcript, wordSegments: wordSegments, audioEvents: audioEvents)
         lastFillerResult = result
@@ -387,6 +457,9 @@ final class RecordingViewModel: ObservableObject {
 
     private func resetSessionState() {
         elapsedTime = 0
+        elapsedTimeAtPause = 0
+        // Note: activeKeynoteFilePath is NOT cleared here — it must persist
+        // through startRecording() so Resume can verify the same file.
         transcript = ""
         wordSegments = []
         fillerEvents = []

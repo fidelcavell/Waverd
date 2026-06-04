@@ -9,12 +9,15 @@ final class KeynoteSlideMonitor {
     
     /// The slide number currently shown in Keynote. `nil` if Keynote is not running or no document is open.
     private(set) var currentSlide: Int? = nil
-    
+
     /// `true` while Keynote is running with an open document.
     private(set) var isKeynoteActive: Bool = false
-    
+
     /// `true` if Keynote is currently in presentation (play) mode.
     private(set) var isPlaying: Bool = false
+
+    /// File path of the front Keynote document, updated on every poll.
+    private(set) var currentDocumentPath: String? = nil
     
     /// Called on the main actor whenever the slide number changes.
     var onSlideChange: ((Int) -> Void)?
@@ -34,15 +37,19 @@ final class KeynoteSlideMonitor {
             tell application id "com.apple.Keynote"
                 set isPlaying to playing
                 set currentSlideNum to 0
+                set docName to ""
                 if (count of documents) > 0 then
                     tell front document
                         set currentSlideNum to slide number of current slide
+                        try
+                            set docName to name
+                        end try
                     end tell
                 end if
-                return (isPlaying as text) & "," & (currentSlideNum as text)
+                return (isPlaying as text) & "," & (currentSlideNum as text) & "|||" & docName
             end tell
         end if
-        return "false,0"
+        return "false,0|||"
         """
         let script = NSAppleScript(source: source)
         var err: NSDictionary?
@@ -71,6 +78,7 @@ final class KeynoteSlideMonitor {
         currentSlide = nil
         isKeynoteActive = false
         isPlaying = false
+        currentDocumentPath = nil
     }
     
     // MARK: - Actions
@@ -88,6 +96,25 @@ final class KeynoteSlideMonitor {
             var err: NSDictionary?
             script.executeAndReturnError(&err)
         }
+    }
+
+    /// Returns the name (e.g. "MyPresentation.key") of the front Keynote document, or nil.
+    func getCurrentDocumentPath() -> String? {
+        let source = """
+        if application id "com.apple.Keynote" is running then
+            tell application id "com.apple.Keynote"
+                if (count of documents) > 0 then
+                    return name of front document
+                end if
+            end tell
+        end if
+        return ""
+        """
+        guard let script = NSAppleScript(source: source) else { return nil }
+        var err: NSDictionary?
+        let result = script.executeAndReturnError(&err)
+        guard err == nil, let name = result.stringValue, !name.isEmpty else { return nil }
+        return name
     }
     
     /// Opens a specific .key file and automatically starts the presentation.
@@ -164,16 +191,31 @@ final class KeynoteSlideMonitor {
             return
         }
         
-        let parts = stringValue.split(separator: ",")
+        // Split on the ||| delimiter: "true,3|||/path/to/file.key"
+        let sections = stringValue.components(separatedBy: "|||")
+        guard sections.count == 2 else { setInactive(); return }
+
+        let slideSection = sections[0]
+        let docPath = sections[1]
+
+        let parts = slideSection.split(separator: ",")
         guard parts.count == 2, let slideNumber = Int(parts[1]) else {
             setInactive()
             return
         }
-        
+
         let playing = parts[0] == "true"
-        
+
+        // Update current document path only when we get a real value.
+        // During full-screen presentation, Keynote hides documents from AppleScript,
+        // so we keep the last known good path rather than wiping it.
+        if !docPath.isEmpty {
+            currentDocumentPath = docPath
+        }
+        print("[KeynotePoll] playing=\(playing) slide=\(sections[0]) docPath='\(docPath)' storedPath='\(currentDocumentPath ?? "nil")'")
+
         isKeynoteActive = slideNumber > 0 || playing
-        
+
         // Handle play state change
         if playing != isPlaying {
             isPlaying = playing
