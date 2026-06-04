@@ -98,6 +98,24 @@ struct FillerWordDetector {
     }
     
     func analyze(_ text: String, wordSegments: [WordSegment] = [], audioEvents: [FillerEvent] = []) -> FillerResult {
+        // Calculate dynamic baseline for acoustic stretching
+        var stretchThresholdRatio: Double = 0.15
+        var avgRatio: Double = 0.08
+        if !wordSegments.isEmpty {
+            let trimSet = CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines)
+            let validSegments = wordSegments.filter { $0.word.trimmingCharacters(in: trimSet).count > 0 }
+            if !validSegments.isEmpty {
+                let ratios = validSegments.map { ($0.end - $0.start) / Double($0.word.trimmingCharacters(in: trimSet).count) }
+                let avg = ratios.reduce(0, +) / Double(ratios.count)
+                let variance = ratios.map { pow($0 - avg, 2) }.reduce(0, +) / Double(ratios.count)
+                let stdDev = sqrt(variance)
+                
+                avgRatio = avg
+                // Threshold is the average ratio + 2 standard deviations, clamped to reasonable bounds
+                stretchThresholdRatio = max(0.12, min(avg + (2.0 * stdDev), 0.4))
+            }
+        }
+        
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.string = text
         
@@ -115,7 +133,14 @@ struct FillerWordDetector {
             let isDictFiller = fillerSet.contains(tokenWord)
             let isRepetition = isRepetitionSound(tokenWord)
             let isTextStretch = isStretchedWord(rawToken)
-            let isAcousticStretch = isAcousticallyStretched(segmentIndex: &segmentIndex, wordSegments: wordSegments, audioEvents: audioEvents, tokenWord: tokenWord)
+            let isAcousticStretch = isAcousticallyStretched(
+                segmentIndex: &segmentIndex,
+                wordSegments: wordSegments,
+                audioEvents: audioEvents,
+                tokenWord: tokenWord,
+                stretchThresholdRatio: stretchThresholdRatio,
+                avgRatio: avgRatio
+            )
             
             let isFiller = isDictFiller || isRepetition || isTextStretch || isAcousticStretch
             
@@ -214,83 +239,107 @@ struct FillerWordDetector {
         return trailingCount >= 3 && !isPureRepetition
     }
     
-    private func isAcousticallyStretched(segmentIndex: inout Int, wordSegments: [WordSegment], audioEvents: [FillerEvent], tokenWord: String) -> Bool {
-        while segmentIndex < wordSegments.count {
-            let segment = wordSegments[segmentIndex]
-            let whisperWord = segment.word.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    private func isAcousticallyStretched(
+        segmentIndex: inout Int,
+        wordSegments: [WordSegment],
+        audioEvents: [FillerEvent],
+        tokenWord: String,
+        stretchThresholdRatio: Double,
+        avgRatio: Double
+    ) -> Bool {
+        let trimSet = CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines)
+        let cleanToken = tokenWord.lowercased().trimmingCharacters(in: trimSet)
+        guard !cleanToken.isEmpty else { return false }
+        
+        // Lookahead window: allow up to 3 segments ahead to find a match,
+        // so a single misaligned word doesn't permanently ruin synchronization.
+        let lookaheadLimit = min(segmentIndex + 3, wordSegments.count)
+        
+        for i in segmentIndex..<lookaheadLimit {
+            let segment = wordSegments[i]
+            let cleanWhisper = segment.word.lowercased().trimmingCharacters(in: trimSet)
             
-            segmentIndex += 1 // Always advance to prevent infinite loops
+            // Robust matching: exact match, or substring match if the word is long enough
+            let isMatch = cleanWhisper == cleanToken ||
+                          (cleanWhisper.count >= 4 && cleanToken.count >= 4 &&
+                          (cleanWhisper.hasPrefix(cleanToken) || cleanToken.hasPrefix(cleanWhisper)))
             
-            if whisperWord.contains(tokenWord.lowercased()) {
+            if isMatch {
+                // Match found! Sync the pointer to the NEXT item for future tokens
+                segmentIndex = i + 1
+                
                 let duration = segment.end - segment.start
-                let charCount = Double(tokenWord.count)
-                var isStretched = duration >= 1.2 && (duration / max(1.0, charCount)) >= 0.15
+                let charCount = Double(max(1, cleanWhisper.count))
+                let ratio = duration / charCount
+                
+                // Dynamic baseline thresholding (fixes magic numbers)
+                var isStretched = duration >= 0.8 && ratio >= stretchThresholdRatio
                 
                 if isStretched {
-                    // Prevent false positives caused by WhisperKit absorbing adjacent silence into a word.
+                    // WhisperKit Silence-Absorption Heuristic:
+                    // If the "stretched" word is directly adjacent to a detected silence/pause,
+                    // WhisperKit likely absorbed that silence into the word's duration.
                     let proximityThreshold: Double = 0.8
                     let nearSilence = audioEvents.contains { silence in
-                        let silenceStartsNearWordEnd = abs(silence.start - segment.end) < proximityThreshold
-                        let silenceEndsNearWordStart = abs(silence.end - segment.start) < proximityThreshold
+                        let nearEnd = abs(silence.start - segment.end) < proximityThreshold
+                        let nearStart = abs(silence.end - segment.start) < proximityThreshold
                         let overlaps = min(segment.end, silence.end) - max(segment.start, silence.start) > 0
-                        return silenceStartsNearWordEnd || silenceEndsNearWordStart || overlaps
+                        return nearEnd || nearStart || overlaps
                     }
                     if nearSilence {
-                        print("DEBUG AcousticStretch: Ignored [\(tokenWord)] because it is adjacent to a silence/pause event (WhisperKit timestamp absorption).")
+                        print("DEBUG AcousticStretch: Ignored [\(cleanToken)] due to adjacent silence (Whisper timestamp bug).")
                         isStretched = false
                     }
                 }
-                
-                // Duration Redistribution Heuristic:
-                // WhisperKit sometimes "steals" the stretched portion of a word and assigns it
-                // to the NEXT word's timestamp. Example:
-                //   "presentasiiii" → Word[8] 'presentasi' 0.9s + Word[9] 'mengenai' 3.3s
-                // The 3.3s of "mengenai" is inflated because it absorbed the "iiiii" stretch.
-                // We detect this by checking if the next word has an abnormally high duration/char
-                // ratio AND is adjacent to a silence event, then redistribute the excess back.
                 if !isStretched && segmentIndex < wordSegments.count {
                     let nextSegment = wordSegments[segmentIndex]
                     let gapToNext = nextSegment.start - segment.end
                     let nextDuration = nextSegment.end - nextSegment.start
-                    let nextWord = nextSegment.word.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let nextWord = nextSegment.word.trimmingCharacters(in: trimSet)
                     let nextCharCount = Double(max(1, nextWord.count))
                     let nextRatio = nextDuration / nextCharCount
                     
                     // Check if current word ends with a stretchable sound (vowel)
                     let stretchableVowels: Set<Character> = ["a", "e", "i", "o", "u"]
-                    let lastChar = tokenWord.lowercased().last
-                    let endsWithStretchable = lastChar.map { stretchableVowels.contains($0) } ?? false
+                    let endsWithStretchable = cleanToken.last.map { stretchableVowels.contains($0) } ?? false
                     
                     // Check if next word is adjacent to a silence event (its duration is inflated)
+                    let proximityThreshold: Double = 0.8
                     let nextNearSilence = audioEvents.contains { silence in
-                        let nearEnd = abs(silence.start - nextSegment.end) < 0.8
-                        let nearStart = abs(silence.end - nextSegment.start) < 0.8
+                        let nearEnd = abs(silence.start - nextSegment.end) < proximityThreshold
+                        let nearStart = abs(silence.end - nextSegment.start) < proximityThreshold
                         let overlaps = min(nextSegment.end, silence.end) - max(nextSegment.start, silence.start) > 0
                         return nearEnd || nearStart || overlaps
                     }
                     
-                    if gapToNext < 0.15 && nextRatio > 0.25 && nextNearSilence && endsWithStretchable {
-                        // Redistribute: estimate the next word's true duration, give excess back
-                        let expectedNextDuration = max(0.5, nextCharCount * 0.08)
+                    // Use dynamic baseline for the 'stolen' word check
+                    // The next word doesn't need to cross the FULL stretch threshold to be a thief,
+                    // just be suspiciously longer than average (e.g. 1.5x average).
+                    if gapToNext < 0.15 && nextRatio > (avgRatio * 1.5) && nextNearSilence && endsWithStretchable {
+                        // Redistribute: estimate the next word's true duration (using true baseline), give excess back
+                        let expectedNextDuration = max(0.5, nextCharCount * avgRatio)
                         let stolenDuration = max(0, nextDuration - expectedNextDuration)
                         let redistributedDuration = duration + stolenDuration
                         let redistributedRatio = redistributedDuration / max(1.0, charCount)
                         
-                        if redistributedDuration >= 1.5 && redistributedRatio >= 0.15 {
-                            print("DEBUG AcousticStretch: Duration Redistribution: '\(tokenWord)' actual=\(String(format: "%.2f", duration))s + stolen=\(String(format: "%.2f", stolenDuration))s from '\(nextWord)' → total=\(String(format: "%.2f", redistributedDuration))s, ratio=\(String(format: "%.3f", redistributedRatio)) → STRETCHED")
+                        // Check if the REDISTRIBUTED duration meets the stretch criteria
+                        // (Use slightly looser redistributed thresholds since estimation isn't perfect)
+                        if redistributedDuration >= 0.7 && redistributedRatio >= (stretchThresholdRatio * 0.9) {
+                            print("DEBUG AcousticStretch: Duration Redistribution: '\(cleanToken)' actual=\(String(format: "%.2f", duration))s + stolen=\(String(format: "%.2f", stolenDuration))s from '\(nextWord)' → total=\(String(format: "%.2f", redistributedDuration))s, ratio=\(String(format: "%.3f", redistributedRatio)) (threshold=\(String(format: "%.3f", stretchThresholdRatio))) → STRETCHED")
                             isStretched = true
                         }
                     }
                 }
                 
                 if isStretched {
-                    print("DEBUG AcousticStretch: NLToken=[\(tokenWord)] WhisperSegment=[\(segment.word)] | dur=\(String(format: "%.2f", duration))s, chars=\(Int(charCount)), ratio=\(String(format: "%.3f", duration / max(1.0, charCount))) -> STRETCHED")
+                    print("DEBUG AcousticStretch: [\(cleanToken)] dur=\(String(format: "%.2f", duration))s, chars=\(Int(charCount)), ratio=\(String(format: "%.3f", ratio)) (threshold=\(String(format: "%.3f", stretchThresholdRatio))) -> STRETCHED")
                 }
                 return isStretched
             }
         }
         
-        print("DEBUG: Sync mismatch! Could not find Whisper segment for NLToken:[\(tokenWord)]")
+        // If no match was found in the lookahead window, DO NOT advance segmentIndex.
+        // This ensures the next NLP token has a chance to match the current Whisper segment.
         return false
     }
     
