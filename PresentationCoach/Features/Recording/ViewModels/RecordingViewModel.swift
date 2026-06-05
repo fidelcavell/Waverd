@@ -1,0 +1,505 @@
+import AVFoundation
+import Combine
+import Foundation
+
+@MainActor
+final class RecordingViewModel: ObservableObject {
+    @Published var isRecording = false
+    @Published var isPaused = false
+    @Published var isStarting = false
+    @Published var isWaitingForKeynote = false
+    @Published var isProcessing = false
+    @Published var isLoadingModel = false
+    @Published var elapsedTime: TimeInterval = 0
+    @Published var transcript = ""
+    @Published var wordSegments: [WordSegment] = []
+    @Published var fillerEvents: [FillerEvent] = []
+    @Published var annotatedTranscript = AnnotatedTranscript()
+    @Published var analysis = AnalysisResult()
+    @Published var errorMessage: String?
+    @Published var waveformSamples: [Float] = []
+
+    /// Current Keynote slide being monitored. `nil` if Keynote is not active.
+    @Published var keynoteSlide: Int? = nil
+    /// `true` when Keynote is open and being tracked.
+    @Published var isKeynoteActive: Bool = false
+
+    private let audioEngine = AudioEngine()
+    private let whisperRecognizer = WhisperRecognizer()
+    private let textFillerDetector = FillerWordDetector()
+    private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
+    private let audioFillerDetector: AudioFillerDetecting = HeuristicAudioFillerDetector()
+    private let keynoteMonitor = KeynoteSlideMonitor()
+
+    // Retained after stopRecording so the master session's segments are
+    // available without re-analyzing.
+    private var lastFillerResult: FillerResult?
+
+    private static let maxWaveformBars = 60
+
+    private var cancellables: Set<AnyCancellable> = []
+    private var elapsedTimer: Timer?
+    private var startDate: Date?
+    /// URL of the in-progress audio file, kept so Retry can delete it.
+    @Published var pendingAudioURL: URL?
+    @Published var previewMasterSession: SpeechSession? = nil
+    @Published var previewTopics: [SpeechSession] = []
+    private var elapsedTimeAtPause: TimeInterval = 0
+    /// File path of the Keynote document active when this session started.
+    /// Resume is only allowed for the same file.
+    @Published private(set) var activeKeynoteFilePath: String? = nil
+
+    /// Slide-change boundaries recorded during a session.
+    /// Each entry marks the elapsed time when the user advanced to a new slide.
+    private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
+
+    init() {
+        whisperRecognizer.$latestError
+            .compactMap { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                self?.errorMessage = error
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - Model Preloading
+
+    func preloadModel() async {
+        guard !whisperRecognizer.isModelReady else { return }
+        isLoadingModel = true
+        do {
+            try await whisperRecognizer.loadModel()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoadingModel = false
+    }
+
+    // MARK: - Recording Flow
+
+    func startRecordingFlow() {
+        // Option A: Start monitoring immediately. User opens Keynote and
+        // starts the presentation themselves — recording begins automatically.
+        activeKeynoteFilePath = nil   // clear any leftover from prior session
+        isWaitingForKeynote = true
+
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                // Capture the active file path — prefer the poll value (set before
+                // full-screen hides documents), fall back to a one-shot query.
+                let pollPath = self.keynoteMonitor.currentDocumentPath
+                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
+                self.activeKeynoteFilePath = pollPath ?? fallbackPath
+                print("[KeynoteTrack] Recording started.")
+                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
+                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath set to: \(self.activeKeynoteFilePath ?? "nil")")
+                self.isWaitingForKeynote = false
+                Task { await self.startRecording() }
+            } else if !isPlaying && self.isRecording {
+                // Auto-stop recording when Keynote presentation ends
+                self.pauseRecording()
+            }
+        }
+        keynoteMonitor.start()
+    }
+
+    func cancelWaiting() {
+        isWaitingForKeynote = false
+        keynoteMonitor.reset()
+        // If we have an active audio file, we were trying to resume.
+        // Go back to the paused state so the session isn't lost.
+        if pendingAudioURL != nil {
+            isPaused = true
+        }
+    }
+
+    func resumeRecording() {
+        guard isPaused else { return }
+        isPaused = false
+
+        // Go back to waiting — do NOT discard or reset anything.
+        // The same audio file, transcript, and timer will continue.
+        isWaitingForKeynote = true
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                let currentPath = self.keynoteMonitor.currentDocumentPath
+                print("[KeynoteTrack] Resume - isPlaying fired.")
+                print("[KeynoteTrack]   currentDocumentPath = \(currentPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                // Nil-safe: if we never captured a path, block resume entirely.
+                // If we did capture one, only allow the same file.
+                guard let active = self.activeKeynoteFilePath,
+                      let current = currentPath,
+                      current == active else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
+                    // Wrong or unknown file — keep waiting
+                    return
+                }
+                print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
+                self.isWaitingForKeynote = false
+                Task { await self.actuallyResumeCapture() }
+            } else if !isPlaying && self.isRecording {
+                self.pauseRecording()
+            }
+        }
+        keynoteMonitor.start()
+    }
+
+    private func actuallyResumeCapture() async {
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+        do {
+            audioFillerDetector.start()
+            try audioEngine.resumeCapture()
+            resumeElapsedTimer()
+            startKeynoteMonitoring()
+            isRecording = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isStarting = false
+    }
+
+    func startRecording() async {
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+
+        do {
+            guard await AudioEngine.requestMicrophoneAccess() else {
+                throw AudioEngineError.microphoneDenied
+            }
+
+            resetSessionState()
+            try whisperRecognizer.start()
+            audioFillerDetector.start()
+
+            let recognizer = whisperRecognizer
+            let detector = audioFillerDetector
+            audioEngine.addBufferHandler { [weak recognizer] event in
+                recognizer?.append(event.buffer)
+            }
+            audioEngine.addBufferHandler { event in
+                detector.process(event)
+            }
+            audioEngine.addBufferHandler { [weak self] event in
+                let rms = Self.rms(buffer: event.buffer)
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.waveformSamples.append(rms)
+                    if self.waveformSamples.count > Self.maxWaveformBars {
+                        self.waveformSamples.removeFirst(
+                            self.waveformSamples.count - Self.maxWaveformBars
+                        )
+                    }
+                }
+            }
+
+            startDate = Date()
+            try audioEngine.start()
+            startElapsedTimer()
+            startKeynoteMonitoring()
+
+            isRecording = true
+        } catch {
+            _ = await stopRuntime()
+            errorMessage = error.localizedDescription
+        }
+
+        isStarting = false
+    }
+
+    // MARK: - Pause / Resume / Discard
+
+    func pauseRecording() {
+        guard isRecording else { return }
+        isRecording = false
+        isPaused = true
+        elapsedTimer?.invalidate()
+        elapsedTimer = nil
+        elapsedTimeAtPause = elapsedTime   // accumulate across segments
+        audioEngine.pauseCapture()
+        audioFillerDetector.stop()
+        keynoteMonitor.stop()
+        pendingAudioURL = audioEngine.currentFileURL
+    }
+
+    func discardRecording() {
+        guard isPaused else { return }
+        isPaused = false
+        activeKeynoteFilePath = nil
+        if let url = pendingAudioURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        pendingAudioURL = nil
+        keynoteMonitor.reset()
+        whisperRecognizer.reset()
+        audioFillerDetector.reset()
+        resetSessionState()
+    }
+
+    func stopRecording() async -> [SpeechSession] {
+        guard isPaused else { return [] }
+        isPaused = false
+        isStarting = true
+        isLoadingModel = true
+        defer {
+            isStarting = false
+            isLoadingModel = false
+        }
+
+        keynoteMonitor.reset()
+
+        // Close the audio file and finalize Whisper transcription
+        audioEngine.stop()
+        let recordingURL = audioEngine.finishedFileURL
+        pendingAudioURL = nil
+        await whisperRecognizer.stop()
+        let detectedFillerEvents = audioFillerDetector.stop()
+
+        transcript = whisperRecognizer.transcript
+        wordSegments = whisperRecognizer.wordSegments
+        fillerEvents = detectedFillerEvents
+        annotatedTranscript = AnnotatedTranscript(
+            segments: whisperRecognizer.transcriptSegments,
+            fillerEvents: detectedFillerEvents
+        )
+        refreshNLP(with: detectedFillerEvents)
+
+        let finishedTranscript = transcript
+        let finishedAnalysis = analysis
+        let finishedDuration = elapsedTime
+        let finishedStartDate = startDate ?? Date()
+        let masterSegments = lastFillerResult.map {
+            transcriptAnnotationMerger.merge(
+                textResult: $0,
+                wordSegments: wordSegments,
+                audioEvents: detectedFillerEvents
+            )
+        } ?? []
+        let injectedFillerCount = masterSegments.filter { $0.word == "[filler]" }.count
+
+        let masterSession = SpeechSession(
+            date: finishedStartDate,
+            title: "Master Recording",
+            kind: "master",
+            duration: finishedDuration,
+            transcript: finishedTranscript,
+            fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
+            totalWords: finishedAnalysis.totalWords,
+            highlightedSegments: masterSegments,
+            fillerEvents: detectedFillerEvents,
+            audioFileURL: recordingURL
+        )
+
+        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
+
+        // Build per-slide topic sessions from chunk boundaries
+        let topicSessions = await buildTopicSessions(
+            master: masterSession,
+            words: wordSegments,
+            boundaries: chunkBoundaries,
+            totalDuration: finishedDuration,
+            fillerEvents: detectedFillerEvents
+        )
+
+        chunkBoundaries.removeAll()
+        activeKeynoteFilePath = nil
+        return [masterSession] + topicSessions
+    }
+
+    func cancelRecording() async {
+        guard isRecording || isStarting || isPaused else { return }
+        isRecording = false
+        isStarting = false
+        isPaused = false
+        activeKeynoteFilePath = nil
+        pendingAudioURL = nil
+        keynoteMonitor.reset()
+        _ = await stopRuntime()
+    }
+
+    // MARK: - Keynote monitoring
+
+    private func startKeynoteMonitoring() {
+        keynoteMonitor.onSlideChange = { [weak self] slide in
+            guard let self else { return }
+            let elapsed = self.elapsedTime
+            self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
+            self.keynoteSlide = slide
+        }
+        keynoteMonitor.start()
+
+        // Reflect Keynote active state in the UI via a polling observation
+        Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            guard self.isRecording else { timer.invalidate(); return }
+            self.isKeynoteActive = self.keynoteMonitor.isKeynoteActive
+            self.keynoteSlide = self.keynoteMonitor.currentSlide
+        }
+    }
+
+    // MARK: - Chunking
+
+    /// Splits the master word segments into one `SpeechSession` per slide.
+    private func buildTopicSessions(
+        master: SpeechSession,
+        words: [WordSegment],
+        boundaries: [(slide: Int, elapsed: TimeInterval)],
+        totalDuration: TimeInterval,
+        fillerEvents: [FillerEvent]
+    ) async -> [SpeechSession] {
+        guard !boundaries.isEmpty else { return [] }
+
+        // Build time windows: [0 → first change), [first → second), …, [last → end]
+        var windows: [(slide: Int, start: TimeInterval, end: TimeInterval)] = []
+
+        // Slide before first change (slide 1, from time 0)
+        let firstBoundary = boundaries[0]
+        if firstBoundary.elapsed > 0 {
+            windows.append((
+                slide: (firstBoundary.slide - 1).clamped(to: 1...Int.max),
+                start: 0,
+                end: firstBoundary.elapsed
+            ))
+        }
+
+        // Middle + final windows
+        for i in 0 ..< boundaries.count {
+            let start = boundaries[i].elapsed
+            let end   = i + 1 < boundaries.count ? boundaries[i + 1].elapsed : totalDuration
+            windows.append((slide: boundaries[i].slide, start: start, end: end))
+        }
+
+        var topicSessions: [SpeechSession] = []
+        
+        for (index, window) in windows.enumerated() {
+            let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
+            let chunkText  = chunkWords.map(\.word).joined(separator: " ")
+
+            // Filter filler events that fall in this window, then shift timestamps
+            // to be relative to the chunk's local start (so they align with chunkWords).
+            let chunkFillers = fillerEvents
+                .filter { $0.start >= window.start && $0.start < window.end }
+                .map { $0.shifted(by: window.start) }
+
+            // Run NLP on the chunk
+            let chunkResult = textFillerDetector.analyze(
+                chunkText,
+                wordSegments: chunkWords,
+                audioEvents: chunkFillers
+            )
+            let chunkSegments = transcriptAnnotationMerger.merge(
+                textResult: chunkResult,
+                wordSegments: chunkWords,
+                audioEvents: chunkFillers
+            )
+            
+            // Trim audio for this topic chunk
+            var chunkAudioURL: URL? = nil
+            if let masterURL = master.audioFileURL {
+                chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
+            }
+
+            let topicSession = SpeechSession(
+                date: master.date,
+                title: "Slide \(window.slide)",
+                kind: "topic",
+                parentID: master.id,
+                topicIndex: index + 1,
+                duration: window.end - window.start,
+                transcript: chunkText,
+                fillerCount: chunkResult.fillerCount,
+                totalWords: chunkResult.totalWords,
+                highlightedSegments: chunkSegments,
+                fillerEvents: chunkFillers,
+                audioFileURL: chunkAudioURL
+            )
+            
+            topicSessions.append(topicSession)
+        }
+        
+        return topicSessions
+    }
+
+    // MARK: - Private helpers
+
+    private func startElapsedTimer() {
+        elapsedTimer?.invalidate()
+        let capturedStart = startDate
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self, let startDate = capturedStart else { return }
+            self.elapsedTime = Date().timeIntervalSince(startDate)
+        }
+    }
+
+    private func resumeElapsedTimer() {
+        elapsedTimer?.invalidate()
+        let base = elapsedTimeAtPause
+        let resumeDate = Date()
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
+        }
+    }
+
+    private func refreshNLP(with audioEvents: [FillerEvent]) {
+        let result = textFillerDetector.analyze(transcript, wordSegments: wordSegments, audioEvents: audioEvents)
+        lastFillerResult = result
+        analysis = AnalysisResult(
+            fillerCount: result.fillerCount,
+            totalWords: result.totalWords
+        )
+    }
+
+    private func resetSessionState() {
+        elapsedTime = 0
+        elapsedTimeAtPause = 0
+        // Note: activeKeynoteFilePath is NOT cleared here — it must persist
+        // through startRecording() so Resume can verify the same file.
+        transcript = ""
+        wordSegments = []
+        fillerEvents = []
+        annotatedTranscript = AnnotatedTranscript()
+        analysis = AnalysisResult()
+        lastFillerResult = nil
+        waveformSamples = []
+        chunkBoundaries = []
+        keynoteSlide = nil
+        isKeynoteActive = false
+        isWaitingForKeynote = false
+        audioFillerDetector.reset()
+        whisperRecognizer.reset()
+    }
+
+    private static func rms(buffer: AVAudioPCMBuffer) -> Float {
+        guard let channelData = buffer.floatChannelData else { return 0 }
+        let frameLength = Int(buffer.frameLength)
+        guard frameLength > 0 else { return 0 }
+        let channel = channelData[0]
+        var sum: Float = 0
+        for i in 0 ..< frameLength { sum += channel[i] * channel[i] }
+        return (sum / Float(frameLength)).squareRoot()
+    }
+
+    private func stopRuntime() async -> [FillerEvent] {
+        elapsedTimer?.invalidate()
+        elapsedTimer = nil
+        audioEngine.stop()
+        let detectedFillerEvents = audioFillerDetector.stop()
+        await whisperRecognizer.stop()
+        return detectedFillerEvents
+    }
+
+}
+
+// MARK: - Comparable clamping helper
+
+private extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
