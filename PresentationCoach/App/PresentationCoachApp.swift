@@ -77,7 +77,7 @@ struct PresentationCoachApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            SidebarView()
                 .setupWindowDelegate(appDelegate)
         }
         .modelContainer(for: SpeechSession.self)
