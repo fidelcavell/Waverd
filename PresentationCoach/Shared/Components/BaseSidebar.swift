@@ -15,7 +15,7 @@ struct PresentationFolder: Identifiable, Hashable {
 }
 
 // MARK: - Main Dashboard Container
-struct BaseSidebarView: View {
+struct BaseSidebar: View {
     // Controls onboarding visibility overlay
     @State private var showOnboarding: Bool = true
     
@@ -39,7 +39,7 @@ struct BaseSidebarView: View {
                     List {
                         Section {
                             HStack(spacing: 8) {
-                                Image(systemName: Icons.home)
+                                Image(systemName: Icon.home)
                                     .font(.title3Regular)
                                     .foregroundColor(isHomeSelected ? .Brand.primary : .gray)
                                 Text("Home")
@@ -333,5 +333,5 @@ struct WorkspaceView: View {
 
 // MARK: - Preview Block
 #Preview {
-    BaseSidebarView()
+    BaseSidebar()
 }

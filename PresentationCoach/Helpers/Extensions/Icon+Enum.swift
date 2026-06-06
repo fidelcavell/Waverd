@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum Icons {
+enum Icon {
     static let home = "house.fill"
     
     static let leftArrow = "chevron.left"

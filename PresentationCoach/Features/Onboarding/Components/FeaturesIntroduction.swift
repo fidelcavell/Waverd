@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct FeaturesIntroductionView: View {
+struct FeaturesIntroduction: View {
     var body: some View {
         VStack {
             Spacer()
@@ -26,17 +26,17 @@ struct FeaturesIntroductionView: View {
             
             HStack(spacing: 16) {
                 FeatureCard(
-                    icon: Icons.mic,
+                    icon: Icon.mic,
                     title: "Record",
                     desc: "Record directly from your Mac and save your session."
                 )
                 FeatureCard(
-                    icon: Icons.identifyDocument,
+                    icon: Icon.identifyDocument,
                     title: "Filler Word Detection",
                     desc: "Review your \"like\", \"uhm\", and other filler words."
                 )
                 FeatureCard(
-                    icon: Icons.scissorsDocumnet,
+                    icon: Icon.scissorsDocumnet,
                     title: "Chunking Practice",
                     desc: "Practice section by section for best results."
                 )
@@ -94,5 +94,5 @@ private func FeatureCard(icon: String, title: String, desc: String) -> some View
 }
 
 #Preview {
-    FeaturesIntroductionView()
+    FeaturesIntroduction()
 }

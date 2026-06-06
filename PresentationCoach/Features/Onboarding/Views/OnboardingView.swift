@@ -18,9 +18,9 @@ struct OnboardingView: View {
                     if currentPage == index {
                         Group {
                             if currentPage == 0  {
-                                ApplicationWelcomeView()
+                                ApplicationWelcome()
                             } else {
-                                FeaturesIntroductionView()
+                                FeaturesIntroduction()
                             }
                         }
                         .transition(.asymmetric(
@@ -66,7 +66,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private func navigationArrow(directionLeft: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: directionLeft ? Icons.leftArrow : Icons.rightArrow)
+            Image(systemName: directionLeft ? Icon.leftArrow : Icon.rightArrow)
                 .foregroundStyle(Color.Brand.primary)
                 .fontWeight(.bold)
                 .frame(width: 36, height: 36)

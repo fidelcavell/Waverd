@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct ApplicationWelcomeView: View {
+struct ApplicationWelcome: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
@@ -41,5 +41,5 @@ struct ApplicationWelcomeView: View {
 }
 
 #Preview {
-    ApplicationWelcomeView()
+    ApplicationWelcome()
 }
