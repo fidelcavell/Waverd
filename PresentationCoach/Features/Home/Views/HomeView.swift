@@ -19,6 +19,9 @@ struct HomeView: View {
     @StateObject private var recordingVM = RecordingViewModel()
     @State private var testingState: DashboardState = .inProgress
     
+    @AppStorage("hasCompletedOnboarding")
+    private var hasCompletedOnboarding = false
+    
     var body: some View {
         // MARK: - Detail Canvas Column (Isolated)
         VStack(alignment: .leading, spacing: 0) {
@@ -66,6 +69,13 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.windowBackgroundColor))
+        .sheet(isPresented: Binding(
+            get: { !hasCompletedOnboarding },
+            set: { _ in }
+        )) {
+            OnboardingView()
+                .interactiveDismissDisabled()
+        }
     }
 }
 
