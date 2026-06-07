@@ -77,22 +77,24 @@ struct SidebarView: View {
                 
             } detail: {
                 // MARK: - Right Side [Main Workspace Content]
-                ZStack {
-                    Color(NSColor.windowBackgroundColor)
-                        .ignoresSafeArea()
-                    
-                    Group {
-                        switch viewModel.selection {
-                        case .home:
-                            HomeView()
-                        case .presentation(let id):
-                            if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
-                                // [TODO] - Replace with PresentationDetailView(id: UUID) -> Selected based on stored presentation id
-                                WorkspaceView(title: activeFolder.name)
+                NavigationStack {
+                    ZStack {
+                        Color(NSColor.windowBackgroundColor)
+                            .ignoresSafeArea()
+                        
+                        Group {
+                            switch viewModel.selection {
+                            case .home:
+                                HomeView()
+                            case .presentation(let id):
+                                if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
+                                    // [TODO] - Replace with PresentationDetailView(id: UUID) -> Selected based on stored presentation id
+                                    WorkspaceView(title: activeFolder.name)
+                                }
+                            case .none:
+                                Text("Select an item")
+                                    .foregroundColor(.secondary)
                             }
-                        case .none:
-                            Text("Select an item")
-                                .foregroundColor(.secondary)
                         }
                     }
                 }
