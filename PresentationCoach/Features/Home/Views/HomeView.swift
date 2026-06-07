@@ -7,8 +7,12 @@ struct HomeView: View {
         sort: \SpeechSession.date,
         order: .reverse
     ) private var sessions: [SpeechSession]
+    
     @StateObject private var recordingVM = RecordingViewModel()
-
+    
+    @AppStorage("hasCompletedOnboarding")
+    private var hasCompletedOnboarding = false
+    
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
@@ -16,7 +20,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Recent Sessions")
                             .font(.title2.weight(.semibold))
-
+                        
                         if sessions.isEmpty {
                             ContentUnavailableView(
                                 "No Recent Sessions",
@@ -40,7 +44,7 @@ struct HomeView: View {
                     .padding(.bottom, 88)
                 }
                 .background(Color(.windowBackgroundColor))
-
+                
                 NavigationLink {
                     ScrollView {
                         RecordingView(vm: recordingVM)
@@ -61,12 +65,19 @@ struct HomeView: View {
             }
             .navigationTitle("PresentationCoach")
         }
+        .sheet(isPresented: Binding(
+            get: { !hasCompletedOnboarding },
+            set: { _ in }
+        )) {
+            OnboardingView()
+                .interactiveDismissDisabled()
+        }
     }
 }
 
 private struct SessionRow: View {
     let session: SpeechSession
-
+    
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "waveform.and.mic")
@@ -74,7 +85,7 @@ private struct SessionRow: View {
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
                 .background(.indigo, in: RoundedRectangle(cornerRadius: 8))
-
+            
             VStack(alignment: .leading, spacing: 4) {
                 Text(session.title)
                     .font(.headline)
@@ -86,9 +97,9 @@ private struct SessionRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-
+            
             Spacer()
-
+            
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
