@@ -13,6 +13,12 @@ extension Font {
     
     static let largeTitleBold: Font = .largeTitle.bold()
     
+    static let titleRegular: Font = .title
+    
+    static let titleBold: Font = .title.bold()
+    
+    static let title2Bold: Font = .title2.bold()
+    
     static let title3Regular: Font = .title3
     
     static let title3Semibold: Font = .title3.weight(.semibold)
@@ -20,6 +26,8 @@ extension Font {
     static let title3Bold: Font = .title3.bold()
     
     static let bodyRegular: Font = .body
+    
+    static let bodyMedium: Font = .body.weight(.medium)
     
     static let bodySemibold: Font = .body.weight(.semibold)
     

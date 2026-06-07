@@ -14,9 +14,15 @@ enum Icon {
     
     static let rightArrow = "chevron.right"
     
+    static let progressArrow = "arrow.right"
+    
     static let mic = "mic"
     
     static let identifyDocument = "text.page.badge.magnifyingglass"
     
     static let scissorsDocumnet = "scissors.badge.ellipsis"
+    
+    static let checkmark = "checkmark.circle"
+    
+    static let info = "info.circle"
 }

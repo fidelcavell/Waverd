@@ -1,7 +1,15 @@
 import SwiftData
 import SwiftUI
+import AppKit
+
+enum DashboardState {
+    case empty
+    case inProgress
+    case finished
+}
 
 struct HomeView: View {
+    // MARK: - Data & Logic Anchors
     @Query(
         filter: #Predicate<SpeechSession> { $0.kind == "master" },
         sort: \SpeechSession.date,
@@ -9,103 +17,370 @@ struct HomeView: View {
     ) private var sessions: [SpeechSession]
     
     @StateObject private var recordingVM = RecordingViewModel()
-    
-    @AppStorage("hasCompletedOnboarding")
-    private var hasCompletedOnboarding = false
+    @State private var testingState: DashboardState = .inProgress
     
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Recent Sessions")
-                            .font(.title2.weight(.semibold))
-                        
-                        if sessions.isEmpty {
-                            ContentUnavailableView(
-                                "No Recent Sessions",
-                                systemImage: "text.badge.checkmark",
-                                description: Text("Record a session to see filler word results here.")
-                            )
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 48)
-                        } else {
-                            ForEach(sessions) { session in
-                                NavigationLink {
-                                    SessionView(session: session)
-                                } label: {
-                                    SessionRow(session: session)
-                                }
-                                .buttonStyle(.plain)
+        // MARK: - Detail Canvas Column (Isolated)
+        VStack(alignment: .leading, spacing: 0) {
+            // Main Header Area
+            HStack {
+                Text("FillerGoneGone")
+                    .font(.largeTitle)
+                Spacer()
+                
+                if testingState != .empty {
+                    NavigationLink {
+                            ScrollView {
+                                RecordingView(vm: recordingVM)
+                                    .padding()
                             }
-                        }
+                            .background(Color(.windowBackgroundColor))
+                            .navigationTitle("Record")
+                        } label: {
+                            Label("Latihan Baru", systemImage: "plus")
+                                .font(.body.weight(.medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
                     }
-                    .padding()
-                    .padding(.bottom, 88)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.Brand.primary)
+                    .controlSize(.regular)
+                    .buttonBorderShape(.capsule)
+                }
+            }
+            .padding(.top, 20)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 80)
+            
+            // State Router
+            Group {
+                switch testingState {
+                case .empty:
+                    EmptyStateView(recordingVM: recordingVM)
+                case .inProgress:
+                    InProgressStateView()
+                case .finished:
+                    FinishedStateView(recordingVM: recordingVM)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.windowBackgroundColor))
+    }
+}
+
+// MARK: - Empty State UI Slice
+
+private struct EmptyStateView: View {
+    @ObservedObject var recordingVM: RecordingViewModel
+    
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "folder.badge.questionmark")
+                .font(.system(size: 48, weight: .regular))
+                .foregroundStyle(Color.Brand.primary)
+                .frame(width: 120, height: 120)
+                .background(Color.white)
+                .clipShape(Circle())
+                .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
+            
+            Text("Belum ada latihan yang\nsedang berlangsung")
+                .font(.titleRegular)
+                .multilineTextAlignment(.center)
+            
+            Text("Rekam latihan presentasi kamu sekarang\ndan dapatkan umpan balik yang jelas")
+                .font(.bodyRegular)
+                .multilineTextAlignment(.center)
+            
+            NavigationLink {
+                ScrollView {
+                    RecordingView(vm: recordingVM)
+                        .padding()
                 }
                 .background(Color(.windowBackgroundColor))
-                
-                NavigationLink {
-                    ScrollView {
-                        RecordingView(vm: recordingVM)
-                            .padding()
-                    }
-                    .background(Color(.windowBackgroundColor))
-                    .navigationTitle("Record")
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 60, height: 60)
-                        .background(.blue, in: Circle())
-                        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
-                }
-                .padding(24)
-                .accessibilityLabel("Start recording")
+                .navigationTitle("Record")
+            } label: {
+                Label("Mulai Latihan Baru", systemImage: "plus")
+                    .font(.bodyMedium)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 4)
             }
-            .navigationTitle("PresentationCoach")
+            .buttonStyle(.borderedProminent)
+            .tint(Color.Brand.primary)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
         }
-        .sheet(isPresented: Binding(
-            get: { !hasCompletedOnboarding },
-            set: { _ in }
-        )) {
-            OnboardingView()
-                .interactiveDismissDisabled()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+// MARK: - In Progress UI Slice
+
+private struct InProgressStateView: View {
+    var body: some View {
+        GeometryReader { geo in
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 32) {
+                        
+                        // Active Practice Section
+                        VStack(alignment: .leading, spacing: 32) {
+                            Text("Latihan Berlangsung")
+                                .font(.titleBold)
+                                .foregroundStyle(.secondary)
+                            
+                            // Main Active Floating Card
+                            VStack(alignment: .leading, spacing: 20) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Pitching Client")
+                                        .font(.titleBold)
+                                    Text("26 May 2026")
+                                        .font(.bodyRegular)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                // Metric Rows
+                                VStack(spacing: 16) {
+                                    OverviewRow(title: "Definisi", pillText: "Baik", pillIcon: Icon.checkmark, pillColor: .green, count: 3)
+                                    OverviewRow(title: "Kekurangan", pillText: "Cukup", pillIcon: Icon.checkmark, pillColor: .red, count: 13)
+                                    OverviewRow(title: "Kelebihan", pillText: "Perlu Latihan", pillIcon: Icon.info, pillColor: .red, count: 28)
+                                }
+                                
+                                // Secondary CTA
+                                Button(action: { }) {
+                                    Text("Lanjutkan Latihan")
+                                        .font(.bodyMedium)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                }
+                                .buttonStyle(.plain)
+                                .background(Color.Brand.tertiary, in: Capsule())
+                                .foregroundStyle(Color.Brand.primary)
+                            }
+                            .padding(24)
+                            .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
+                            .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                        }
+                    }
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 40)
+                }
+                    .frame(width: geo.size.width * 0.6)
+                    
+                    Divider()
+                    
+                        VStack(alignment: .leading, spacing: 32) {
+                            Text("Latihan Selesai")
+                                .font(.titleBold)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 32)
+                            
+                            // Completed Sessions List
+                            ScrollView {
+                                VStack(spacing: 16) {
+                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                }
+                                .padding(.horizontal, 32)
+                                .padding(.bottom, 40)
+                            }
+                        }
+                        .frame(width: geo.size.width * 0.4)
+                }
+            }
+        }
+    }
+
+// MARK: - Finished UI Slice
+
+private struct FinishedStateView: View {
+    @ObservedObject var recordingVM: RecordingViewModel
+    
+    var body: some View {
+        GeometryReader { geo in
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 32) {
+                        Text("Latihan Berlangsung")
+                            .font(.titleBold)
+                            .foregroundStyle(.secondary)
+                        
+                        VStack(spacing: 24) {
+                            Image(systemName: "folder.badge.questionmark")
+                                .font(.system(size: 48, weight: .regular))
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(Color.Brand.primary)
+                                .frame(width: 120, height: 120)
+                                .background(Color.white)
+                                .clipShape(Circle())
+                                .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
+                            
+                            VStack(spacing: 8) {
+                                Text("Belum ada latihan yang\nsedang berlangsung")
+                                    .font(.titleRegular)
+                                    .multilineTextAlignment(.center)
+                                
+                                Text("Rekam latihan presentasi kamu sekarang\ndan dapatkan umpan balik yang jelas")
+                                    .font(.bodyRegular)
+                                    .multilineTextAlignment(.center)
+                            }
+                            
+                            NavigationLink {
+                                ScrollView {
+                                    RecordingView(vm: recordingVM)
+                                        .padding()
+                                }
+                                .background(Color(.windowBackgroundColor))
+                                .navigationTitle("Record")
+                            } label: {
+                                Label("Mulai Latihan Baru", systemImage: "plus")
+                                    .font(.bodyMedium)
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Color.Brand.primary)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.large)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(40)
+                        .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
+                        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                    }
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 40)
+                    .frame(minHeight: geo.size.height)
+                }
+                .frame(width: geo.size.width * 0.6)
+                
+                Divider()
+                
+                    VStack(alignment: .leading, spacing: 32) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Latihan Selesai")
+                                .font(.titleBold)
+                                .foregroundStyle(.secondary)
+                            
+                            Spacer()
+                            
+                            Button(action: { }) {
+                                    Text("Lihat Semua >")
+                                        .font(.title3Regular)
+                                        .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 32)
+                        
+                        // Completed Sessions List
+                        ScrollView {
+                            VStack(spacing: 16) {
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            }
+                            .padding(.horizontal, 32)
+                            .padding(.bottom, 40)
+                        }
+                    }
+                    .frame(width: geo.size.width * 0.4)
+            }
         }
     }
 }
 
-private struct SessionRow: View {
-    let session: SpeechSession
+// MARK: - Reusable Components
+
+// Status Overview
+private struct OverviewRow: View {
+    let title: String
+    let pillText: String
+    let pillIcon: String
+    let pillColor: Color
+    let count: Int
     
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "waveform.and.mic")
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(.indigo, in: RoundedRectangle(cornerRadius: 8))
+        HStack {
+            Text(title)
+                .font(.bodyRegular)
+            Spacer()
             
-            VStack(alignment: .leading, spacing: 4) {
-                Text(session.title)
-                    .font(.headline)
-                Text(session.date, format: .dateTime.month().day().hour().minute())
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            Label(pillText, systemImage: pillIcon)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(pillColor)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(pillColor.opacity(0.15), in: Capsule())
+            
+            Text("\(count) Filler")
+                .font(.body)
+                .frame(width: 60, alignment: .trailing)
+            
+            Image(systemName: Icon.rightArrow)
+                .font(.bodyBold)
+                .foregroundStyle(.tertiary)
+                .padding(.leading, 8)
+        }
+    }
+}
+
+// Card Latihan Selesai
+private struct CompletedSessionCard: View {
+    let title: String
+    let date: String
+    let progress: String
+    let initialFillers: Int
+    let finalFillers: Int
+    
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    Text(title)
+                        .font(.title3Regular)
+                    Text(date)
+                        .font(.bodyRegular)
+                        .foregroundStyle(.secondary)
+                }
+                
+                HStack(spacing: 8) {
+                    Text("\(initialFillers) Fillers")
+                        .font(.title2Bold)
+                    Image(systemName: "arrow.right")
+                        .font(.title2Bold)
+                    Text("\(finalFillers) Fillers")
+                        .font(.title2Bold)
+                }
             }
             
             Spacer()
             
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("PROGRESS")
+                    .font(.bodyRegular)
+                    .foregroundStyle(.secondary)
+                Text("↑ \(progress)")
+                    .font(.title2Bold)
+            }
+            
+            Image(systemName: Icon.rightArrow)
+                .font(.bodyBold)
                 .foregroundStyle(.tertiary)
+                .padding(.leading, 12)
         }
-        .padding(12)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .padding(24)
+        .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
+        .shadow(color: Color.black.opacity(0.06), radius: 8, x: 0, y: 4)
     }
 }
 
