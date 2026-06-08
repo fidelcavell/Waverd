@@ -283,15 +283,6 @@ private struct FinishedStateView: View {
                         Text("Latihan Selesai")
                             .font(.titleBold)
                             .foregroundStyle(.secondary)
-                        
-                        Spacer()
-                        
-                        Button(action: { }) {
-                            Text("Lihat Semua >")
-                                .font(.title3Regular)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 32)
                     

@@ -47,4 +47,6 @@ enum Icon {
     static let scissorsDocumnet = "scissors.badge.ellipsis"
     
     static let checkmark = "checkmark.circle"
+    
+    static let graph = "chart.xyaxis.line"
 }
