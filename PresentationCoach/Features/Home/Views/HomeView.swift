@@ -37,7 +37,7 @@ struct HomeView: View {
                 
                 if testingState != .empty {
                     Button(action: onAddNewRecording) {
-                        Label("Latihan Baru", systemImage: "plus")
+                        Label("New Practice Session", systemImage: "plus")
                             .font(.body.weight(.medium))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
@@ -119,16 +119,16 @@ private struct EmptyStateView: View {
                 .clipShape(Circle())
                 .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
             
-            Text("Belum ada latihan yang\nsedang berlangsung")
+            Text("No practice session\nin progress")
                 .font(.titleRegular)
                 .multilineTextAlignment(.center)
             
-            Text("Rekam latihan presentasi kamu sekarang\ndan dapatkan umpan balik yang jelas")
+            Text("Record your presentation practice now\nand get clear feedback")
                 .font(.bodyRegular)
                 .multilineTextAlignment(.center)
             
             Button(action: onAddNewRecording) {
-                Label("Mulai Latihan Baru", systemImage: "plus")
+                Label("Start New Practice Session", systemImage: "plus")
                     .font(.bodyMedium)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 4)
@@ -152,7 +152,7 @@ private struct InProgressStateView: View {
                         
                         // Active Practice Section
                         VStack(alignment: .leading, spacing: 32) {
-                            Text("Latihan Berlangsung")
+                            Text("Practice in Progress")
                                 .font(.titleBold)
                                 .foregroundStyle(.secondary)
                             
@@ -168,14 +168,14 @@ private struct InProgressStateView: View {
                                 
                                 // Metric Rows
                                 VStack(spacing: 16) {
-                                    OverviewRow(title: "Definisi", pillText: "Baik", pillIcon: Icon.checkmark, pillColor: .green, count: 3)
-                                    OverviewRow(title: "Kekurangan", pillText: "Cukup", pillIcon: Icon.checkmark, pillColor: .red, count: 13)
-                                    OverviewRow(title: "Kelebihan", pillText: "Perlu Latihan", pillIcon: Icon.info, pillColor: .red, count: 28)
+                                    OverviewRow(title: "Definition", pillText: "Good", pillIcon: Icon.checkmark, pillColor: .green, count: 3)
+                                    OverviewRow(title: "Weakness", pillText: "Fair", pillIcon: Icon.checkmark, pillColor: .red, count: 13)
+                                    OverviewRow(title: "Strengths", pillText: "Needs Practice", pillIcon: Icon.info, pillColor: .red, count: 28)
                                 }
                                 
                                 // Secondary CTA
                                 Button(action: { }) {
-                                    Text("Lanjutkan Latihan")
+                                    Text("Continue Practice")
                                         .font(.bodyMedium)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 10)
@@ -197,7 +197,7 @@ private struct InProgressStateView: View {
                 Divider()
                 
                 VStack(alignment: .leading, spacing: 32) {
-                    Text("Latihan Selesai")
+                    Text("Practice Complete")
                         .font(.titleBold)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 32)
@@ -230,7 +230,7 @@ private struct FinishedStateView: View {
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 32) {
-                        Text("Latihan Berlangsung")
+                        Text("Practice in Progress")
                             .font(.titleBold)
                             .foregroundStyle(.secondary)
                         
@@ -245,17 +245,17 @@ private struct FinishedStateView: View {
                                 .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
                             
                             VStack(spacing: 8) {
-                                Text("Belum ada latihan yang\nsedang berlangsung")
+                                Text("No practice session\nin progress")
                                     .font(.titleRegular)
                                     .multilineTextAlignment(.center)
                                 
-                                Text("Rekam latihan presentasi kamu sekarang\ndan dapatkan umpan balik yang jelas")
+                                Text("Record your presentation practice now\nand get clear feedback")
                                     .font(.bodyRegular)
                                     .multilineTextAlignment(.center)
                             }
                             
                             Button(action: onAddNewRecording) {
-                                Label("Mulai Latihan Baru", systemImage: "plus")
+                                Label("Start New Practice Session", systemImage: "plus")
                                     .font(.bodyMedium)
                                     .padding(.horizontal, 24)
                                     .padding(.vertical, 4)
@@ -280,14 +280,14 @@ private struct FinishedStateView: View {
                 
                 VStack(alignment: .leading, spacing: 32) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Latihan Selesai")
+                        Text("Practice Complete")
                             .font(.titleBold)
                             .foregroundStyle(.secondary)
                         
                         Spacer()
                         
                         Button(action: { }) {
-                            Text("Lihat Semua >")
+                            Text("View All >")
                                 .font(.title3Regular)
                                 .foregroundStyle(.secondary)
                         }
