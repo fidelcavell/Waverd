@@ -54,24 +54,6 @@ struct SidebarView: View {
                     .listStyle(.sidebar)
                     
                     Spacer()
-                    
-                    // [TEMPORARY] - Dummy Footer Profile Section
-                    Divider()
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(Color.indigo)
-                            .frame(width: 32, height: 32)
-                            .overlay(
-                                Text("FC")
-                                    .font(.bodySemibold)
-                                    .foregroundColor(.white)
-                            )
-                        
-                        Text("Fidel Cavell")
-                            .font(.bodySemibold)
-                        Spacer()
-                    }
-                    .padding(.all, 16)
                 }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
                 
