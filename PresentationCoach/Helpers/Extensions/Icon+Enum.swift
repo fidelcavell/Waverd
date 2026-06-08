@@ -16,6 +16,30 @@ enum Icon {
     
     static let mic = "mic"
     
+    static let info = "info.circle"
+    
+    static let privacy = "shield"
+    
+    static let playRectangle = "play.rectangle"
+    
+    static let playCircle = "play.circle"
+    
+    static let pauseCircle = "pause.circle"
+    
+    static let flagCircle = "flag.circle"
+    
+    static let stop = "stop.fill"
+    
+    static let pause = "pause"
+    
+    static let trash = "trash"
+    
+    static let save = "square.and.arrow.down"
+    
+    static let refresh = "arrow.triangle.2.circlepath"
+    
+    static let checkmarkCircle = "checkmark.circle.fill"
+    
     static let identifyDocument = "text.page.badge.magnifyingglass"
     
     static let scissorsDocumnet = "scissors.badge.ellipsis"

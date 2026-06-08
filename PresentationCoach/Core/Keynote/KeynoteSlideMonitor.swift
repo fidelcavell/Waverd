@@ -86,8 +86,8 @@ final class KeynoteSlideMonitor {
     /// Brings Keynote to the front.
     func focusKeynote() {
         let source = """
-        if application id "com.apple.Keynote" is running then
-            tell application id "com.apple.Keynote"
+        if application id "com.apple.iWork.Keynote" is running then
+            tell application id "com.apple.iWork.Keynote"
                 activate
             end tell
         end if
@@ -101,8 +101,8 @@ final class KeynoteSlideMonitor {
     /// Returns the name (e.g. "MyPresentation.key") of the front Keynote document, or nil.
     func getCurrentDocumentPath() -> String? {
         let source = """
-        if application id "com.apple.Keynote" is running then
-            tell application id "com.apple.Keynote"
+        if application id "com.apple.iWork.Keynote" is running then
+            tell application id "com.apple.iWork.Keynote"
                 if (count of documents) > 0 then
                     return name of front document
                 end if
@@ -129,8 +129,8 @@ final class KeynoteSlideMonitor {
         
         func tryStart() {
             let checkSource = """
-                if application id "com.apple.Keynote" is running then
-                    tell application id "com.apple.Keynote"
+                if application id "com.apple.iWork.Keynote" is running then
+                    tell application id "com.apple.iWork.Keynote"
                         return (count of documents)
                     end tell
                 end if
@@ -146,7 +146,7 @@ final class KeynoteSlideMonitor {
             if docCount > 0 {
                 // Document is ready — activate and start presentation
                 let startSource = """
-                    tell application id "com.apple.Keynote"
+                    tell application id "com.apple.iWork.Keynote"
                         activate
                         tell front document to start
                     end tell

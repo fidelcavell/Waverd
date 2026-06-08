@@ -21,6 +21,8 @@ enum SpeechError: LocalizedError {
 }
 
 final class WhisperRecognizer: ObservableObject {
+    static let shared = WhisperRecognizer()
+
     @Published private(set) var transcript = ""
     @Published private(set) var transcriptSegments: [TranscriptSegment] = []
     @Published private(set) var wordSegments: [WordSegment] = []
@@ -28,6 +30,7 @@ final class WhisperRecognizer: ObservableObject {
     @Published private(set) var latestError: String?
     
     private var whisper: WhisperKit?
+    private var modelLoadTask: Task<Void, Error>?
     private(set) var isRunning = false
     
     private let sampleRate = Double(WhisperKit.sampleRate)
@@ -52,16 +55,36 @@ final class WhisperRecognizer: ObservableObject {
     
     func loadModel() async throws {
         guard !isModelReady else { return }
-        
-        let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
-        
+
+        if let modelLoadTask {
+            try await modelLoadTask.value
+            return
+        }
+
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
+
+            do {
+                let config = WhisperKitConfig(modelFolder: modelFolder.path)
+                let loadedWhisper = try await WhisperKit(config)
+                await MainActor.run {
+                    self.whisper = loadedWhisper
+                    self.isModelReady = true
+                }
+            } catch {
+                await MainActor.run { self.latestError = error.localizedDescription }
+                throw SpeechError.modelLoadFailed(error.localizedDescription)
+            }
+        }
+
+        modelLoadTask = task
         do {
-            let config = WhisperKitConfig(modelFolder: modelFolder.path)
-            whisper = try await WhisperKit(config)
-            await MainActor.run { self.isModelReady = true }
+            try await task.value
+            modelLoadTask = nil
         } catch {
-            await MainActor.run { self.latestError = error.localizedDescription }
-            throw SpeechError.modelLoadFailed(error.localizedDescription)
+            modelLoadTask = nil
+            throw error
         }
     }
     
@@ -222,8 +245,6 @@ final class WhisperRecognizer: ObservableObject {
             }
         }
         
-        await whisper?.unloadModels()
-        whisper = nil
-        await MainActor.run { self.isModelReady = false }
+        // Keep the model resident so the next recording can reuse the preload.
     }
 }
