@@ -68,10 +68,7 @@ struct RecordingView: View {
             }
 
             if isShowingProcessingModal {
-                ProcessingModal(
-                    isLoadingModel: vm.isLoadingModel,
-                    isStarting: vm.isStarting
-                )
+                ProcessingModal()
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
         }

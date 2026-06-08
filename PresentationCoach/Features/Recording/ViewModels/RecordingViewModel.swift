@@ -273,11 +273,9 @@ final class RecordingViewModel: ObservableObject {
     func stopRecording() async -> [SpeechSession] {
         guard isPaused else { return [] }
         isPaused = false
-        isStarting = true
-        isLoadingModel = true
+        isProcessing = true
         defer {
-            isStarting = false
-            isLoadingModel = false
+            isProcessing = false
         }
         
         keynoteMonitor.reset()

@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct ProcessingModal: View {
-    let isLoadingModel: Bool
-    let isStarting: Bool
+
 
     var body: some View {
         VStack(spacing: 28) {
@@ -10,10 +9,8 @@ struct ProcessingModal: View {
                 .font(.title2Semibold)
 //                .foregroundStyle(Color.Text.onDefault)
             
-            if isLoadingModel || isStarting {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
+            ProgressView()
+                .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(.horizontal, 48)
         .padding(.vertical, 36)
