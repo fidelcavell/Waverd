@@ -285,7 +285,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "PresentationCoach transcribes your speech to detect filler words.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -344,7 +343,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "PresentationCoach transcribes your speech to detect filler words.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
