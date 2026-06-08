@@ -7,6 +7,7 @@ struct RecordingView: View {
     @State private var savedSessions: [SpeechSession] = []
     @State private var audioPlayer = AudioPlayer()
     @State private var isShowingInformation = false
+    @State private var isShowingPermissions = false
     @State private var shouldStartRecordingAfterInformation = false
     @State private var isShowingDeleteConfirmation = false
     @State private var isShowingProcessingModal = false
@@ -116,6 +117,11 @@ struct RecordingView: View {
                 isShowingInformation = false
             }
         }
+        .sheet(isPresented: $isShowingPermissions, onDismiss: handlePermissionsDismissal) {
+            PrivacyPermissionsModal {
+                isShowingPermissions = false
+            }
+        }
         .navigationDestination(
             isPresented: Binding(
                 get: { completedSession != nil },
@@ -149,6 +155,12 @@ struct RecordingView: View {
             Button("OK", role: .cancel) { vm.errorMessage = nil }
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .onChange(of: vm.deniedPermission) { _, permission in
+            if permission != nil {
+                vm.deniedPermission = nil
+                isShowingPermissions = true
+            }
         }
     }
 
@@ -206,12 +218,18 @@ struct RecordingView: View {
     private func startRecordingFlow() {
         savedSessions = []
 
-        guard !hasSeenRecordSessionInformation else {
-            vm.startRecordingFlow()
+        guard hasSeenRecordSessionInformation else {
+            presentInformation(shouldStartRecordingAfterDismiss: true)
+            return
+        }
+        
+        let pm = PermissionsManager.shared
+        if !pm.hasMicrophoneAccess || !pm.hasKeynoteAccess {
+            isShowingPermissions = true
             return
         }
 
-        presentInformation(shouldStartRecordingAfterDismiss: true)
+        vm.startRecordingFlow()
     }
 
     private func presentInformation(shouldStartRecordingAfterDismiss: Bool) {
@@ -223,7 +241,24 @@ struct RecordingView: View {
     private func handleInformationDismissal() {
         guard shouldStartRecordingAfterInformation else { return }
         shouldStartRecordingAfterInformation = false
+        
+        let pm = PermissionsManager.shared
+        if !pm.hasMicrophoneAccess || !pm.hasKeynoteAccess {
+            Task {
+                try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s delay to let the first sheet dismiss
+                isShowingPermissions = true
+            }
+            return
+        }
+        
         vm.startRecordingFlow()
+    }
+    
+    private func handlePermissionsDismissal() {
+        let pm = PermissionsManager.shared
+        if pm.hasMicrophoneAccess && pm.hasKeynoteAccess {
+            vm.startRecordingFlow()
+        }
     }
 
     private func finishAndSaveRecording() async {

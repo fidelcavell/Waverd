@@ -1,6 +1,13 @@
 import AVFoundation
+import SwiftUI
 import Combine
 import Foundation
+import AppKit
+
+enum PermissionType: String {
+    case microphone = "Microphone"
+    case appleEvents = "Apple Events (Keynote)"
+}
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
@@ -17,6 +24,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var annotatedTranscript = AnnotatedTranscript()
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
+    @Published var deniedPermission: PermissionType?
     @Published var waveformSamples: [Float] = []
     @Published private(set) var presentationTitle = "Master Recording"
     /// Set to true by HomeView when the user presses the back button while
@@ -66,6 +74,11 @@ final class RecordingViewModel: ObservableObject {
                 self?.errorMessage = error
             }
             .store(in: &cancellables)
+            
+        keynoteMonitor.onPermissionDenied = { [weak self] in
+            self?.deniedPermission = .appleEvents
+            self?.cancelWaiting()
+        }
     }
     
     // MARK: - Model Preloading
@@ -179,9 +192,7 @@ final class RecordingViewModel: ObservableObject {
         isStarting = true
         
         do {
-            guard await AudioEngine.requestMicrophoneAccess() else {
-                throw AudioEngineError.microphoneDenied
-            }
+            try await AudioEngine.requestMicrophoneAccess()
             
             resetSessionState()
             try whisperRecognizer.start()
@@ -214,6 +225,9 @@ final class RecordingViewModel: ObservableObject {
             startKeynoteMonitoring()
             
             isRecording = true
+        } catch let error as AudioEngineError where error == .microphoneDenied {
+            _ = await stopRuntime()
+            deniedPermission = .microphone
         } catch {
             _ = await stopRuntime()
             errorMessage = error.localizedDescription

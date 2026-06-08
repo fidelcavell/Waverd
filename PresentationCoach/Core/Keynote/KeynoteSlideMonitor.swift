@@ -25,6 +25,9 @@ final class KeynoteSlideMonitor {
     /// Called when Keynote enters or exits presentation mode.
     var onPlayingStateChange: ((Bool) -> Void)?
     
+    /// Called when Apple Events permission is denied (error -1743).
+    var onPermissionDenied: (() -> Void)?
+    
     // MARK: - Private
     
     private var timer: Timer?
@@ -95,6 +98,7 @@ final class KeynoteSlideMonitor {
         if let script = NSAppleScript(source: source) {
             var err: NSDictionary?
             script.executeAndReturnError(&err)
+            checkPermissionError(err)
         }
     }
 
@@ -113,6 +117,7 @@ final class KeynoteSlideMonitor {
         guard let script = NSAppleScript(source: source) else { return nil }
         var err: NSDictionary?
         let result = script.executeAndReturnError(&err)
+        checkPermissionError(err)
         guard err == nil, let name = result.stringValue, !name.isEmpty else { return nil }
         return name
     }
@@ -140,6 +145,7 @@ final class KeynoteSlideMonitor {
             if let check = NSAppleScript(source: checkSource) {
                 var err: NSDictionary?
                 let result = check.executeAndReturnError(&err)
+                self.checkPermissionError(err)
                 if err == nil { docCount = result.int32Value.signum() > 0 ? 1 : 0 }
             }
             
@@ -156,6 +162,7 @@ final class KeynoteSlideMonitor {
                     script.executeAndReturnError(&err)
                     if let err = err {
                         print("AppleScript Auto-Start Error: \(err)")
+                        self.checkPermissionError(err)
                     }
                 }
             } else if attempts < maxAttempts {
@@ -184,6 +191,7 @@ final class KeynoteSlideMonitor {
         
         if let error = errorDict {
             print("AppleScript Error: \(error)")
+            checkPermissionError(error)
         }
         
         guard errorDict == nil, let stringValue = result.stringValue else {
@@ -242,6 +250,18 @@ final class KeynoteSlideMonitor {
         if isPlaying {
             isPlaying = false
             onPlayingStateChange?(false)
+        }
+    }
+    
+    // MARK: - Helpers
+    
+    private func checkPermissionError(_ errorDict: NSDictionary?) {
+        guard let errorDict = errorDict else { return }
+        // -1743 is errAEEventNotPermitted (User denied Apple Events permission)
+        if let errorNumber = errorDict[NSAppleScript.errorNumber] as? Int, errorNumber == -1743 {
+            DispatchQueue.main.async {
+                self.onPermissionDenied?()
+            }
         }
     }
 }

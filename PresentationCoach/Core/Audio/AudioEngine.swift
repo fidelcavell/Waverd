@@ -45,10 +45,16 @@ final class AudioEngine {
 
     // MARK: - Microphone access
 
-    static func requestMicrophoneAccess() async -> Bool {
-        await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
-                continuation.resume(returning: granted)
+    static func requestMicrophoneAccess() async throws {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        if status == .denied || status == .restricted {
+            throw AudioEngineError.microphoneDenied
+        }
+        
+        if status == .notDetermined {
+            let granted = await AVCaptureDevice.requestAccess(for: .audio)
+            if !granted {
+                throw AudioEngineError.microphoneDenied
             }
         }
     }
