@@ -148,324 +148,399 @@ private struct InProgressStateView: View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        
-                        // Active Practice Section
-                        VStack(alignment: .leading, spacing: 32) {
-                            Text("Practice in Progress")
-                                .font(.titleBold)
-                                .foregroundStyle(.secondary)
-                            
-                            // Main Active Floating Card
-                            VStack(alignment: .leading, spacing: 20) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Pitching Client")
+                                    VStack(alignment: .leading, spacing: 24) {
+                                        Text("Ongoing Practice")
+                                            .font(.titleBold)
+                                            .foregroundStyle(.secondary)
+
+                                        // Active card
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            // Card header
+                                            HStack {
+                                                Text("Pitching Client")
+                                                    .font(.titleBold)
+                                                Spacer()
+                                                Text("26 May 2026")
+                                                    .font(.bodyRegular)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            .padding(.horizontal, 24)
+                                            .padding(.top, 24)
+                                            .padding(.bottom, 16)
+
+                                            Divider()
+                                                .padding(.horizontal, 24)
+
+                                            // Per-slide rows
+                                            VStack(spacing: 0) {
+                                                SlideRow(
+                                                    slideName: "Slide 1",
+                                                    status: .good,
+                                                    fillerCount: 3
+                                                )
+                                                
+                                                SlideRow(
+                                                    slideName: "Slide 2",
+                                                    status: .needsPractice,
+                                                    fillerCount: 13
+                                                )
+                                                
+                                                SlideRow(
+                                                    slideName: "Slide 3",
+                                                    status: .needsPractice,
+                                                    fillerCount: 28
+                                                )
+                                            }
+                                            Divider()
+                                                .padding(.horizontal, 24)
+                                            // Hint + CTA footer
+                                            HStack(spacing: 12) {
+                                                Image(systemName: "info.circle")
+                                                    .foregroundStyle(.secondary)
+                                                    .font(.system(size: 13))
+
+                                                Text("This slide 2 and 3 has only been practiced once. Practicing it as many times will help you.")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                                    .fixedSize(horizontal: false, vertical: true)
+
+                                                Spacer()
+
+                                                Button(action: { }) {
+                                                    Text("Continue Practice Slide 2")
+                                                        .font(.bodyMedium)
+                                                        .padding(.horizontal, 16)
+                                                        .padding(.vertical, 8)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .background(Color.Brand.primary, in: Capsule())
+                                                .foregroundStyle(.white)
+                                            }
+                                            .padding(20)
+                                            .background(Color(.windowBackgroundColor).opacity(0.6))
+                                        }
+                                        .background(Color(NSColor.controlBackgroundColor),
+                                                    in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
+                                        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                                    }
+                                    .padding(.horizontal, 32)
+                                    .padding(.bottom, 40)
+                                }
+                                .frame(width: geo.size.width * 0.6)
+
+                                Divider()
+
+                                // MARK: Right column — Completed Practice
+                                VStack(alignment: .leading, spacing: 24) {
+                                    Text("Completed Practice")
                                         .font(.titleBold)
-                                    Text("26 May 2026")
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 32)
+
+                                    ScrollView {
+                                        VStack(spacing: 12) {
+                                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 71, isImprovement: true,  initialFillers: 15, finalFillers: 5)
+                                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 27, isImprovement: false, initialFillers: 15, finalFillers: 27)
+                                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 71, isImprovement: true,  initialFillers: 15, finalFillers: 5)
+                                        }
+                                        .padding(.horizontal, 32)
+                                        .padding(.bottom, 40)
+                                    }
+                                }
+                                .frame(width: geo.size.width * 0.4)
+                            }
+                        }
+                    }
+                }
+
+                // MARK: - Finished State
+
+                private struct FinishedStateView: View {
+                    @ObservedObject var recordingVM: RecordingViewModel
+                    let onAddNewRecording: () -> Void
+
+                    var body: some View {
+                        GeometryReader { geo in
+                            HStack(alignment: .top, spacing: 0) {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 32) {
+                                        Text("Ongoing Practice")
+                                            .font(.titleBold)
+                                            .foregroundStyle(.secondary)
+
+                                        VStack(spacing: 24) {
+                                            Image(systemName: "folder.badge.questionmark")
+                                                .font(.system(size: 48, weight: .regular))
+                                                .symbolRenderingMode(.hierarchical)
+                                                .foregroundStyle(Color.Brand.primary)
+                                                .frame(width: 120, height: 120)
+                                                .background(Color.white)
+                                                .clipShape(Circle())
+                                                .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
+
+                                            VStack(spacing: 8) {
+                                                Text("No practice session\nin progress")
+                                                    .font(.titleRegular)
+                                                    .multilineTextAlignment(.center)
+                                                Text("Record your presentation practice now\nand get clear feedback")
+                                                    .font(.bodyRegular)
+                                                    .multilineTextAlignment(.center)
+                                            }
+
+                                            Button(action: onAddNewRecording) {
+                                                Label("Start New Practice Session", systemImage: "plus")
+                                                    .font(.bodyMedium)
+                                                    .padding(.horizontal, 24)
+                                                    .padding(.vertical, 4)
+                                            }
+                                            .buttonStyle(.borderedProminent)
+                                            .tint(Color.Brand.primary)
+                                            .buttonBorderShape(.capsule)
+                                            .controlSize(.large)
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(40)
+                                        .background(Color(NSColor.controlBackgroundColor),
+                                                    in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
+                                        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                                    }
+                                    .padding(.horizontal, 32)
+                                    .padding(.bottom, 40)
+                                    .frame(minHeight: geo.size.height)
+                                }
+                                .frame(width: geo.size.width * 0.6)
+
+                                Divider()
+
+                                VStack(alignment: .leading, spacing: 24) {
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text("Completed Practice")
+                                            .font(.titleBold)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Button(action: { }) {
+                                            Text("View All >")
+                                                .font(.title3Regular)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    .padding(.horizontal, 32)
+
+                                    ScrollView {
+                                        VStack(spacing: 12) {
+                                            ForEach(0..<12, id: \.self) { i in
+                                                CompletedSessionCard(
+                                                    title: "Biodesel Nuklir AB",
+                                                    date: "26 May 2026",
+                                                    progressValue: 71,
+                                                    isImprovement: i % 2 == 0,
+                                                    initialFillers: 15,
+                                                    finalFillers: i % 2 == 0 ? 5 : 27
+                                                )
+                                            }
+                                        }
+                                        .padding(.horizontal, 32)
+                                        .padding(.bottom, 40)
+                                    }
+                                }
+                                .frame(width: geo.size.width * 0.4)
+                            }
+                        }
+                    }
+                }
+
+                // MARK: - Slide Status
+
+                private enum SlideStatus {
+                    case good
+                    case needsPractice
+
+                    var label: String {
+                        switch self {
+                        case .good:          return "Doing Good"
+                        case .needsPractice: return "Need Practice"
+                        }
+                    }
+
+                    var icon: String {
+                        switch self {
+                        case .good:          return "checkmark.circle"
+                        case .needsPractice: return "exclamationmark.circle"
+                        }
+                    }
+
+                    var color: Color {
+                        switch self {
+                        case .good:          return .green
+                        case .needsPractice: return .red
+                        }
+                    }
+                }
+
+                // MARK: - Slide Row (replaces OverviewRow)
+
+                private struct SlideRow: View {
+                    let slideName: String
+                    let status: SlideStatus
+                    let fillerCount: Int
+
+                    var body: some View {
+                        HStack(spacing: 12) {
+                            Text(slideName)
+                                .font(.bodyRegular)
+
+                            Spacer()
+
+                            // Status pill
+                            Label(status.label, systemImage: status.icon)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(status.color)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(status.color.opacity(0.15), in: Capsule())
+
+                            // Filler count
+                            Text("\(fillerCount) Filler")
+                                .font(.bodyRegular)
+                                .foregroundStyle(status == .needsPractice ? .red : .primary)
+                                .frame(width: 64, alignment: .trailing)
+
+                            Image(systemName: Icon.rightArrow)
+                                .font(.bodyBold)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                    }
+                }
+
+                // MARK: - Completed Session Card
+
+                private struct CompletedSessionCard: View {
+                    let title: String
+                    let date: String
+                    let progressValue: Int   // e.g. 71
+                    let isImprovement: Bool  // true = ↑ green, false = ↓ red
+                    let initialFillers: Int
+                    let finalFillers: Int
+
+                    private var progressColor: Color { isImprovement ? .green : .red }
+                    private var progressArrow: String { isImprovement ? "↑" : "↓" }
+
+                    var body: some View {
+                        HStack(spacing: 0) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 12) {
+                                    Text(title)
+                                        .font(.title3Regular)
+                                    Text(date)
                                         .font(.bodyRegular)
                                         .foregroundStyle(.secondary)
                                 }
-                                
-                                // Metric Rows
-                                VStack(spacing: 16) {
-                                    OverviewRow(title: "Definition", pillText: "Good", pillIcon: Icon.checkmark, pillColor: .green, count: 3)
-                                    OverviewRow(title: "Weakness", pillText: "Fair", pillIcon: Icon.checkmark, pillColor: .red, count: 13)
-                                    OverviewRow(title: "Strengths", pillText: "Needs Practice", pillIcon: Icon.info, pillColor: .red, count: 28)
+                                HStack(spacing: 6) {
+                                    Text("\(initialFillers)")
+                                        .font(.title2Bold)
+                                    Text("→")
+                                        .font(.title2Bold)
+                                        .foregroundStyle(.secondary)
+                                    Text("\(finalFillers) Fillers")
+                                        .font(.title2Bold)
                                 }
-                                
-                                // Secondary CTA
-                                Button(action: { }) {
-                                    Text("Continue Practice")
-                                        .font(.bodyMedium)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
+                            }
+
+                            Spacer()
+
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("PROGRESS")
+                                    .font(.caption)
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(.secondary)
+
+                                HStack(spacing: 4) {
+                                    Text(progressArrow)
+                                        .foregroundStyle(progressColor)
+
+                                    Text("\(progressValue)%")
+                                        .foregroundStyle(.primary)
                                 }
-                                .buttonStyle(.plain)
-                                .background(Color.Brand.tertiary, in: Capsule())
-                                .foregroundStyle(Color.Brand.primary)
+                                .font(.title2Bold)
                             }
-                            .padding(24)
-                            .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
-                            .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+
+                            Image(systemName: Icon.rightArrow)
+                                .font(.bodyBold)
+                                .foregroundStyle(.tertiary)
+                                .padding(.leading, 16)
                         }
-                    }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
-                }
-                .frame(width: geo.size.width * 0.6)
-                
-                Divider()
-                
-                VStack(alignment: .leading, spacing: 32) {
-                    Text("Practice Complete")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
-                    
-                    // Completed Sessions List
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                        }
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 40)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 20)
+                        .background(Color(NSColor.controlBackgroundColor),
+                                    in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
+                        .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
                     }
                 }
-                .frame(width: geo.size.width * 0.4)
-            }
-        }
-    }
-}
 
-// MARK: - Finished UI Slice
+                // MARK: - Presentation Title Prompt (unchanged)
 
-private struct FinishedStateView: View {
-    @ObservedObject var recordingVM: RecordingViewModel
-    let onAddNewRecording: () -> Void
-    
-    var body: some View {
-        GeometryReader { geo in
-            HStack(alignment: .top, spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        Text("Practice in Progress")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
-                        
-                        VStack(spacing: 24) {
-                            Image(systemName: "folder.badge.questionmark")
-                                .font(.system(size: 48, weight: .regular))
-                                .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(Color.Brand.primary)
-                                .frame(width: 120, height: 120)
-                                .background(Color.white)
-                                .clipShape(Circle())
-                                .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
-                            
-                            VStack(spacing: 8) {
-                                Text("No practice session\nin progress")
-                                    .font(.titleRegular)
-                                    .multilineTextAlignment(.center)
-                                
-                                Text("Record your presentation practice now\nand get clear feedback")
-                                    .font(.bodyRegular)
-                                    .multilineTextAlignment(.center)
+                private struct PresentationTitlePrompt: View {
+                    @Binding var title: String
+                    let onCancel: () -> Void
+                    let onSave: (String) -> Void
+
+                    @FocusState private var isTitleFieldFocused: Bool
+
+                    private var trimmedTitle: String {
+                        title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+
+                    var body: some View {
+                        VStack(spacing: 22) {
+                            Text("Enter your presentation title")
+                                .font(.title3.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(Color.Text.onDefault)
+                                .frame(maxWidth: 320)
+
+                            TextField("Title", text: $title)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.title3)
+                                .focused($isTitleFieldFocused)
+                                .onSubmit(saveTitle)
+                                .frame(width: 320)
+
+                            HStack(spacing: 16) {
+                                Button(action: onCancel) {
+                                    Text("Cancel")
+                                        .font(.headline)
+                                        .frame(width: 118, height: 22)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.large)
+
+                                Button(action: saveTitle) {
+                                    Text("Save")
+                                        .font(.headline)
+                                        .frame(width: 118, height: 22)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .tint(Color.Brand.primary)
+                                .disabled(trimmedTitle.isEmpty)
                             }
-                            
-                            Button(action: onAddNewRecording) {
-                                Label("Start New Practice Session", systemImage: "plus")
-                                    .font(.bodyMedium)
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 4)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Color.Brand.primary)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.large)
+                            .padding(.top, 4)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(40)
-                        .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
-                        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 28)
+                        .frame(width: 380)
+                        .onAppear { isTitleFieldFocused = true }
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
-                    .frame(minHeight: geo.size.height)
-                }
-                .frame(width: geo.size.width * 0.6)
-                
-                Divider()
-                
-                VStack(alignment: .leading, spacing: 32) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Practice Complete")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
-                        
-                        Spacer()
-                        
-                        Button(action: { }) {
-                            Text("View All >")
-                                .font(.title3Regular)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 32)
-                    
-                    // Completed Sessions List
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                        }
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 40)
+
+                    private func saveTitle() {
+                        guard !trimmedTitle.isEmpty else { return }
+                        onSave(trimmedTitle)
                     }
                 }
-                .frame(width: geo.size.width * 0.4)
-            }
-        }
-    }
-}
 
-// MARK: - Reusable Components
-
-// Status Overview
-private struct OverviewRow: View {
-    let title: String
-    let pillText: String
-    let pillIcon: String
-    let pillColor: Color
-    let count: Int
-    
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.bodyRegular)
-            Spacer()
-            
-            Label(pillText, systemImage: pillIcon)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(pillColor)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(pillColor.opacity(0.15), in: Capsule())
-            
-            Text("\(count) Filler")
-                .font(.body)
-                .frame(width: 60, alignment: .trailing)
-            
-            Image(systemName: Icon.rightArrow)
-                .font(.bodyBold)
-                .foregroundStyle(.tertiary)
-                .padding(.leading, 8)
-        }
-    }
-}
-
-// Card Latihan Selesai
-private struct CompletedSessionCard: View {
-    let title: String
-    let date: String
-    let progress: String
-    let initialFillers: Int
-    let finalFillers: Int
-    
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Text(title)
-                        .font(.title3Regular)
-                    Text(date)
-                        .font(.bodyRegular)
-                        .foregroundStyle(.secondary)
-                }
-                
-                HStack(spacing: 8) {
-                    Text("\(initialFillers) Fillers")
-                        .font(.title2Bold)
-                    Image(systemName: "arrow.right")
-                        .font(.title2Bold)
-                    Text("\(finalFillers) Fillers")
-                        .font(.title2Bold)
-                }
-            }
-            
-            Spacer()
-            
-            VStack(alignment: .trailing, spacing: 4) {
-                Text("PROGRESS")
-                    .font(.bodyRegular)
-                    .foregroundStyle(.secondary)
-                Text("↑ \(progress)")
-                    .font(.title2Bold)
-            }
-            
-            Image(systemName: Icon.rightArrow)
-                .font(.bodyBold)
-                .foregroundStyle(.tertiary)
-                .padding(.leading, 12)
-        }
-        .padding(24)
-        .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
-        .shadow(color: Color.black.opacity(0.06), radius: 8, x: 0, y: 4)
-    }
-}
-
-private struct PresentationTitlePrompt: View {
-    @Binding var title: String
-    let onCancel: () -> Void
-    let onSave: (String) -> Void
-    
-    @FocusState private var isTitleFieldFocused: Bool
-    
-    private var trimmedTitle: String {
-        title.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    
-    var body: some View {
-        VStack(spacing: 22) {
-            Text("Enter your presentation title")
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Color.Text.onDefault)
-                .frame(maxWidth: 320)
-            
-            TextField("Title", text: $title)
-                .textFieldStyle(.roundedBorder)
-                .font(.title3)
-                .focused($isTitleFieldFocused)
-                .onSubmit(saveTitle)
-                .frame(width: 320)
-            
-            HStack(spacing: 16) {
-                Button(action: onCancel) {
-                    Text("Cancel")
-                        .font(.headline)
-                        .frame(width: 118, height: 22)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                
-                Button(action: saveTitle) {
-                    Text("Save")
-                        .font(.headline)
-                        .frame(width: 118, height: 22)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(Color.Brand.primary)
-                .disabled(trimmedTitle.isEmpty)
-            }
-            .padding(.top, 4)
-        }
-        .padding(.horizontal, 30)
-        .padding(.vertical, 28)
-        .frame(width: 380)
-        .onAppear {
-            isTitleFieldFocused = true
-        }
-    }
-    
-    private func saveTitle() {
-        guard !trimmedTitle.isEmpty else { return }
-        onSave(trimmedTitle)
-    }
-}
 
 #Preview {
     HomeView()
