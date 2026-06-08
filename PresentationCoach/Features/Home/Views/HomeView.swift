@@ -17,7 +17,11 @@ struct HomeView: View {
     ) private var sessions: [SpeechSession]
     
     @StateObject private var recordingVM = RecordingViewModel()
+    
     @State private var testingState: DashboardState = .inProgress
+    @State private var isShowingTitlePrompt = false
+    @State private var draftPresentationTitle = ""
+    @State private var isShowingRecordingView = false
     
     @AppStorage("hasCompletedOnboarding")
     private var hasCompletedOnboarding = false
@@ -32,18 +36,11 @@ struct HomeView: View {
                 Spacer()
                 
                 if testingState != .empty {
-                    NavigationLink {
-                            ScrollView {
-                                RecordingView(vm: recordingVM)
-                                    .padding()
-                            }
-                            .background(Color(.windowBackgroundColor))
-                            .navigationTitle("Record")
-                        } label: {
-                            Label("Latihan Baru", systemImage: "plus")
-                                .font(.body.weight(.medium))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
+                    Button(action: onAddNewRecording) {
+                        Label("Latihan Baru", systemImage: "plus")
+                            .font(.body.weight(.medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.Brand.primary)
@@ -59,16 +56,38 @@ struct HomeView: View {
             Group {
                 switch testingState {
                 case .empty:
-                    EmptyStateView(recordingVM: recordingVM)
+                    EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 case .inProgress:
                     InProgressStateView()
                 case .finished:
-                    FinishedStateView(recordingVM: recordingVM)
+                    FinishedStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.windowBackgroundColor))
+        .sheet(isPresented: $isShowingTitlePrompt) {
+            PresentationTitlePrompt(
+                title: $draftPresentationTitle,
+                onCancel: {
+                    draftPresentationTitle = ""
+                    isShowingTitlePrompt = false
+                },
+                onSave: { title in
+                    recordingVM.setPresentationTitle(title)
+                    draftPresentationTitle = ""
+                    isShowingTitlePrompt = false
+                    isShowingRecordingView = true
+                }
+            )
+        }
+        .navigationDestination(isPresented: $isShowingRecordingView) {
+            RecordingView(vm: recordingVM)
+                .onDisappear {
+                    isShowingRecordingView = false
+                }
+                .navigationBarBackButtonHidden(true)
+        }
         .sheet(isPresented: Binding(
             get: { !hasCompletedOnboarding },
             set: { _ in }
@@ -77,12 +96,18 @@ struct HomeView: View {
                 .interactiveDismissDisabled()
         }
     }
+    
+    func onAddNewRecording() {
+        draftPresentationTitle = ""
+        isShowingTitlePrompt = true
+    }
 }
 
 // MARK: - Empty State UI Slice
 
 private struct EmptyStateView: View {
     @ObservedObject var recordingVM: RecordingViewModel
+    let onAddNewRecording: () -> Void
     
     var body: some View {
         VStack(spacing: 24) {
@@ -102,14 +127,7 @@ private struct EmptyStateView: View {
                 .font(.bodyRegular)
                 .multilineTextAlignment(.center)
             
-            NavigationLink {
-                ScrollView {
-                    RecordingView(vm: recordingVM)
-                        .padding()
-                }
-                .background(Color(.windowBackgroundColor))
-                .navigationTitle("Record")
-            } label: {
+            Button(action: onAddNewRecording) {
                 Label("Mulai Latihan Baru", systemImage: "plus")
                     .font(.bodyMedium)
                     .padding(.horizontal, 24)
@@ -174,37 +192,38 @@ private struct InProgressStateView: View {
                     .padding(.horizontal, 32)
                     .padding(.bottom, 40)
                 }
-                    .frame(width: geo.size.width * 0.6)
+                .frame(width: geo.size.width * 0.6)
+                
+                Divider()
+                
+                VStack(alignment: .leading, spacing: 32) {
+                    Text("Latihan Selesai")
+                        .font(.titleBold)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 32)
                     
-                    Divider()
-                    
-                        VStack(alignment: .leading, spacing: 32) {
-                            Text("Latihan Selesai")
-                                .font(.titleBold)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 32)
-                            
-                            // Completed Sessions List
-                            ScrollView {
-                                VStack(spacing: 16) {
-                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                    CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                }
-                                .padding(.horizontal, 32)
-                                .padding(.bottom, 40)
-                            }
+                    // Completed Sessions List
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
                         }
-                        .frame(width: geo.size.width * 0.4)
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 40)
+                    }
                 }
+                .frame(width: geo.size.width * 0.4)
             }
         }
     }
+}
 
 // MARK: - Finished UI Slice
 
 private struct FinishedStateView: View {
     @ObservedObject var recordingVM: RecordingViewModel
+    let onAddNewRecording: () -> Void
     
     var body: some View {
         GeometryReader { geo in
@@ -235,14 +254,7 @@ private struct FinishedStateView: View {
                                     .multilineTextAlignment(.center)
                             }
                             
-                            NavigationLink {
-                                ScrollView {
-                                    RecordingView(vm: recordingVM)
-                                        .padding()
-                                }
-                                .background(Color(.windowBackgroundColor))
-                                .navigationTitle("Record")
-                            } label: {
+                            Button(action: onAddNewRecording) {
                                 Label("Mulai Latihan Baru", systemImage: "plus")
                                     .font(.bodyMedium)
                                     .padding(.horizontal, 24)
@@ -266,44 +278,44 @@ private struct FinishedStateView: View {
                 
                 Divider()
                 
-                    VStack(alignment: .leading, spacing: 32) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Latihan Selesai")
-                                .font(.titleBold)
+                VStack(alignment: .leading, spacing: 32) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Latihan Selesai")
+                            .font(.titleBold)
+                            .foregroundStyle(.secondary)
+                        
+                        Spacer()
+                        
+                        Button(action: { }) {
+                            Text("Lihat Semua >")
+                                .font(.title3Regular)
                                 .foregroundStyle(.secondary)
-                            
-                            Spacer()
-                            
-                            Button(action: { }) {
-                                    Text("Lihat Semua >")
-                                        .font(.title3Regular)
-                                        .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 32)
+                    
+                    // Completed Sessions List
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
                         }
                         .padding(.horizontal, 32)
-                        
-                        // Completed Sessions List
-                        ScrollView {
-                            VStack(spacing: 16) {
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                                CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progress: "71%", initialFillers: 15, finalFillers: 5)
-                            }
-                            .padding(.horizontal, 32)
-                            .padding(.bottom, 40)
-                        }
+                        .padding(.bottom, 40)
                     }
-                    .frame(width: geo.size.width * 0.4)
+                }
+                .frame(width: geo.size.width * 0.4)
             }
         }
     }
@@ -391,6 +403,67 @@ private struct CompletedSessionCard: View {
         .padding(24)
         .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
         .shadow(color: Color.black.opacity(0.06), radius: 8, x: 0, y: 4)
+    }
+}
+
+private struct PresentationTitlePrompt: View {
+    @Binding var title: String
+    let onCancel: () -> Void
+    let onSave: (String) -> Void
+    
+    @FocusState private var isTitleFieldFocused: Bool
+    
+    private var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    var body: some View {
+        VStack(spacing: 22) {
+            Text("Enter your presentation title")
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.Text.onDefault)
+                .frame(maxWidth: 320)
+            
+            TextField("Title", text: $title)
+                .textFieldStyle(.roundedBorder)
+                .font(.title3)
+                .focused($isTitleFieldFocused)
+                .onSubmit(saveTitle)
+                .frame(width: 320)
+            
+            HStack(spacing: 16) {
+                Button(action: onCancel) {
+                    Text("Cancel")
+                        .font(.headline)
+                        .frame(width: 118, height: 22)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                
+                Button(action: saveTitle) {
+                    Text("Save")
+                        .font(.headline)
+                        .frame(width: 118, height: 22)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(Color.Brand.primary)
+                .disabled(trimmedTitle.isEmpty)
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 30)
+        .padding(.vertical, 28)
+        .frame(width: 380)
+        .onAppear {
+            isTitleFieldFocused = true
+        }
+    }
+    
+    private func saveTitle() {
+        guard !trimmedTitle.isEmpty else { return }
+        onSave(trimmedTitle)
     }
 }
 

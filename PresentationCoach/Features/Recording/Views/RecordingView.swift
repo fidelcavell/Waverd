@@ -3,26 +3,144 @@ import SwiftUI
 
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
+    @AppStorage("hasSeenRecordSessionInformation") private var hasSeenRecordSessionInformation = false
     @State private var savedSessions: [SpeechSession] = []
     @State private var audioPlayer = AudioPlayer()
+    @State private var isShowingInformation = false
+    @State private var shouldStartRecordingAfterInformation = false
+    @State private var isShowingDeleteConfirmation = false
+    @State private var isShowingProcessingModal = false
+    @State private var completedSession: SpeechSession?
     @ObservedObject var vm: RecordingViewModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            timerSection
-            waveformSection
-            controlSection
-            transcriptPanel
+        ZStack {
+            // Content is scrollable inside the ZStack so the overlay and modals
+            // are positioned at the root (full-window) level, not inside scroll content.
+            ScrollView {
+                mainContent
+                    .padding()
+            }
+
+            if vm.isPaused || isShowingProcessingModal {
+                Color.black.opacity(0.46)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+
+            if vm.isPaused && !isShowingProcessingModal {
+                PausedRecordingModalView(
+                    vm: vm,
+                    isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
+                    slideCoveredText: slideCoveredText,
+                    onResume: {
+                        isShowingDeleteConfirmation = false
+                        vm.resumeRecording()
+                        savedSessions = []
+                    },
+                    onSaveAndFinish: {
+                        Task { await finishAndSaveRecording() }
+                    }
+                )
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
+            }
+
+            if isShowingDeleteConfirmation {
+                Color.black.opacity(0.3)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                    .zIndex(1)
+
+                DeleteConfirmationModalView(
+                    onDelete: {
+                        vm.cancelAndDiscard()
+                        savedSessions = []
+                        isShowingDeleteConfirmation = false
+                        dismiss()
+                    },
+                    onCancel: {
+                        isShowingDeleteConfirmation = false
+                    }
+                )
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
+                .zIndex(2)
+            }
+
+            if isShowingProcessingModal {
+                ProcessingModalView(
+                    isLoadingModel: vm.isLoadingModel,
+                    isStarting: vm.isStarting
+                )
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: vm.isPaused)
+        .animation(.easeInOut(duration: 0.2), value: isShowingDeleteConfirmation)
+        .animation(.easeInOut(duration: 0.2), value: isShowingProcessingModal)
         .task {
             await vm.preloadModel()
         }
+        .toolbar {
+            // This is the ONLY back button — RecordingView is the root of its own
+            // NavigationStack so there is no system back button to compete with.
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    if vm.isPaused || vm.isWaitingForKeynote {
+                        isShowingDeleteConfirmation = true
+                    } else {
+                        dismiss()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                    }
+                }
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    presentInformation(shouldStartRecordingAfterDismiss: false)
+                } label: {
+                    Image(systemName: Icon.info)
+                }
+                .help("How practice works")
+            }
+        }
+        .onDisappear {
+            // Safety net: if the user uses the system back button while
+            // recording is active, clean up state automatically.
+            if vm.isPaused || vm.isWaitingForKeynote {
+                vm.cancelAndDiscard()
+            }
+        }
+        .sheet(isPresented: $isShowingInformation, onDismiss: handleInformationDismissal) {
+            RecordSessionInfoModal {
+                isShowingInformation = false
+            }
+        }
+        .navigationDestination(
+            isPresented: Binding(
+                get: { completedSession != nil },
+                set: { if !$0 { completedSession = nil } }
+            )
+        ) {
+            if let completedSession {
+                SessionView(session: completedSession)
+            }
+        }
         .onChange(of: vm.isPaused) { _, paused in
+            isShowingDeleteConfirmation = false
             if paused, let url = vm.pendingAudioURL {
                 audioPlayer.load(url: url)
             } else {
                 if audioPlayer.isPlaying { audioPlayer.playPause() }
             }
+        }
+        .onChange(of: vm.pendingBackNavigation) { _, pending in
+            guard pending else { return }
+            vm.pendingBackNavigation = false
+            isShowingDeleteConfirmation = true
         }
         .alert(
             "Alert",
@@ -37,57 +155,27 @@ struct RecordingView: View {
         }
     }
 
-    // MARK: - Timer
+    private var mainContent: some View {
+        VStack(spacing: 0) {
+            RecordingHeaderView(vm: vm)
+                .padding(.top, 110)
 
-    private var timerSection: some View {
-        SectionCard {
-            VStack(spacing: 4) {
-                Text(statusText)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .animation(.easeInOut(duration: 0.2), value: statusText)
+            waveformSection
+                .padding(.top, 84)
 
-                Text(stopwatchText(vm.elapsedTime))
-                    .font(.system(size: 64, weight: .semibold, design: .monospaced))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                    .animation(.easeInOut(duration: 0.2), value: vm.elapsedTime)
+            Spacer(minLength: 180)
 
-                // Keynote slide indicator
-                keynoteIndicator
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            RecordingControlsView(vm: vm, startRecordingFlow: startRecordingFlow)
         }
-    }
-
-    @ViewBuilder
-    private var keynoteIndicator: some View {
-        if vm.isRecording || vm.isPaused {
-            if vm.isKeynoteActive, let slide = vm.keynoteSlide {
-                Label("Slide \(slide)", systemImage: "rectangle.on.rectangle")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(.green.opacity(0.85), in: Capsule())
-                    .transition(.scale.combined(with: .opacity))
-            } else {
-                Label("Keynote not detected", systemImage: "rectangle.on.rectangle.slash")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .transition(.opacity)
-            }
-        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 760)
     }
 
     // MARK: - Waveform
 
     @ViewBuilder
     private var waveformSection: some View {
-        if vm.isPaused {
-            // Interactive scrubber — tap / drag to seek
+        if vm.isPaused || vm.isWaitingForKeynote {
             WaveformView(
                 samples: audioPlayer.waveformSamples,
                 currentTime: audioPlayer.currentTime,
@@ -101,233 +189,67 @@ struct RecordingView: View {
             .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
             .transition(.opacity)
         } else {
-            // Live recording waveform
             WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
-                .frame(height: 72)
+                .frame(height: 80)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
                 .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
                 .transition(.opacity)
         }
     }
 
-    // MARK: - Controls
-
-    @ViewBuilder
-    private var controlSection: some View {
-        if vm.isWaitingForKeynote {
-            waitingControls
-        } else if vm.isPaused {
-            pausedControls
-        } else {
-            recordingControls
-        }
-    }
-
-    private var waitingControls: some View {
-        SectionCard {
-            VStack(spacing: 16) {
-                ProgressView()
-                    .controlSize(.large)
-                    .padding(.top, 8)
-
-                VStack(spacing: 4) {
-                    Text("Waiting for Keynote")
-                        .font(.headline)
-                    if let file = vm.activeKeynoteFilePath {
-                        Text("Open \"\(file)\" and switch to presentation mode to resume recording.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    } else {
-                        Text("Open your Keynote file, switch to presentation mode, and recording will start automatically.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-
-                Button("Cancel") {
-                    vm.cancelWaiting()
-                }
-                .buttonStyle(.bordered)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-        }
-        .transition(.opacity)
-    }
-
-    private var recordingControls: some View {
-        SectionCard {
-            VStack(spacing: 10) {
-                Button {
-                    if vm.isRecording {
-                        vm.pauseRecording()
-                    } else {
-                        savedSessions = []
-                        vm.startRecordingFlow()
-                    }
-                } label: {
-                    Label(
-                        vm.isRecording ? "Stop Recording" : "Start Recording",
-                        systemImage: vm.isRecording ? "stop.fill" : "mic.fill"
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(vm.isRecording ? .red : .blue)
-                .disabled(vm.isLoadingModel || vm.isStarting)
-
-                if vm.isLoadingModel || vm.isStarting {
-                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-        }
-    }
-
-    private var pausedControls: some View {
-        SectionCard {
-            VStack(spacing: 12) {
-                Text("What would you like to do?")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                // Audio preview — play/pause only; scrubbing is on the waveform above
-                Button {
-                    audioPlayer.playPause()
-                } label: {
-                    Image(
-                        systemName: audioPlayer.isPlaying
-                            ? "pause.circle.fill"
-                            : "play.circle.fill"
-                    )
-                    .font(.system(size: 44))
-                    .foregroundStyle(.blue)
-                    .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-
-                HStack(spacing: 12) {
-                    ActionButton(
-                        title: "Retry",
-                        icon: "arrow.counterclockwise",
-                        tint: .orange
-                    ) {
-                        vm.discardRecording()
-                        savedSessions = []
-                    }
-                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
-
-                    ActionButton(
-                        title: "Resume",
-                        icon: "mic.fill",
-                        tint: .blue
-                    ) {
-                        vm.resumeRecording()
-                        savedSessions = []
-                    }
-                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
-
-                    ActionButton(
-                        title: "Submit",
-                        icon: "checkmark.circle.fill",
-                        tint: .green,
-                        style: .borderedProminent
-                    ) {
-                        Task { @MainActor in
-                            let sessions = await vm.stopRecording()
-                            savedSessions = sessions
-                            for session in sessions { modelContext.insert(session) }
-                            try? modelContext.save()
-                        }
-                    }
-                    .disabled(vm.isStarting || vm.isLoadingModel || vm.isProcessing)
-                }
-
-                if vm.isLoadingModel || vm.isStarting {
-                    ProgressView(vm.isLoadingModel ? "Finalizing…" : "Starting…")
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-        }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
-    }
-
-    // MARK: - Transcript
-
-    private var transcriptPanel: some View {
-        TranscriptCard(
-            session: savedSessions.first(where: { $0.kind == "master" }),
-            placeholder: vm.isRecording ? "Listening…" : "Start recording to see your transcript."
-        )
-    }
-
     // MARK: - Helpers
 
-    private var statusText: String {
-        if vm.isLoadingModel { return "Finalizing with WhisperKit" }
-        if vm.isStarting { return "Starting" }
-        if vm.isPaused { return "Paused" }
-        return vm.isRecording ? "Recording" : "Ready"
+    private var slideCoveredText: String {
+        guard let slide = vm.keynoteSlide else { return "-" }
+        return "\(slide)"
     }
 
-    private func stopwatchText(_ time: TimeInterval) -> String {
-        let totalSeconds = Int(time)
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        let tenths = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
-        return String(format: "%02d:%02d.%01d", minutes, seconds, tenths)
-    }
-}
+    private func startRecordingFlow() {
+        savedSessions = []
 
-// MARK: - ActionButton
-
-/// Compact icon + label button used in the paused controls row.
-private struct ActionButton: View {
-    let title: String
-    let icon: String
-    let tint: Color
-    var style: ButtonStyle = .bordered
-    let action: () -> Void
-
-    enum ButtonStyle { case bordered, borderedProminent }
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.title2.weight(.semibold))
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+        guard !hasSeenRecordSessionInformation else {
+            vm.startRecordingFlow()
+            return
         }
-        .modify {
-            switch style {
-            case .bordered:          $0.buttonStyle(.bordered).tint(tint)
-            case .borderedProminent: $0.buttonStyle(.borderedProminent).tint(tint)
-            }
-        }
-    }
-}
 
-// MARK: - View helper
-
-private extension View {
-    func modify<V: View>(@ViewBuilder _ transform: (Self) -> V) -> V {
-        transform(self)
+        presentInformation(shouldStartRecordingAfterDismiss: true)
     }
+
+    private func presentInformation(shouldStartRecordingAfterDismiss: Bool) {
+        hasSeenRecordSessionInformation = true
+        self.shouldStartRecordingAfterInformation = shouldStartRecordingAfterDismiss
+        isShowingInformation = true
+    }
+
+    private func handleInformationDismissal() {
+        guard shouldStartRecordingAfterInformation else { return }
+        shouldStartRecordingAfterInformation = false
+        vm.startRecordingFlow()
+    }
+
+    private func finishAndSaveRecording() async {
+        guard !isShowingProcessingModal else { return }
+        isShowingDeleteConfirmation = false
+        isShowingProcessingModal = true
+
+        let sessions = await vm.stopRecording()
+        savedSessions = sessions
+        for session in sessions { modelContext.insert(session) }
+        try? modelContext.save()
+
+        // completedSession = sessions.first(where: { $0.kind == "master" })
+        isShowingProcessingModal = false
+        dismiss()
+    }
+
 }
 
 #Preview {
-    ScrollView {
+    NavigationStack {
         RecordingView(vm: RecordingViewModel())
-            .padding()
+            .background(Color(.windowBackgroundColor))
+            .navigationTitle("Latihan Presentasi")
     }
 }

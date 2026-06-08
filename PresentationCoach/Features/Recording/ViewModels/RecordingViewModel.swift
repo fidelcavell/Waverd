@@ -18,25 +18,30 @@ final class RecordingViewModel: ObservableObject {
     @Published var analysis = AnalysisResult()
     @Published var errorMessage: String?
     @Published var waveformSamples: [Float] = []
-
+    @Published private(set) var presentationTitle = "Master Recording"
+    /// Set to true by HomeView when the user presses the back button while
+    /// a recording is active. RecordingView observes this and shows its
+    /// existing deleteConfirmationModal in response.
+    @Published var pendingBackNavigation = false
+    
     /// Current Keynote slide being monitored. `nil` if Keynote is not active.
     @Published var keynoteSlide: Int? = nil
     /// `true` when Keynote is open and being tracked.
     @Published var isKeynoteActive: Bool = false
-
+    
     private let audioEngine = AudioEngine()
     private let whisperRecognizer = WhisperRecognizer()
     private let textFillerDetector = FillerWordDetector()
     private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
     private let audioFillerDetector: AudioFillerDetecting = HeuristicAudioFillerDetector()
     private let keynoteMonitor = KeynoteSlideMonitor()
-
+    
     // Retained after stopRecording so the master session's segments are
     // available without re-analyzing.
     private var lastFillerResult: FillerResult?
-
+    
     private static let maxWaveformBars = 60
-
+    
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
@@ -48,11 +53,11 @@ final class RecordingViewModel: ObservableObject {
     /// File path of the Keynote document active when this session started.
     /// Resume is only allowed for the same file.
     @Published private(set) var activeKeynoteFilePath: String? = nil
-
+    
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
-
+    
     init() {
         whisperRecognizer.$latestError
             .compactMap { $0 }
@@ -62,9 +67,9 @@ final class RecordingViewModel: ObservableObject {
             }
             .store(in: &cancellables)
     }
-
+    
     // MARK: - Model Preloading
-
+    
     func preloadModel() async {
         guard !whisperRecognizer.isModelReady else { return }
         isLoadingModel = true
@@ -75,15 +80,20 @@ final class RecordingViewModel: ObservableObject {
         }
         isLoadingModel = false
     }
-
+    
     // MARK: - Recording Flow
-
+    
+    func setPresentationTitle(_ title: String) {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        presentationTitle = trimmedTitle.isEmpty ? "Master Recording" : trimmedTitle
+    }
+    
     func startRecordingFlow() {
         // Option A: Start monitoring immediately. User opens Keynote and
         // starts the presentation themselves — recording begins automatically.
         activeKeynoteFilePath = nil   // clear any leftover from prior session
         isWaitingForKeynote = true
-
+        
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
             if self.isWaitingForKeynote && isPlaying {
@@ -105,7 +115,7 @@ final class RecordingViewModel: ObservableObject {
         }
         keynoteMonitor.start()
     }
-
+    
     func cancelWaiting() {
         isWaitingForKeynote = false
         keynoteMonitor.reset()
@@ -115,11 +125,11 @@ final class RecordingViewModel: ObservableObject {
             isPaused = true
         }
     }
-
+    
     func resumeRecording() {
         guard isPaused else { return }
         isPaused = false
-
+        
         // Go back to waiting — do NOT discard or reset anything.
         // The same audio file, transcript, and timer will continue.
         isWaitingForKeynote = true
@@ -148,7 +158,7 @@ final class RecordingViewModel: ObservableObject {
         }
         keynoteMonitor.start()
     }
-
+    
     private func actuallyResumeCapture() async {
         guard !isRecording, !isStarting else { return }
         isStarting = true
@@ -163,20 +173,20 @@ final class RecordingViewModel: ObservableObject {
         }
         isStarting = false
     }
-
+    
     func startRecording() async {
         guard !isRecording, !isStarting else { return }
         isStarting = true
-
+        
         do {
             guard await AudioEngine.requestMicrophoneAccess() else {
                 throw AudioEngineError.microphoneDenied
             }
-
+            
             resetSessionState()
             try whisperRecognizer.start()
             audioFillerDetector.start()
-
+            
             let recognizer = whisperRecognizer
             let detector = audioFillerDetector
             audioEngine.addBufferHandler { [weak recognizer] event in
@@ -197,23 +207,23 @@ final class RecordingViewModel: ObservableObject {
                     }
                 }
             }
-
+            
             startDate = Date()
             try audioEngine.start()
             startElapsedTimer()
             startKeynoteMonitoring()
-
+            
             isRecording = true
         } catch {
             _ = await stopRuntime()
             errorMessage = error.localizedDescription
         }
-
+        
         isStarting = false
     }
-
+    
     // MARK: - Pause / Resume / Discard
-
+    
     func pauseRecording() {
         guard isRecording else { return }
         isRecording = false
@@ -226,7 +236,7 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.stop()
         pendingAudioURL = audioEngine.currentFileURL
     }
-
+    
     func discardRecording() {
         guard isPaused else { return }
         isPaused = false
@@ -240,7 +250,26 @@ final class RecordingViewModel: ObservableObject {
         audioFillerDetector.reset()
         resetSessionState()
     }
-
+    
+    /// Discards any active or waiting recording regardless of current state.
+    /// Handles both `isPaused` and `isWaitingForKeynote` states so callers
+    /// don't need to branch on the state themselves.
+    func cancelAndDiscard() {
+        keynoteMonitor.reset()
+        isWaitingForKeynote = false
+        isRecording = false
+        isStarting = false
+        isPaused = false
+        activeKeynoteFilePath = nil
+        if let url = pendingAudioURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        pendingAudioURL = nil
+        whisperRecognizer.reset()
+        audioFillerDetector.reset()
+        resetSessionState()
+    }
+    
     func stopRecording() async -> [SpeechSession] {
         guard isPaused else { return [] }
         isPaused = false
@@ -250,16 +279,16 @@ final class RecordingViewModel: ObservableObject {
             isStarting = false
             isLoadingModel = false
         }
-
+        
         keynoteMonitor.reset()
-
+        
         // Close the audio file and finalize Whisper transcription
         audioEngine.stop()
         let recordingURL = audioEngine.finishedFileURL
         pendingAudioURL = nil
         await whisperRecognizer.stop()
         let detectedFillerEvents = audioFillerDetector.stop()
-
+        
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
         fillerEvents = detectedFillerEvents
@@ -268,11 +297,12 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents
         )
         refreshNLP(with: detectedFillerEvents)
-
+        
         let finishedTranscript = transcript
         let finishedAnalysis = analysis
         let finishedDuration = elapsedTime
         let finishedStartDate = startDate ?? Date()
+        let finishedTitle = presentationTitle
         let masterSegments = lastFillerResult.map {
             transcriptAnnotationMerger.merge(
                 textResult: $0,
@@ -281,10 +311,10 @@ final class RecordingViewModel: ObservableObject {
             )
         } ?? []
         let injectedFillerCount = masterSegments.filter { $0.word == "[filler]" }.count
-
+        
         let masterSession = SpeechSession(
             date: finishedStartDate,
-            title: "Master Recording",
+            title: finishedTitle,
             kind: "master",
             duration: finishedDuration,
             transcript: finishedTranscript,
@@ -294,9 +324,9 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
-
+        
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
-
+        
         // Build per-slide topic sessions from chunk boundaries
         let topicSessions = await buildTopicSessions(
             master: masterSession,
@@ -305,12 +335,21 @@ final class RecordingViewModel: ObservableObject {
             totalDuration: finishedDuration,
             fillerEvents: detectedFillerEvents
         )
-
+        
         chunkBoundaries.removeAll()
         activeKeynoteFilePath = nil
+        
+        // Reset VM state so a subsequent session starts completely clean.
+        // We reset presentationTitle explicitly here (after finishedTitle was
+        // already captured above) rather than inside resetSessionState(), because
+        // resetSessionState() is also called at the start of startRecording() and
+        // would wipe out the title the user just entered.
+        resetSessionState()
+        presentationTitle = "Master Recording"
+        
         return [masterSession] + topicSessions
     }
-
+    
     func cancelRecording() async {
         guard isRecording || isStarting || isPaused else { return }
         isRecording = false
@@ -321,9 +360,9 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.reset()
         _ = await stopRuntime()
     }
-
+    
     // MARK: - Keynote monitoring
-
+    
     private func startKeynoteMonitoring() {
         keynoteMonitor.onSlideChange = { [weak self] slide in
             guard let self else { return }
@@ -332,7 +371,7 @@ final class RecordingViewModel: ObservableObject {
             self.keynoteSlide = slide
         }
         keynoteMonitor.start()
-
+        
         // Reflect Keynote active state in the UI via a polling observation
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
@@ -341,9 +380,9 @@ final class RecordingViewModel: ObservableObject {
             self.keynoteSlide = self.keynoteMonitor.currentSlide
         }
     }
-
+    
     // MARK: - Chunking
-
+    
     /// Splits the master word segments into one `SpeechSession` per slide.
     private func buildTopicSessions(
         master: SpeechSession,
@@ -353,10 +392,10 @@ final class RecordingViewModel: ObservableObject {
         fillerEvents: [FillerEvent]
     ) async -> [SpeechSession] {
         guard !boundaries.isEmpty else { return [] }
-
+        
         // Build time windows: [0 → first change), [first → second), …, [last → end]
         var windows: [(slide: Int, start: TimeInterval, end: TimeInterval)] = []
-
+        
         // Slide before first change (slide 1, from time 0)
         let firstBoundary = boundaries[0]
         if firstBoundary.elapsed > 0 {
@@ -366,26 +405,26 @@ final class RecordingViewModel: ObservableObject {
                 end: firstBoundary.elapsed
             ))
         }
-
+        
         // Middle + final windows
         for i in 0 ..< boundaries.count {
             let start = boundaries[i].elapsed
             let end   = i + 1 < boundaries.count ? boundaries[i + 1].elapsed : totalDuration
             windows.append((slide: boundaries[i].slide, start: start, end: end))
         }
-
+        
         var topicSessions: [SpeechSession] = []
         
         for (index, window) in windows.enumerated() {
             let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
-
+            
             // Filter filler events that fall in this window, then shift timestamps
             // to be relative to the chunk's local start (so they align with chunkWords).
             let chunkFillers = fillerEvents
                 .filter { $0.start >= window.start && $0.start < window.end }
                 .map { $0.shifted(by: window.start) }
-
+            
             // Run NLP on the chunk
             let chunkResult = textFillerDetector.analyze(
                 chunkText,
@@ -403,7 +442,7 @@ final class RecordingViewModel: ObservableObject {
             if let masterURL = master.audioFileURL {
                 chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
             }
-
+            
             let topicSession = SpeechSession(
                 date: master.date,
                 title: "Slide \(window.slide)",
@@ -424,9 +463,9 @@ final class RecordingViewModel: ObservableObject {
         
         return topicSessions
     }
-
+    
     // MARK: - Private helpers
-
+    
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
         let capturedStart = startDate
@@ -435,7 +474,7 @@ final class RecordingViewModel: ObservableObject {
             self.elapsedTime = Date().timeIntervalSince(startDate)
         }
     }
-
+    
     private func resumeElapsedTimer() {
         elapsedTimer?.invalidate()
         let base = elapsedTimeAtPause
@@ -445,7 +484,7 @@ final class RecordingViewModel: ObservableObject {
             self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
         }
     }
-
+    
     private func refreshNLP(with audioEvents: [FillerEvent]) {
         let result = textFillerDetector.analyze(transcript, wordSegments: wordSegments, audioEvents: audioEvents)
         lastFillerResult = result
@@ -454,7 +493,7 @@ final class RecordingViewModel: ObservableObject {
             totalWords: result.totalWords
         )
     }
-
+    
     private func resetSessionState() {
         elapsedTime = 0
         elapsedTimeAtPause = 0
@@ -471,10 +510,14 @@ final class RecordingViewModel: ObservableObject {
         keynoteSlide = nil
         isKeynoteActive = false
         isWaitingForKeynote = false
+        // NOTE: presentationTitle is intentionally NOT reset here.
+        // This function is called from startRecording() which runs AFTER
+        // setPresentationTitle(), so resetting here would wipe the user's input.
+        // Title is reset explicitly in stopRecording() once finishedTitle is captured.
         audioFillerDetector.reset()
         whisperRecognizer.reset()
     }
-
+    
     private static func rms(buffer: AVAudioPCMBuffer) -> Float {
         guard let channelData = buffer.floatChannelData else { return 0 }
         let frameLength = Int(buffer.frameLength)
@@ -484,7 +527,7 @@ final class RecordingViewModel: ObservableObject {
         for i in 0 ..< frameLength { sum += channel[i] * channel[i] }
         return (sum / Float(frameLength)).squareRoot()
     }
-
+    
     private func stopRuntime() async -> [FillerEvent] {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
@@ -493,7 +536,7 @@ final class RecordingViewModel: ObservableObject {
         await whisperRecognizer.stop()
         return detectedFillerEvents
     }
-
+    
 }
 
 // MARK: - Comparable clamping helper

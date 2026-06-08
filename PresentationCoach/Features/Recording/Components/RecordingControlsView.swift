@@ -1,0 +1,74 @@
+import SwiftUI
+
+struct RecordingControlsView: View {
+    @ObservedObject var vm: RecordingViewModel
+    let startRecordingFlow: () -> Void
+
+    var body: some View {
+        if vm.isWaitingForKeynote {
+            waitingControls
+        } else if !vm.isPaused {
+            recordingControls
+        }
+    }
+
+    private var waitingControls: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+
+            VStack(spacing: 4) {
+                Text("Waiting for Keynote")
+                    .font(.title3Semibold)
+                if let file = vm.activeKeynoteFilePath {
+                    Text("Open \"\(file)\" and switch to presentation mode to resume recording.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Open your Keynote and start presentation mode to start recording.\nRecording will start automatically.")
+                        .font(.subheadline)
+                        
+                        .multilineTextAlignment(.center)
+                    Text("If keynote closed/out of presentation mode, record will paused.")
+                        .font(Font.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+
+            Button("Cancel") {
+                vm.cancelWaiting()
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: 520)
+        .transition(.opacity)
+    }
+
+    private var recordingControls: some View {
+        VStack(spacing: 18) {
+            Button {
+                if vm.isRecording {
+                    vm.pauseRecording()
+                } else {
+                    startRecordingFlow()
+                }
+            } label: {
+                Image(systemName: vm.isRecording ? Icon.stop : Icon.mic)
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 84, height: 84)
+                    .background(Color.Feedback.onDanger, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .shadow(color: Color.Feedback.onDanger.opacity(0.22), radius: 14, y: 8)
+            .disabled(vm.isLoadingModel || vm.isStarting)
+            .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
+
+            Text(vm.isRecording ? "Stop Recording" : "Start Recording")
+                .font(.title3Regular)
+                .foregroundStyle(Color.Text.onDefault)
+        }
+    }
+}
