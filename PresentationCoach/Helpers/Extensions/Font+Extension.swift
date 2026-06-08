@@ -17,6 +17,8 @@ extension Font {
     
     static let titleBold: Font = .title.bold()
     
+    static let titleSemibold: Font = .title.weight(.semibold)
+    
     static let title2Bold: Font = .title2.bold()
     
     static let title3Regular: Font = .title3

@@ -71,7 +71,7 @@ struct SidebarView: View {
                             case .presentation(let id):
                                 if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
                                     // [TODO] - Replace with PresentationDetailView(id: UUID) -> Selected based on stored presentation id
-                                    WorkspaceView(title: activeFolder.name)
+                                    FullPresentationProgressView()
                                 }
                             case .none:
                                 Text("Select an item")
