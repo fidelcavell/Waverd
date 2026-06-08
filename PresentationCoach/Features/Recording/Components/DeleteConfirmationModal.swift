@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct DeleteConfirmationModalView: View {
+struct DeleteConfirmationModal: View {
     let onDelete: () -> Void
     let onCancel: () -> Void
 

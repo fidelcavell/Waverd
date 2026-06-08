@@ -30,7 +30,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var isKeynoteActive: Bool = false
     
     private let audioEngine = AudioEngine()
-    private let whisperRecognizer = WhisperRecognizer()
+    private let whisperRecognizer = WhisperRecognizer.shared
     private let textFillerDetector = FillerWordDetector()
     private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
     private let audioFillerDetector: AudioFillerDetecting = HeuristicAudioFillerDetector()

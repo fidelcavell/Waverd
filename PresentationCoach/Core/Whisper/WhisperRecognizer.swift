@@ -27,6 +27,9 @@ final class WhisperRecognizer: ObservableObject {
     @Published private(set) var isModelReady = false
     @Published private(set) var latestError: String?
     
+    static let shared = WhisperRecognizer()
+    private var modelLoadTask: Task<Void, Error>?
+    
     private var whisper: WhisperKit?
     private(set) var isRunning = false
     
@@ -53,15 +56,34 @@ final class WhisperRecognizer: ObservableObject {
     func loadModel() async throws {
         guard !isModelReady else { return }
         
-        let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
+        if let existingTask = modelLoadTask {
+            _ = try await existingTask.value
+            return
+        }
+        
+        let task = Task<Void, Error> {
+            let modelFolder = Bundle.main.resourceURL ?? Bundle.main.bundleURL
+            
+            do {
+                let config = WhisperKitConfig(modelFolder: modelFolder.path)
+                let loadedWhisper = try await WhisperKit(config)
+                await MainActor.run {
+                    self.whisper = loadedWhisper
+                    self.isModelReady = true
+                }
+            } catch {
+                await MainActor.run { self.latestError = error.localizedDescription }
+                throw SpeechError.modelLoadFailed(error.localizedDescription)
+            }
+        }
+        
+        modelLoadTask = task
         
         do {
-            let config = WhisperKitConfig(modelFolder: modelFolder.path)
-            whisper = try await WhisperKit(config)
-            await MainActor.run { self.isModelReady = true }
+            _ = try await task.value
         } catch {
-            await MainActor.run { self.latestError = error.localizedDescription }
-            throw SpeechError.modelLoadFailed(error.localizedDescription)
+            modelLoadTask = nil
+            throw error
         }
     }
     
@@ -221,9 +243,5 @@ final class WhisperRecognizer: ObservableObject {
                 self.latestError = error.localizedDescription
             }
         }
-        
-        await whisper?.unloadModels()
-        whisper = nil
-        await MainActor.run { self.isModelReady = false }
     }
 }

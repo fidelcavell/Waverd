@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ProcessingModalView: View {
+struct ProcessingModal: View {
     let isLoadingModel: Bool
     let isStarting: Bool
 

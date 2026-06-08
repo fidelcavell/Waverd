@@ -9,7 +9,7 @@ struct AudioPlayerCard: View {
         SectionCard {
             VStack(spacing: 14) {
                 // Waveform scrubber — tap or drag to seek
-                WaveformView(
+                Waveform(
                     samples: player.waveformSamples,
                     currentTime: player.currentTime,
                     duration: player.duration,

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RecordingHeaderView: View {
+struct RecordingHeader: View {
     @ObservedObject var vm: RecordingViewModel
 
     var body: some View {

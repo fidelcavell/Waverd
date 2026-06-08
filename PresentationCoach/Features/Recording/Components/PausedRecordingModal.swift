@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PausedRecordingModalView: View {
+struct PausedRecordingModal: View {
     @ObservedObject var vm: RecordingViewModel
     @Binding var isShowingDeleteConfirmation: Bool
     

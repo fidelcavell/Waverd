@@ -30,7 +30,7 @@ struct RecordingView: View {
             }
 
             if vm.isPaused && !isShowingProcessingModal {
-                PausedRecordingModalView(
+                PausedRecordingModal(
                     vm: vm,
                     isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
                     slideCoveredText: slideCoveredText,
@@ -52,7 +52,7 @@ struct RecordingView: View {
                     .transition(.opacity)
                     .zIndex(1)
 
-                DeleteConfirmationModalView(
+                DeleteConfirmationModal(
                     onDelete: {
                         vm.cancelAndDiscard()
                         savedSessions = []
@@ -68,7 +68,7 @@ struct RecordingView: View {
             }
 
             if isShowingProcessingModal {
-                ProcessingModalView(
+                ProcessingModal(
                     isLoadingModel: vm.isLoadingModel,
                     isStarting: vm.isStarting
                 )
@@ -157,7 +157,7 @@ struct RecordingView: View {
 
     private var mainContent: some View {
         VStack(spacing: 0) {
-            RecordingHeaderView(vm: vm)
+            RecordingHeader(vm: vm)
                 .padding(.top, 110)
 
             waveformSection
@@ -165,7 +165,7 @@ struct RecordingView: View {
 
             Spacer(minLength: 180)
 
-            RecordingControlsView(vm: vm, startRecordingFlow: startRecordingFlow)
+            RecordingControl(vm: vm, startRecordingFlow: startRecordingFlow)
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 760)
@@ -176,7 +176,7 @@ struct RecordingView: View {
     @ViewBuilder
     private var waveformSection: some View {
         if vm.isPaused || vm.isWaitingForKeynote {
-            WaveformView(
+            Waveform(
                 samples: audioPlayer.waveformSamples,
                 currentTime: audioPlayer.currentTime,
                 duration: audioPlayer.duration,
@@ -189,7 +189,7 @@ struct RecordingView: View {
             .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
             .transition(.opacity)
         } else {
-            WaveformView(samples: vm.waveformSamples, isActive: vm.isRecording)
+            Waveform(samples: vm.waveformSamples, isActive: vm.isRecording)
                 .frame(height: 80)
                 .padding(.horizontal, 16)
                 .padding(.top, 12)

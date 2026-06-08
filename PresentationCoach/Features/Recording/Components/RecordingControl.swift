@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RecordingControlsView: View {
+struct RecordingControl: View {
     @ObservedObject var vm: RecordingViewModel
     let startRecordingFlow: () -> Void
 
@@ -66,9 +66,19 @@ struct RecordingControlsView: View {
             .disabled(vm.isLoadingModel || vm.isStarting)
             .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
 
-            Text(vm.isRecording ? "Stop Recording" : "Start Recording")
-                .font(.title3Regular)
-                .foregroundStyle(Color.Text.onDefault)
+            if vm.isLoadingModel {
+                VStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Getting your AI Coach ready...")
+                        .font(.bodyRegular)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(vm.isRecording ? "Stop Recording" : "Start Recording")
+                    .font(.title3Regular)
+                    .foregroundStyle(Color.Text.onDefault)
+            }
         }
     }
 }

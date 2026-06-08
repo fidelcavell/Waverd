@@ -11,6 +11,17 @@ import SwiftData
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var isQuitting = false
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Task {
+            do {
+                try await WhisperRecognizer.shared.loadModel()
+                print("Whisper model preloaded successfully on launch.")
+            } catch {
+                print("Failed to preload Whisper model on launch: \(error)")
+            }
+        }
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if isQuitting { return true }
         
