@@ -12,6 +12,7 @@ struct SidebarView: View {
     @StateObject private var viewModel = SidebarViewModel()
     @StateObject private var recordingVM = RecordingViewModel()
     @StateObject private var router = Router()
+    @State private var expandedPresentations: Set<UUID> = []
     
     var body: some View {
         // MARK: - Root Window Container
@@ -36,14 +37,52 @@ struct SidebarView: View {
                         // Dynamic Presentation List
                         Section {
                             ForEach(viewModel.presentations) { presentation in
-                                NavigationLink(value: SidebarItem.presentation(presentation.id)) {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: presentation.iconName)
-                                            .font(.title3Regular)
-                                        Text(presentation.name)
-                                            .font(.bodyRegular)
+                                if let slides = presentation.slides, !slides.isEmpty {
+                                    DisclosureGroup(
+                                        isExpanded: Binding(
+                                            get: { expandedPresentations.contains(presentation.id) },
+                                            set: { isExpanded in
+                                                if isExpanded {
+                                                    expandedPresentations.insert(presentation.id)
+                                                } else {
+                                                    expandedPresentations.remove(presentation.id)
+                                                }
+                                            }
+                                        )
+                                    ) {
+                                        ForEach(slides) { slide in
+                                            NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
+                                                HStack(spacing: 8) {
+                                                    Image(systemName: slide.iconName)
+                                                        .font(.title3Regular)
+                                                    Text(slide.name)
+                                                        .font(.bodyRegular)
+                                                }
+                                                .padding(.vertical, 4)
+                                                .padding(.leading, 8)
+                                            }
+                                        }
+                                    } label: {
+                                        NavigationLink(value: SidebarItem.presentation(presentation.id)) {
+                                            HStack(spacing: 8) {
+                                                Image(systemName: presentation.iconName)
+                                                    .font(.title3Regular)
+                                                Text(presentation.name)
+                                                    .font(.bodyRegular)
+                                            }
+                                            .padding(.vertical, 4)
+                                        }
                                     }
-                                    .padding(.vertical, 4)
+                                } else {
+                                    NavigationLink(value: SidebarItem.presentation(presentation.id)) {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: presentation.iconName)
+                                                .font(.title3Regular)
+                                            Text(presentation.name)
+                                                .font(.bodyRegular)
+                                        }
+                                        .padding(.vertical, 4)
+                                    }
                                 }
                             }
                         } header: {
@@ -74,6 +113,8 @@ struct SidebarView: View {
                                 if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
                                     FullPresentationProgressView()
                                 }
+                            case .slide(let presentationID, let slideID):
+                                SessionView(session: SpeechSession.dummy)
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
@@ -98,6 +139,13 @@ struct SidebarView: View {
             }
         }
         .environmentObject(router)
+        .onAppear {
+            // Auto-expand Pitching Client for demo purposes
+            if let pitchingClient = viewModel.presentations.first(where: { $0.name == "Pitching Client" }) {
+                expandedPresentations.insert(pitchingClient.id)
+                viewModel.selection = .presentation(pitchingClient.id)
+            }
+        }
         .frame(minWidth: 1000, minHeight: 650)
     }
 }
