@@ -115,7 +115,7 @@ struct SidebarView: View {
                                     FullPresentationProgressView()
                                 }
                             case .slide(let presentationID, let slideID):
-                                SessionView(session: SpeechSession.dummy)
+                                SessionView(session: SpeechSession.dummySuccess)
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
