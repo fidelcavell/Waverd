@@ -377,34 +377,46 @@ private struct SlideRow: View {
     let slideName: String
     let status: SlideStatus
     let fillerCount: Int
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var sidebarVM: SidebarViewModel
     
     var body: some View {
-        HStack(spacing: 12) {
-            Text(slideName)
-                .font(.bodyRegular)
-            
-            Spacer()
-            
-            // Status pill
-            Label(status.label, systemImage: status.icon)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(status.color)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(status.color.opacity(0.15), in: Capsule())
-            
-            // Filler count
-            Text("\(fillerCount) Filler")
-                .font(.bodyRegular)
-                .foregroundStyle(status == .needsPractice ? .red : .primary)
-                .frame(width: 64, alignment: .trailing)
-            
-            Image(systemName: Icon.rightArrow)
-                .font(.bodyBold)
-                .foregroundStyle(.tertiary)
+        Button {
+            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
+               let slide = presentation.slides?.first {
+                router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                router.path.removeLast(router.path.count)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text(slideName)
+                    .font(.bodyRegular)
+                
+                Spacer()
+                
+                // Status pill
+                Label(status.label, systemImage: status.icon)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(status.color)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(status.color.opacity(0.15), in: Capsule())
+                
+                // Filler count
+                Text("\(fillerCount) Filler")
+                    .font(.bodyRegular)
+                    .foregroundStyle(status == .needsPractice ? .red : .primary)
+                    .frame(width: 64, alignment: .trailing)
+                
+                Image(systemName: Icon.rightArrow)
+                    .font(.bodyBold)
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
+        .buttonStyle(.plain)
     }
 }
 
