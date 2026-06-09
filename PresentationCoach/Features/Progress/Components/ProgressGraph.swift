@@ -86,7 +86,7 @@ struct ProgressGraphSection: View {
                         Image(systemName: Icon.graph)
                             .font(.system(size: 48))
                             .foregroundColor(.secondary.opacity(0.3))
-
+                        
                         Text("Selesaikan satu sesi latihan lagi untuk melihat\nperkembangan filler words kamu di sini.")
                             .font(.bodyRegular)
                             .foregroundColor(.secondary)
@@ -102,21 +102,28 @@ struct ProgressGraphSection: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         ForEach(sessions.reversed()) { session in
-                            HStack {
-                                Text(session.date, format: .dateTime.day().month())
-                                    .font(.titleRegular)
-                                Spacer()
-                                Text("\(session.totalFillers)")
-                                    .font(.largeTitleBold)
-                                Text("Filler")
-                                    .font(.title3Regular)
-                                    .foregroundColor(.secondary)
-                                    .padding(.leading, 16)
-                                Image(systemName: Icon.progressArrow)
-                                    .font(.title2)
-                                    .foregroundColor(.secondary)
-                                    .padding(.leading, 24)
+                            NavigationLink {
+                                SessionView(session: SpeechSession.dummy)
+                            } label: {
+                                HStack {
+                                    Text(session.date, format: .dateTime.day().month())
+                                        .font(.titleRegular)
+                                    Spacer()
+                                    Text("\(session.totalFillers)")
+                                        .font(.largeTitleBold)
+                                    Text("Filler")
+                                        .font(.title3Regular)
+                                        .foregroundColor(.secondary)
+                                        .padding(.leading, 16)
+                                    Image(systemName: Icon.progressArrow)
+                                        .font(.title2)
+                                        .foregroundColor(.secondary)
+                                        .padding(.leading, 24)
+                                }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            
                             Divider()
                         }
                     }
