@@ -10,6 +10,7 @@ import SwiftUI
 // MARK: - Main Dashboard Container
 struct SidebarView: View {
     @StateObject private var viewModel = SidebarViewModel()
+    @StateObject private var recordingVM = RecordingViewModel()
     @StateObject private var router = Router()
     
     var body: some View {
@@ -68,7 +69,7 @@ struct SidebarView: View {
                         Group {
                             switch viewModel.selection {
                             case .home:
-                                HomeView()
+                                HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
                                 if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
                                     FullPresentationProgressView()
@@ -89,7 +90,10 @@ struct SidebarView: View {
                             SpecificPresentationProgressView(presentationTitle: title, slide: slide)
                         }
                     }
-                    
+                    .navigationDestination(for: RecordingRoute.self) { _ in
+                        RecordingView(vm: recordingVM)
+                            .navigationBarBackButtonHidden(true)
+                    }
                 }
             }
         }

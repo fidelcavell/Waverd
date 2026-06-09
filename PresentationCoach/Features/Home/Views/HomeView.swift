@@ -16,7 +16,7 @@ struct HomeView: View {
         order: .reverse
     ) private var sessions: [SpeechSession]
     
-    @StateObject private var recordingVM = RecordingViewModel()
+    @ObservedObject var recordingVM: RecordingViewModel
     
     @State private var testingState: DashboardState = .inProgress
     @State private var isShowingTitlePrompt = false
@@ -80,10 +80,6 @@ struct HomeView: View {
                     router.path.append(RecordingRoute.active)
                 }
             )
-        }
-        .navigationDestination(for: RecordingRoute.self) { _ in
-            RecordingView(vm: recordingVM)
-                .navigationBarBackButtonHidden(true)
         }
         .sheet(isPresented: Binding(
             get: { !hasCompletedOnboarding },
@@ -540,6 +536,6 @@ private struct PresentationTitlePrompt: View {
 
 
 #Preview {
-    HomeView()
+    HomeView(recordingVM: RecordingViewModel())
         .modelContainer(for: SpeechSession.self, inMemory: true)
 }
