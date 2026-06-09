@@ -21,7 +21,7 @@ struct SidebarView: View {
             NavigationSplitView {
                 // MARK: - Left Side [Sidebar Pane]
                 VStack(alignment: .leading, spacing: 0) {
-                    List(selection: $viewModel.selection) {
+                    List(selection: $router.sidebarSelection) {
                         Section {
                             NavigationLink(value: SidebarItem.home) {
                                 HStack(spacing: 8) {
@@ -106,7 +106,7 @@ struct SidebarView: View {
                             .ignoresSafeArea()
                         
                         Group {
-                            switch viewModel.selection {
+                            switch router.sidebarSelection {
                             case .home:
                                 HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
@@ -139,11 +139,12 @@ struct SidebarView: View {
             }
         }
         .environmentObject(router)
+        .environmentObject(viewModel)
         .onAppear {
             // Auto-expand Pitching Client for demo purposes
             if let pitchingClient = viewModel.presentations.first(where: { $0.name == "Pitching Client" }) {
                 expandedPresentations.insert(pitchingClient.id)
-                viewModel.selection = .presentation(pitchingClient.id)
+                router.sidebarSelection = .presentation(pitchingClient.id)
             }
         }
         .frame(minWidth: 1000, minHeight: 650)

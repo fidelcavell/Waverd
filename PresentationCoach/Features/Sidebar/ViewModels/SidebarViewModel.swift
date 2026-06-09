@@ -20,18 +20,8 @@ struct PresentationFolder: Identifiable, Hashable {
     var iconName: String = "folder"
     var slides: [SlideItem]? = nil
 }
-
-enum SidebarItem: Hashable {
-    case home
-    case presentation(UUID)
-    case slide(presentationID: UUID, slideID: UUID)
-}
-
 @MainActor
 final class SidebarViewModel: ObservableObject {
-    // Sidebar Navigation State Tracking
-    @Published var selection: SidebarItem? = .home
-    
     // [TEMPORARY] - Dynamic Presentation Array
     @Published var presentations: [PresentationFolder] = [
         PresentationFolder(name: "Pitching Client", slides: [
