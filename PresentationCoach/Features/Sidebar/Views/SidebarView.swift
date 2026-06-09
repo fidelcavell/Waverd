@@ -13,6 +13,7 @@ struct SidebarView: View {
     @StateObject private var recordingVM = RecordingViewModel()
     @StateObject private var router = Router()
     @State private var expandedPresentations: Set<UUID> = []
+    @State private var isPresentationListExpanded: Bool = true
     
     var body: some View {
         // MARK: - Root Window Container
@@ -35,7 +36,7 @@ struct SidebarView: View {
                         }
                         
                         // Dynamic Presentation List
-                        Section {
+                        Section(isExpanded: $isPresentationListExpanded) {
                             ForEach(viewModel.presentations) { presentation in
                                 if let slides = presentation.slides, !slides.isEmpty {
                                     DisclosureGroup(
@@ -140,13 +141,6 @@ struct SidebarView: View {
         }
         .environmentObject(router)
         .environmentObject(viewModel)
-        .onAppear {
-            // Auto-expand Pitching Client for demo purposes
-            if let pitchingClient = viewModel.presentations.first(where: { $0.name == "Pitching Client" }) {
-                expandedPresentations.insert(pitchingClient.id)
-                router.sidebarSelection = .presentation(pitchingClient.id)
-            }
-        }
         .frame(minWidth: 1000, minHeight: 650)
     }
 }
