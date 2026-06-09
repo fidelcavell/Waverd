@@ -138,6 +138,7 @@ struct DetailsPerSectionView: View {
 
 struct SlideDetailCard: View {
     let slide: SlideSectionData
+    @EnvironmentObject var router: Router
     
     var body: some View {
         VStack(spacing: 16) {
@@ -243,7 +244,9 @@ struct SlideDetailCard: View {
                 
                 Spacer()
                 
-                Button(action: { print("Practice this Slide tapped") }) {
+                Button{
+                    router.path.append(RecordingRoute.active)
+                } label: {
                     Text("Practice this Slide")
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)

@@ -138,7 +138,9 @@ struct ProgressGraphSection: View {
                 
                 // Practice Again Button
                 VStack {
-                    Button(action: { print("Practice Again Tapped") }) {
+                    Button{
+                        router.path.append(RecordingRoute.active)
+                    } label: {
                         Text("Practice Again")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)

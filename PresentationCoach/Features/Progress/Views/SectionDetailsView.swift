@@ -48,6 +48,7 @@ struct SpecificOverviewCardsSection: View {
 struct SpecificPresentationProgressView: View {
     let presentationTitle: String
     let slide: SlideSectionData
+    @EnvironmentObject var router: Router
     
     var body: some View {
         ScrollView {
@@ -61,7 +62,9 @@ struct SpecificPresentationProgressView: View {
                     Spacer()
                     
                     // Top Right Action Button
-                    Button(action: { print("Latihan Lagi Tapped") }) {
+                    Button{
+                        router.path.append(RecordingRoute.active)
+                    } label: {
                         Text("Practice Again")
                             .font(.bodyBold)
                             .padding(.horizontal, 24)
