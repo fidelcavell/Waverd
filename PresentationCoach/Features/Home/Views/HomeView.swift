@@ -233,8 +233,8 @@ private struct InProgressStateView: View {
                     ScrollView {
                         VStack(spacing: 12) {
                             CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 71, isImprovement: true,  initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 27, isImprovement: false, initialFillers: 15, finalFillers: 27)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 71, isImprovement: true,  initialFillers: 15, finalFillers: 5)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 89, isImprovement: true, initialFillers: 15, finalFillers: 9)
+                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 97, isImprovement: true,  initialFillers: 15, finalFillers: 2)
                         }
                         .padding(.horizontal, 32)
                         .padding(.bottom, 40)
@@ -310,13 +310,13 @@ private struct FinishedStateView: View {
                         Text("Completed Practice")
                             .font(.titleBold)
                             .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(action: { }) {
-                            Text("View All >")
-                                .font(.title3Regular)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
+//                        Spacer()
+//                        Button(action: { }) {
+//                            Text("View All >")
+//                                .font(.title3Regular)
+//                                .foregroundStyle(.secondary)
+//                        }
+//                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 32)
                     
