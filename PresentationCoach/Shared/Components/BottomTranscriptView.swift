@@ -15,39 +15,43 @@ struct BottomTranscriptView: View {
         VStack(spacing: 8) {
             HStack(spacing: 16) {
                 // [TODO] - Need to recheck reusable potential
-//                SessionMetricCard(
-//                    icon: Icon.fillerRate,
-//                    value: "43%",
-//                    title: "Filler Rate",
-//                    description: "Percentage of filler words used throughout your presentation."
-//                )
-//                SessionMetricCard(
-//                    icon: Icon.totalWords,
-//                    value: "325",
-//                    title: "Filler Rate",
-//                    description: "Total number of words spoken during this presentation."
-//                )
-//                SessionMetricCard(
-//                    icon: Icon.totalFillers,
-//                    value: "12",
-//                    title: "Filler Rate",
-//                    description: "Total filler words detected across the entire presentation."
-//                )
+                //                SessionMetricCard(
+                //                    icon: Icon.fillerRate,
+                //                    value: "43%",
+                //                    title: "Filler Rate",
+                //                    description: "Percentage of filler words used throughout your presentation."
+                //                )
+                //                SessionMetricCard(
+                //                    icon: Icon.totalWords,
+                //                    value: "325",
+                //                    title: "Filler Rate",
+                //                    description: "Total number of words spoken during this presentation."
+                //                )
+                //                SessionMetricCard(
+                //                    icon: Icon.totalFillers,
+                //                    value: "12",
+                //                    title: "Filler Rate",
+                //                    description: "Total filler words detected across the entire presentation."
+                //                )
                 
                 MetricCard(value: "43%", label: "Filler rate")
                 MetricCard(value: "315", label: "Total kata")
                 MetricCard(value: "12", label: "Total filler")
             }
             
-            AudioPlaybackView(player: AudioPlayer(), session: SpeechSession.dummy, topicSession: [])
+            AudioPlaybackView(player: AudioPlayer(), session: SpeechSession.dummyError, topicSession: [])
             
             if hasPracticeButton {
                 Button {
                     router.path.append(RecordingRoute.active)
                 } label: {
-                    Text("Practice again")
+                    Text("Practice this section again")
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                 }
+                .background(RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                    .fill(Color.Brand.primary))
             }
         }
         .padding(.horizontal, 24)
@@ -75,7 +79,7 @@ struct MetricCard: View {
             }
             
             Spacer()
-
+            
         }
         .padding()
         .frame(maxWidth: .infinity)
@@ -88,6 +92,6 @@ struct MetricCard: View {
 
 #Preview {
     BottomTranscriptView(
-        hasPracticeButton: false
+        hasPracticeButton: true
     )
 }

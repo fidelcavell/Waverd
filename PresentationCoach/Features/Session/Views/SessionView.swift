@@ -18,8 +18,8 @@ struct SessionView: View {
     // Tracks which slide is currently selected to display the side modal panel
     @State private var selectedSession: SpeechSession? = nil
     
-    // Track current screen status
-    @State private var isFullScreen: Bool = false
+    // [TEMPORARY DUMMY] - Session List
+    private var dummySessions = [SpeechSession.dummyError, SpeechSession.dummySuccess, SpeechSession.dummyError]
     
     init(session: SpeechSession) {
         self.session = session
@@ -64,7 +64,7 @@ struct SessionView: View {
                         Button {
                             router.path.append(RecordingRoute.active)
                         } label: {
-                            Text("Practice this session")
+                            Text("Practice this section again")
                                 .font(.body)
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 16)
@@ -119,9 +119,9 @@ struct SessionView: View {
                             .bold()
                         
                         VStack(spacing: 12) {
-                            ForEach(topicSessions) { slide in
+                            ForEach(dummySessions) { slide in
                                 SessionRow(session: slide)
-                                    .contentShape(Rectangle()) // Ensures the entire row area is clickable
+                                    .contentShape(Rectangle())
                                     .onTapGesture {
                                         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
                                             selectedSession = slide
@@ -137,8 +137,7 @@ struct SessionView: View {
             
             // MARK: - Dimmed Background Overlay
             if selectedSession != nil {
-                Color.black.opacity(0.12)
-                    .ignoresSafeArea()
+                Color.black.opacity(0.1)
                     .transition(.opacity)
                     .onTapGesture {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -150,33 +149,15 @@ struct SessionView: View {
             // MARK: - Side Modal Drawer
             if let slideToDisplay = selectedSession {
                 TranscriptSidePanel(parentSession: session, selectedSession: slideToDisplay, isPresented: $selectedSession)
-                    .ignoresSafeArea(.container, edges: isFullScreen ? [] : .top)
                     .transition(.move(edge: .trailing))
                     .zIndex(2)
             }
         }
-        .background(Color(.windowBackgroundColor))
+        .background(Color.Surface.background)
         .navigationTitle(session.title)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
-            // Track, is current screen entering fullscreen mode or not
-            withAnimation(.linear(duration: 0.1)) {
-                isFullScreen = true
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
-            // Track, is current screen leaving fullscreen mode or not
-            withAnimation(.linear(duration: 0.1)) {
-                isFullScreen = false
-            }
-        }
         .onAppear {
             if let url = session.audioFileURL {
                 audioPlayer.load(url: url)
-            }
-            
-            // Check view status whenever it appear for the first time
-            if let window = NSApp.windows.first(where: { $0.isKeyWindow }) {
-                isFullScreen = window.styleMask.contains(.fullScreen)
             }
         }
         .onDisappear {

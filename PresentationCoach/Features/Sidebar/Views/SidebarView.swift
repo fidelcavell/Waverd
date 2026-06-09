@@ -104,7 +104,7 @@ struct SidebarView: View {
 
 // MARK: - [TEMPORARY DUMMY] SpeechSession's dummy data
 extension SpeechSession {
-    static var dummy: SpeechSession {
+    static var dummyError: SpeechSession {
         let session = SpeechSession()
         
         session.id = UUID()
@@ -140,6 +140,54 @@ extension SpeechSession {
             FillerEvent(start: 82.3, end: 82.7, type: .pause, confidence: 0.85),
             FillerEvent(start: 110.0, end: 110.6, type: .shortSilence, confidence: 0.72),
             FillerEvent(start: 140.1, end: 140.8, type: .pause, confidence: 0.95)
+        ]
+        
+        session.totalWords = dummySegments.count
+        session.fillerCount = dummyFillers.count
+        session.transcript = dummySegments.map { $0.word }.joined(separator: " ")
+        session.audioFileURL = URL(string: "file:///dummy/path/master_recording.m4a")
+        
+        let encoder = JSONEncoder()
+        if let encodedSegments = try? encoder.encode(dummySegments) {
+            session.highlightedSegmentsData = encodedSegments
+        }
+        
+        if let encodedFillers = try? encoder.encode(dummyFillers) {
+            session.fillerEventsData = encodedFillers
+        }
+        
+        return session
+    }
+    
+    static var dummySuccess: SpeechSession {
+        let session = SpeechSession()
+        
+        session.id = UUID()
+        session.date = Date()
+        session.title = "Biodiesel Nuklir - Full Version"
+        session.kind = "master"
+        session.parentID = nil
+        session.topicIndex = nil
+        session.duration = 192.0
+        
+        let dummySegments = [
+            HighlightedSegment(word: "Good", isFiller: false),
+            HighlightedSegment(word: "morning", isFiller: false),
+            HighlightedSegment(word: "everyone.", isFiller: false),
+            HighlightedSegment(word: "uh", isFiller: true),
+            HighlightedSegment(word: "Today", isFiller: false),
+            HighlightedSegment(word: "we", isFiller: false),
+            HighlightedSegment(word: "are", isFiller: false),
+            HighlightedSegment(word: "um", isFiller: true),
+            HighlightedSegment(word: "pitching", isFiller: false),
+            HighlightedSegment(word: "our", isFiller: false),
+            HighlightedSegment(word: "new", isFiller: false),
+            HighlightedSegment(word: "strategy.", isFiller: false),
+            HighlightedSegment(word: "like", isFiller: true)
+        ]
+        
+        let dummyFillers = [
+            FillerEvent(start: 12.2, end: 12.8, type: .pause, confidence: 0.94)
         ]
         
         session.totalWords = dummySegments.count
