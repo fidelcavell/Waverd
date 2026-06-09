@@ -45,7 +45,7 @@ struct SidebarView: View {
                                 }
                             }
                         } header: {
-                            Text("List Presentasi")
+                            Text("Presentation List")
                                 .font(.bodySemibold)
                                 .foregroundColor(.gray)
                                 .padding(.bottom, 4)
@@ -77,47 +77,94 @@ struct SidebarView: View {
                 
             } detail: {
                 // MARK: - Right Side [Main Workspace Content]
-                ZStack {
-                    Color(NSColor.windowBackgroundColor)
-                        .ignoresSafeArea()
-                    
-                    Group {
-                        switch viewModel.selection {
-                        case .home:
-                            HomeView()
-                        case .presentation(let id):
-                            if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
-                                // [TODO] - Replace with PresentationDetailView(id: UUID) -> Selected based on stored presentation id
-                                WorkspaceView(title: activeFolder.name)
+                NavigationStack {
+                    ZStack {
+                        Color(NSColor.windowBackgroundColor)
+                            .ignoresSafeArea()
+                        
+                        Group {
+                            switch viewModel.selection {
+                            case .home:
+                                HomeView()
+                            case .presentation(let id):
+                                if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
+                                    // [TODO] - Replace with PresentationDetailView(id: UUID) -> Selected based on stored presentation id
+                                    
+                                    if activeFolder.name.contains("Biodiesel") {
+                                        SessionView(session: SpeechSession.dummy)
+                                    } else {
+                                        AnyView(Text("Presentation 'Balon Energi'"))
+                                    }
+                                }
+                            case .none:
+                                Text("Select an item")
+                                    .foregroundColor(.secondary)
                             }
-                        case .none:
-                            Text("Select an item")
-                                .foregroundColor(.secondary)
                         }
                     }
+                    
                 }
             }
-            
         }
         .frame(minWidth: 1000, minHeight: 650)
     }
 }
 
-// MARK: - [TEMPORARY DUMMY] Dynamic Navigation Fallback View Container
-struct WorkspaceView: View {
-    var title: String
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 40))
-                .foregroundColor(.gray.opacity(0.4))
-            
-            Text(title)
-                .font(.title2).bold()
-            
-            Text("Workspace Environment Canvas [DUMMY]")
-                .foregroundColor(.gray)
+// MARK: - [TEMPORARY DUMMY] SpeechSession's dummy data
+extension SpeechSession {
+    static var dummy: SpeechSession {
+        let session = SpeechSession()
+        
+        session.id = UUID()
+        session.date = Date()
+        session.title = "Biodiesel Nuklir - Full Version"
+        session.kind = "master"
+        session.parentID = nil
+        session.topicIndex = nil
+        session.duration = 192.0
+        
+        let dummySegments = [
+            HighlightedSegment(word: "Good", isFiller: false),
+            HighlightedSegment(word: "morning", isFiller: false),
+            HighlightedSegment(word: "everyone.", isFiller: false),
+            HighlightedSegment(word: "uh", isFiller: true),
+            HighlightedSegment(word: "Today", isFiller: false),
+            HighlightedSegment(word: "we", isFiller: false),
+            HighlightedSegment(word: "are", isFiller: false),
+            HighlightedSegment(word: "um", isFiller: true),
+            HighlightedSegment(word: "pitching", isFiller: false),
+            HighlightedSegment(word: "our", isFiller: false),
+            HighlightedSegment(word: "new", isFiller: false),
+            HighlightedSegment(word: "strategy.", isFiller: false),
+            HighlightedSegment(word: "like", isFiller: true)
+        ]
+        
+        let dummyFillers = [
+            FillerEvent(start: 12.2, end: 12.8, type: .pause, confidence: 0.94),
+            FillerEvent(start: 15.0, end: 15.6, type: .shortSilence, confidence: 0.89),
+            FillerEvent(start: 32.1, end: 32.9, type: .pause, confidence: 0.76),
+            FillerEvent(start: 45.4, end: 46.0, type: .shortSilence, confidence: 0.91),
+            FillerEvent(start: 75.1, end: 75.8, type: .pause, confidence: 0.98),
+            FillerEvent(start: 82.3, end: 82.7, type: .pause, confidence: 0.85),
+            FillerEvent(start: 110.0, end: 110.6, type: .shortSilence, confidence: 0.72),
+            FillerEvent(start: 140.1, end: 140.8, type: .pause, confidence: 0.95)
+        ]
+        
+        session.totalWords = dummySegments.count
+        session.fillerCount = dummyFillers.count
+        session.transcript = dummySegments.map { $0.word }.joined(separator: " ")
+        session.audioFileURL = URL(string: "file:///dummy/path/master_recording.m4a")
+        
+        let encoder = JSONEncoder()
+        if let encodedSegments = try? encoder.encode(dummySegments) {
+            session.highlightedSegmentsData = encodedSegments
         }
+        
+        if let encodedFillers = try? encoder.encode(dummyFillers) {
+            session.fillerEventsData = encodedFillers
+        }
+        
+        return session
     }
 }
 

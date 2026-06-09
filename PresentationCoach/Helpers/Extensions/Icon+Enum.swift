@@ -19,4 +19,10 @@ enum Icon {
     static let identifyDocument = "text.page.badge.magnifyingglass"
     
     static let scissorsDocumnet = "scissors.badge.ellipsis"
+    
+    static let fillerRate = "chart.bar.fill"
+    
+    static let totalWords = "text.alignleft"
+    
+    static let totalFillers = "target"
 }

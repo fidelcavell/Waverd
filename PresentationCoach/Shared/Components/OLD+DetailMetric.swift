@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A coloured metric tile used in session summary grids.
-struct DetailMetric: View {
+struct DetailMetricOldVersion: View {
     let title: String
     let value: String
     let color: Color
@@ -24,9 +24,9 @@ struct DetailMetric: View {
 
 #Preview {
     HStack {
-        DetailMetric(title: "Duration", value: "120 sec", color: .blue)
-        DetailMetric(title: "Fillers", value: "3", color: .red)
-        DetailMetric(title: "Words", value: "450", color: .teal)
+        DetailMetricOldVersion(title: "Duration", value: "120 sec", color: .blue)
+        DetailMetricOldVersion(title: "Fillers", value: "3", color: .red)
+        DetailMetricOldVersion(title: "Words", value: "450", color: .teal)
     }
     .padding()
 }

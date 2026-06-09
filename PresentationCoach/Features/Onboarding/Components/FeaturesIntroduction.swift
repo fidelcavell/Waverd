@@ -88,7 +88,7 @@ private func FeatureCard(icon: String, title: String, desc: String) -> some View
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: 200)
     .background(
-        RoundedRectangle(cornerRadius: 24)
+        RoundedRectangle(cornerRadius: Radius.largeCornerSize)
             .stroke(Color.Text.onDefault.opacity(0.1), lineWidth: 1)
     )
 }
