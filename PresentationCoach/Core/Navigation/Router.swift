@@ -12,9 +12,16 @@ enum RecordingRoute: Hashable {
     case active
 }
 
+enum SidebarItem: Hashable {
+    case home
+    case presentation(UUID)
+    case slide(presentationID: UUID, slideID: UUID)
+}
+
 @MainActor
 final class Router: ObservableObject {
     @Published var path = NavigationPath()
+    @Published var sidebarSelection: SidebarItem? = .home
     
     func navigate(to route: AppRoute) {
         path.append(route)

@@ -14,6 +14,7 @@ struct RecordingView: View {
     @ObservedObject var vm: RecordingViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var router: Router
+    @EnvironmentObject var sidebarVM: SidebarViewModel
 
     var body: some View {
         ZStack {
@@ -263,9 +264,14 @@ struct RecordingView: View {
 
         isShowingProcessingModal = false
         if let masterSession = sessions.first(where: { $0.kind == "master" }) {
-            // Replace the current recording view with the session detail view, 
-            // or just append to go to the next flow step
-            router.navigate(to: .sessionDetail(masterSession))
+            // Update the sidebar selection to point to the first slide (as a mock)
+            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
+               let slide = presentation.slides?.first {
+                router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                router.path.removeLast(router.path.count) // Clear the stack so the new base view shows
+            } else {
+                router.navigate(to: .sessionDetail(masterSession))
+            }
         } else {
             router.navigateBack()
         }
