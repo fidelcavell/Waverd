@@ -80,14 +80,14 @@ struct ProgressGraphSection: View {
                 } else {
                     // Empty State (1 Practice Session Only)
                     VStack(spacing: 12) {
-                        Text("Grafik Belum Tersedia")
+                        Text("Chart Not Available Yet")
                             .font(.bodyBold)
                         
                         Image(systemName: Icon.graph)
                             .font(.system(size: 48))
                             .foregroundColor(.secondary.opacity(0.3))
                         
-                        Text("Selesaikan satu sesi latihan lagi untuk melihat\nperkembangan filler words kamu di sini.")
+                        Text("Complete one more practice session to see\nyour filler word progress here.")
                             .font(.bodyRegular)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)

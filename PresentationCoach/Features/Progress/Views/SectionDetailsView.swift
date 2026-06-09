@@ -62,7 +62,7 @@ struct SpecificPresentationProgressView: View {
                     
                     // Top Right Action Button
                     Button(action: { print("Latihan Lagi Tapped") }) {
-                        Text("Latihan Lagi")
+                        Text("Practice Again")
                             .font(.bodyBold)
                             .padding(.horizontal, 24)
                             .padding(.vertical, 12)
