@@ -137,6 +137,9 @@ private struct EmptyStateView: View {
 // MARK: - In Progress UI Slice
 
 private struct InProgressStateView: View {
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var sidebarVM: SidebarViewModel
+    
     var body: some View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
@@ -199,7 +202,18 @@ private struct InProgressStateView: View {
                                 
                                 Spacer()
                                 
-                                Button(action: { }) {
+                                Button(action: {
+                                    if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
+                                       let slide = presentation.slides?.first {
+                                        router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                                        router.path.removeLast(router.path.count)
+                                        
+                                        Task {
+                                            try? await Task.sleep(nanoseconds: 350_000_000) // 0.35s delay for smooth transition
+                                            router.path.append(RecordingRoute.active)
+                                        }
+                                    }
+                                }) {
                                     Text("Continue Practice Slide 2")
                                         .font(.bodyMedium)
                                         .padding(.horizontal, 16)
