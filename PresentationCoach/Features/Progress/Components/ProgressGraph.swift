@@ -12,6 +12,8 @@ import Charts
 struct ProgressGraphSection: View {
     let sessions: [PracticeSession]
     var title: String = "Progress Practice (Full Presentation)"
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var sidebarVM: SidebarViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -96,16 +98,22 @@ struct ProgressGraphSection: View {
                     .frame(maxWidth: .infinity)
                 }
                 
-                Divider().padding(.vertical, 16)
+//                Divider().padding(.vertical, 16)
                 
                 // Scrollable Rows
                 ScrollView {
                     VStack(spacing: 16) {
                         ForEach(sessions.reversed()) { session in
-                            NavigationLink(value: AppRoute.sessionDetail(SpeechSession.dummyError)) {
+                            Button {
+                                if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
+                                   let slide = presentation.slides?.first {
+                                    router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                                    router.path.removeLast(router.path.count)
+                                }
+                            } label: {
                                 HStack {
                                     Text(session.date, format: .dateTime.day().month())
-                                        .font(.titleRegular)
+                                        .font(.title2)
                                     Spacer()
                                     Text("\(session.totalFillers)")
                                         .font(.largeTitleBold)

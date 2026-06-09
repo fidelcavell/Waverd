@@ -12,6 +12,8 @@ struct SidebarView: View {
     @StateObject private var viewModel = SidebarViewModel()
     @StateObject private var recordingVM = RecordingViewModel()
     @StateObject private var router = Router()
+    @State private var expandedPresentations: Set<UUID> = []
+    @State private var isPresentationListExpanded: Bool = true
     
     var body: some View {
         // MARK: - Root Window Container
@@ -20,7 +22,7 @@ struct SidebarView: View {
             NavigationSplitView {
                 // MARK: - Left Side [Sidebar Pane]
                 VStack(alignment: .leading, spacing: 0) {
-                    List(selection: $viewModel.selection) {
+                    List(selection: $router.sidebarSelection) {
                         Section {
                             NavigationLink(value: SidebarItem.home) {
                                 HStack(spacing: 8) {
@@ -34,16 +36,54 @@ struct SidebarView: View {
                         }
                         
                         // Dynamic Presentation List
-                        Section {
+                        Section(isExpanded: $isPresentationListExpanded) {
                             ForEach(viewModel.presentations) { presentation in
-                                NavigationLink(value: SidebarItem.presentation(presentation.id)) {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: presentation.iconName)
-                                            .font(.title3Regular)
-                                        Text(presentation.name)
-                                            .font(.bodyRegular)
+                                if let slides = presentation.slides, !slides.isEmpty {
+                                    DisclosureGroup(
+                                        isExpanded: Binding(
+                                            get: { expandedPresentations.contains(presentation.id) },
+                                            set: { isExpanded in
+                                                if isExpanded {
+                                                    expandedPresentations.insert(presentation.id)
+                                                } else {
+                                                    expandedPresentations.remove(presentation.id)
+                                                }
+                                            }
+                                        )
+                                    ) {
+                                        ForEach(slides) { slide in
+                                            NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
+                                                HStack(spacing: 8) {
+                                                    Image(systemName: slide.iconName)
+                                                        .font(.title3Regular)
+                                                    Text(slide.name)
+                                                        .font(.bodyRegular)
+                                                }
+                                                .padding(.vertical, 4)
+                                                .padding(.leading, 8)
+                                            }
+                                        }
+                                    } label: {
+                                        NavigationLink(value: SidebarItem.presentation(presentation.id)) {
+                                            HStack(spacing: 8) {
+                                                Image(systemName: presentation.iconName)
+                                                    .font(.title3Regular)
+                                                Text(presentation.name)
+                                                    .font(.bodyRegular)
+                                            }
+                                            .padding(.vertical, 4)
+                                        }
                                     }
-                                    .padding(.vertical, 4)
+                                } else {
+                                    NavigationLink(value: SidebarItem.presentation(presentation.id)) {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: presentation.iconName)
+                                                .font(.title3Regular)
+                                            Text(presentation.name)
+                                                .font(.bodyRegular)
+                                        }
+                                        .padding(.vertical, 4)
+                                    }
                                 }
                             }
                         } header: {
@@ -67,13 +107,15 @@ struct SidebarView: View {
                             .ignoresSafeArea()
                         
                         Group {
-                            switch viewModel.selection {
+                            switch router.sidebarSelection {
                             case .home:
                                 HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
                                 if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
                                     FullPresentationProgressView()
                                 }
+                            case .slide(let presentationID, let slideID):
+                                SessionView(session: SpeechSession.dummy)
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
@@ -98,6 +140,7 @@ struct SidebarView: View {
             }
         }
         .environmentObject(router)
+        .environmentObject(viewModel)
         .frame(minWidth: 1000, minHeight: 650)
     }
 }
