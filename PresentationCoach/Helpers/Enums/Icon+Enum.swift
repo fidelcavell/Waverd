@@ -49,4 +49,10 @@ enum Icon {
     static let checkmark = "checkmark.circle"
     
     static let graph = "chart.xyaxis.line"
+    
+    static let fillerRate = "chart.bar.fill"
+    
+    static let totalWords = "text.alignleft"
+    
+    static let totalFillers = "target"
 }
