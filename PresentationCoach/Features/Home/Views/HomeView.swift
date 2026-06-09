@@ -444,58 +444,70 @@ private struct CompletedSessionCard: View {
     let initialFillers: Int
     let finalFillers: Int
     
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var sidebarVM: SidebarViewModel
+    
     private var progressColor: Color { isImprovement ? .green : .red }
     private var progressArrow: String { isImprovement ? "↑" : "↓" }
     
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    Text(title)
-                        .font(.title3Regular)
-                    Text(date)
-                        .font(.bodyRegular)
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 6) {
-                    Text("\(initialFillers)")
-                        .font(.title2Bold)
-                    Text("→")
-                        .font(.title2Bold)
-                        .foregroundStyle(.secondary)
-                    Text("\(finalFillers) Fillers")
-                        .font(.title2Bold)
-                }
+        Button {
+            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }) {
+                router.sidebarSelection = .presentation(presentation.id)
+                router.path.removeLast(router.path.count)
             }
-            
-            Spacer()
-            
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("PROGRESS")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
+        } label: {
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 12) {
+                        Text(title)
+                            .font(.title3Regular)
+                        Text(date)
+                            .font(.bodyRegular)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        Text("\(initialFillers)")
+                            .font(.title2Bold)
+                        Text("→")
+                            .font(.title2Bold)
+                            .foregroundStyle(.secondary)
+                        Text("\(finalFillers) Fillers")
+                            .font(.title2Bold)
+                    }
+                }
                 
-                HStack(spacing: 4) {
-                    Text(progressArrow)
-                        .foregroundStyle(progressColor)
+                Spacer()
+                
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("PROGRESS")
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.secondary)
                     
-                    Text("\(progressValue)%")
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 4) {
+                        Text(progressArrow)
+                            .foregroundStyle(progressColor)
+                        
+                        Text("\(progressValue)%")
+                            .foregroundStyle(.primary)
+                    }
+                    .font(.title2Bold)
                 }
-                .font(.title2Bold)
+                
+                Image(systemName: Icon.rightArrow)
+                    .font(.bodyBold)
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, 16)
             }
-            
-            Image(systemName: Icon.rightArrow)
-                .font(.bodyBold)
-                .foregroundStyle(.tertiary)
-                .padding(.leading, 16)
+            .contentShape(Rectangle())
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+            .background(Color(NSColor.controlBackgroundColor),
+                        in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
+            .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 20)
-        .background(Color(NSColor.controlBackgroundColor),
-                    in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
-        .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
+        .buttonStyle(.plain)
     }
 }
 
