@@ -204,7 +204,7 @@ private extension View {
         onSeek: { targetTime in
             print("Seeking player runtime engine thread frame window boundary: \(targetTime)s")
         },
-        topicSession: [SpeechSession.dummy]
+        topicSession: [SpeechSession.dummyError]
     )
     .frame(width: 550, height: 60)
     .padding()

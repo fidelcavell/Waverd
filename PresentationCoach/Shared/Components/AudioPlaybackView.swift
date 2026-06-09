@@ -44,6 +44,6 @@ struct AudioPlaybackView: View {
     AudioPlaybackView(
         player: AudioPlayer(),
         session: SpeechSession(),
-        topicSession: [SpeechSession.dummy]
+        topicSession: [SpeechSession.dummyError]
     )
 }

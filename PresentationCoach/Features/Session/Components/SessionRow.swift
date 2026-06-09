@@ -40,19 +40,19 @@ struct SessionRow: View {
             Spacer()
             
             HStack(spacing: 4) {
-                Image(systemName: session.fillerCount > 0 ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                Text(session.fillerCount > 0 ? "Need Practice" : "Doing Good")
+                Image(systemName: session.fillerCount > 1 ? Icon.info : Icon.checkmarkCircle)
+                Text(session.fillerCount > 1 ? "Need Practice" : "Doing Good")
                     .font(.bodySemibold)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .foregroundStyle(.white)
-            .background(session.fillerCount > 0 ? .red : .green)
+            .foregroundStyle(session.fillerCount > 1 ? .red : .green)
+            .background(session.fillerCount > 1 ? .red.opacity(0.1) : .green.opacity(0.1))
             .cornerRadius(Radius.smallCornerSize)
             
             Text("\(session.fillerCount) Filler")
-                .font(session.fillerCount > 0 ? .bodyBold : .bodyRegular)
-                .foregroundColor(session.fillerCount > 0 ? Color.Text.onDanger : .secondary)
+                .font(session.fillerCount > 1 ? .bodyBold : .bodyRegular)
+                .foregroundColor(session.fillerCount > 1 ? .red : .secondary)
             
             Image(systemName: "chevron.right")
                 .foregroundColor(.secondary)
@@ -65,6 +65,6 @@ struct SessionRow: View {
 
 #Preview {
     SessionRow(
-        session: SpeechSession.dummy
+        session: SpeechSession.dummyError
     )
 }

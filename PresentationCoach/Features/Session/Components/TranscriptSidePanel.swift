@@ -31,39 +31,37 @@ struct TranscriptSidePanel: View {
                 }
                 .buttonStyle(.plain)
                 
-//                Button {
-//                   //
-//                } label: {
-//                    
-//                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-//                        .font(.bodyBold)
-//                        .foregroundColor(.secondary)
-//                        .padding(8)
-//                        .background(Color(.lightGray).opacity(0.18))
-//                        .clipShape(Circle())
-//                }
-//                .buttonStyle(.plain)
+                //                Button {
+                //                   //
+                //                } label: {
+                //
+                //                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                //                        .font(.bodyBold)
+                //                        .foregroundColor(.secondary)
+                //                        .padding(8)
+                //                        .background(Color(.lightGray).opacity(0.18))
+                //                        .clipShape(Circle())
+                //                }
+                //                .buttonStyle(.plain)
                 
                 Spacer()
                 
-                VStack(alignment: .center, spacing: 4) {
-                    Text(parentSession.title)
-                    
-                    Text("Transcript of \(selectedSession.title)")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                }
+                Text("Transcript of \(selectedSession.title)")
+                    .font(.bodyBold)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.primary)
+                
                 
                 Spacer()
                 
                 HStack(spacing: 4) {
-                    Image(systemName: selectedSession.fillerCount > 0 ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                    Text(selectedSession.fillerCount > 0 ? "Need Practice" : "Doing Good")
+                    Image(systemName: selectedSession.fillerCount > 1 ? Icon.info : Icon.checkmarkCircle)
+                    Text(selectedSession.fillerCount > 1 ? "Need Practice" : "Doing Good")
                         .font(.bodySemibold)
                 }
                 .padding(6)
-                .foregroundStyle(.white)
-                .background(selectedSession.fillerCount > 0 ? .red : .green)
+                .foregroundStyle(selectedSession.fillerCount > 1 ? .red : .green)
+                .background(selectedSession.fillerCount > 1 ? Color.red.opacity(0.1) : Color.green.opacity(0.1))
                 .cornerRadius(Radius.smallCornerSize)
             }
             .padding(.horizontal, 24)
@@ -142,8 +140,8 @@ private struct TranscriptSegmentView: View {
 
 #Preview {
     TranscriptSidePanel(
-        parentSession: SpeechSession.dummy,
-        selectedSession: SpeechSession.dummy,
-        isPresented: .constant(SpeechSession.dummy)
+        parentSession: SpeechSession.dummyError,
+        selectedSession: SpeechSession.dummyError,
+        isPresented: .constant(SpeechSession.dummyError)
     )
 }
