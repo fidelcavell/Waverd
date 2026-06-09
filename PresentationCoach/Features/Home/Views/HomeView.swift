@@ -21,7 +21,7 @@ struct HomeView: View {
     @State private var testingState: DashboardState = .inProgress
     @State private var isShowingTitlePrompt = false
     @State private var draftPresentationTitle = ""
-    @State private var isShowingRecordingView = false
+    @EnvironmentObject var router: Router
     
     @AppStorage("hasCompletedOnboarding")
     private var hasCompletedOnboarding = false
@@ -77,15 +77,12 @@ struct HomeView: View {
                     recordingVM.setPresentationTitle(title)
                     draftPresentationTitle = ""
                     isShowingTitlePrompt = false
-                    isShowingRecordingView = true
+                    router.path.append(RecordingRoute.active)
                 }
             )
         }
-        .navigationDestination(isPresented: $isShowingRecordingView) {
+        .navigationDestination(for: RecordingRoute.self) { _ in
             RecordingView(vm: recordingVM)
-                .onDisappear {
-                    isShowingRecordingView = false
-                }
                 .navigationBarBackButtonHidden(true)
         }
         .sheet(isPresented: Binding(

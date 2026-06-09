@@ -11,9 +11,9 @@ struct RecordingView: View {
     @State private var shouldStartRecordingAfterInformation = false
     @State private var isShowingDeleteConfirmation = false
     @State private var isShowingProcessingModal = false
-    @State private var completedSession: SpeechSession?
     @ObservedObject var vm: RecordingViewModel
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var router: Router
 
     var body: some View {
         ZStack {
@@ -87,7 +87,7 @@ struct RecordingView: View {
                     if vm.isPaused || vm.isWaitingForKeynote {
                         isShowingDeleteConfirmation = true
                     } else {
-                        dismiss()
+                        router.navigateBack()
                     }
                 } label: {
                     HStack(spacing: 4) {
@@ -120,16 +120,6 @@ struct RecordingView: View {
         .sheet(isPresented: $isShowingPermissions, onDismiss: handlePermissionsDismissal) {
             PrivacyPermissionsModal {
                 isShowingPermissions = false
-            }
-        }
-        .navigationDestination(
-            isPresented: Binding(
-                get: { completedSession != nil },
-                set: { if !$0 { completedSession = nil } }
-            )
-        ) {
-            if let completedSession {
-                SessionView(session: completedSession)
             }
         }
         .onChange(of: vm.isPaused) { _, paused in
@@ -271,9 +261,14 @@ struct RecordingView: View {
         for session in sessions { modelContext.insert(session) }
         try? modelContext.save()
 
-        // completedSession = sessions.first(where: { $0.kind == "master" })
         isShowingProcessingModal = false
-        dismiss()
+        if let masterSession = sessions.first(where: { $0.kind == "master" }) {
+            // Replace the current recording view with the session detail view, 
+            // or just append to go to the next flow step
+            router.navigate(to: .sessionDetail(masterSession))
+        } else {
+            router.navigateBack()
+        }
     }
 
 }

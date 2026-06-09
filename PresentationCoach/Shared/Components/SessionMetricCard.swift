@@ -7,19 +7,19 @@
 
 import SwiftUI
 
-struct SessionMetricCard<Content: View>: View {
+struct SessionMetricCard: View {
     let icon: String
     let value: String
     let title: String
     let description: String
-    var destination: Content? = nil
+    var destination: AppRoute? = nil
     
     @State private var isHovering = false
     
     var body: some View {
         Group {
             if let destination = destination {
-                NavigationLink(destination: destination) {
+                NavigationLink(value: destination) {
                     metricCardContent(isClickable: true)
                 }
                 .buttonStyle(.plain)
@@ -80,19 +80,7 @@ struct SessionMetricCard<Content: View>: View {
         }    }
 }
 
-// MARK: - Convenience Initializer Extension
-// Allows you to instantiate a card without passing a destination parameter or wrapping with EmptyView manually.
-extension SessionMetricCard where Content == EmptyView {
-    init(icon: String, value: String, title: String, description: String) {
-        self.icon = icon
-        self.value = value
-        self.title = title
-        self.description = description
-        self.destination = nil
-    }
-}
 
-// MARK: - Preview
 #Preview {
     NavigationStack {
         HStack(alignment: .top, spacing: 20) {
@@ -104,13 +92,12 @@ extension SessionMetricCard where Content == EmptyView {
                 description: "Percentage of filler words used throughout your presentation."
             )
             
-            // Native swift structural Views directly passed without AnyView overhead
             SessionMetricCard(
                 icon: "text.alignleft",
                 value: "240",
                 title: "Total words",
                 description: "Total number of words spoken during this presentation",
-                destination: Text("Total Words View Detail")
+                destination: .fullTranscript
             )
             
             SessionMetricCard(
@@ -118,7 +105,7 @@ extension SessionMetricCard where Content == EmptyView {
                 value: "91",
                 title: "Total fillers",
                 description: "Total filler words detected across the entire presentation.",
-                destination: Text("Total Fillers View Detail")
+                destination: .fullTranscript
             )
         }
         .padding(24)

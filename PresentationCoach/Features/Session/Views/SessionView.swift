@@ -13,6 +13,7 @@ struct SessionView: View {
     
     @Query private var topicSessions: [SpeechSession]
     @State private var audioPlayer = AudioPlayer()
+    @EnvironmentObject var router: Router
     
     // Tracks which slide is currently selected to display the side modal panel
     @State private var selectedSession: SpeechSession? = nil
@@ -60,8 +61,8 @@ struct SessionView: View {
                         
                         Spacer()
                         
-                        NavigationLink {
-                            AnyView(Text("Re-Practice this session view"))
+                        Button {
+                            router.path.append(RecordingRoute.active)
                         } label: {
                             Text("Practice this session")
                                 .font(.body)
@@ -90,7 +91,7 @@ struct SessionView: View {
                             value: "\(session.totalWords)",
                             title: "Total words",
                             description: "Total number of words spoken during this presentation.",
-                            destination: FullTranscriptView()
+                            destination: .fullTranscript
                         )
                         
                         SessionMetricCard(

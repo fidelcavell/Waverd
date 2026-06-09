@@ -10,6 +10,7 @@ import SwiftUI
 // MARK: - Main Dashboard Container
 struct SidebarView: View {
     @StateObject private var viewModel = SidebarViewModel()
+    @StateObject private var router = Router()
     
     var body: some View {
         // MARK: - Root Window Container
@@ -59,7 +60,7 @@ struct SidebarView: View {
                 
             } detail: {
                 // MARK: - Right Side [Main Workspace Content]
-                NavigationStack {
+                NavigationStack(path: $router.path) {
                     ZStack {
                         Color(NSColor.windowBackgroundColor)
                             .ignoresSafeArea()
@@ -78,10 +79,21 @@ struct SidebarView: View {
                             }
                         }
                     }
+                    .navigationDestination(for: AppRoute.self) { route in
+                        switch route {
+                        case .sessionDetail(let session):
+                            SessionView(session: session)
+                        case .fullTranscript:
+                            FullTranscriptView()
+                        case .specificPresentationProgress(let title, let slide):
+                            SpecificPresentationProgressView(presentationTitle: title, slide: slide)
+                        }
+                    }
                     
                 }
             }
         }
+        .environmentObject(router)
         .frame(minWidth: 1000, minHeight: 650)
     }
 }

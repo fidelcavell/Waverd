@@ -7,14 +7,14 @@
 import SwiftUI
 
 // MARK: - Data Models
-struct PracticeSession: Identifiable {
+struct PracticeSession: Identifiable, Hashable {
     let id = UUID()
     let date: Date
     let totalFillers: Int
     let durationInMinutes: Int
 }
 
-struct SlideSectionData: Identifiable {
+struct SlideSectionData: Identifiable, Hashable {
     let id = UUID()
     let slideNumber: Int
     let practiceCount: Int
@@ -25,7 +25,7 @@ struct SlideSectionData: Identifiable {
     let feedbackText: String
     let sessions: [PracticeSession]
     
-    enum SlideStatus {
+    enum SlideStatus: Hashable {
         case needPractice
         case doingGood
     }
@@ -169,7 +169,7 @@ struct SlideDetailCard: View {
                         
                         Spacer()
                         
-                        NavigationLink(destination: SpecificPresentationProgressView(presentationTitle: "Pitching Client", slide: slide)) {
+                        NavigationLink(value: AppRoute.specificPresentationProgress("Pitching Client", slide)) {
                             Text("View Detail")
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)

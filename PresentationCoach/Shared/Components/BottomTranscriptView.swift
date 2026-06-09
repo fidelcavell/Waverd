@@ -9,6 +9,7 @@ import SwiftUI
 
 struct BottomTranscriptView: View {
     let hasPracticeButton: Bool
+    @EnvironmentObject var router: Router
     
     var body: some View {
         VStack(spacing: 8) {
@@ -41,10 +42,10 @@ struct BottomTranscriptView: View {
             AudioPlaybackView(player: AudioPlayer(), session: SpeechSession.dummy, topicSession: [])
             
             if hasPracticeButton {
-                NavigationLink {
-                    // [TODO] - Move to practice screen
+                Button {
+                    router.path.append(RecordingRoute.active)
                 } label: {
-                    Text("Practice this section again")
+                    Text("Practice again")
                         .frame(maxWidth: .infinity)
                 }
             }

@@ -16,6 +16,7 @@ struct TranscriptSegmentX: Identifiable {
 }
 
 struct FullTranscriptView: View {
+    @EnvironmentObject var router: Router
     let xTranscriptSegments = [
         TranscriptSegmentX(
             slideNumber: 1,
@@ -62,10 +63,10 @@ struct FullTranscriptView: View {
                 
                 Spacer()
                 
-                NavigationLink {
-                    AnyView(Text("Re-Practice this session view"))
+                Button {
+                    router.path.append(RecordingRoute.active)
                 } label: {
-                    Text("Practice this section again")
+                    Text("Practice again")
                         .font(.body)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)

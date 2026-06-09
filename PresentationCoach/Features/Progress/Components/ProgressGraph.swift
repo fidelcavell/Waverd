@@ -102,9 +102,7 @@ struct ProgressGraphSection: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         ForEach(sessions.reversed()) { session in
-                            NavigationLink {
-                                SessionView(session: SpeechSession.dummy)
-                            } label: {
+                            NavigationLink(value: AppRoute.sessionDetail(SpeechSession.dummy)) {
                                 HStack {
                                     Text(session.date, format: .dateTime.day().month())
                                         .font(.titleRegular)
