@@ -98,7 +98,7 @@ struct ProgressGraphSection: View {
                     .frame(maxWidth: .infinity)
                 }
                 
-                Divider().padding(.vertical, 16)
+//                Divider().padding(.vertical, 16)
                 
                 // Scrollable Rows
                 ScrollView {
@@ -113,7 +113,7 @@ struct ProgressGraphSection: View {
                             } label: {
                                 HStack {
                                     Text(session.date, format: .dateTime.day().month())
-                                        .font(.titleRegular)
+                                        .font(.title2)
                                     Spacer()
                                     Text("\(session.totalFillers)")
                                         .font(.largeTitleBold)
