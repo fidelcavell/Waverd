@@ -323,6 +323,31 @@ final class RecordingViewModel: ObservableObject {
             )
         } ?? []
         let injectedFillerCount = masterSegments.filter { $0.word == "[filler]" }.count
+        let injectedPauseCount = masterSegments.filter { $0.word == "[pause]" }.count
+        
+        let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
+        
+        // MARK: - Debug: Finished Transcript Summary
+        print("╔══════════════════════════════════════════════════════╗")
+        print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
+        print("╚══════════════════════════════════════════════════════╝")
+        print("[RecordingVM] 📝 Title           : \(finishedTitle)")
+        print("[RecordingVM] ⏱  Duration         : \(String(format: "%.1f", finishedDuration))s")
+        print("[RecordingVM] 📖 Word Segments    : \(wordSegments.count)")
+        print("[RecordingVM] 🤫 Audio Fillers    : \(detectedFillerEvents.count)")
+        print("[RecordingVM] 🔍 NLP Filler Count : \(finishedAnalysis.fillerCount)")
+        print("[RecordingVM] 🧩 Injected Fillers : \(injectedFillerCount)")
+        print("[RecordingVM] 🧩 Injected Pauses : \(injectedPauseCount)")
+        print("[RecordingVM] 🔢 Total Words      : \(finishedAnalysis.totalWords)")
+        print("[RecordingVM] 🗂  Master Segments  : \(masterSegments.count)")
+        print("[RecordingVM] 📜 Raw Transcript (\(finishedTranscript.count) chars):")
+        print("─────────────────────────────────────────────────────")
+        print(finishedTranscript.isEmpty ? "(empty)" : finishedTranscript)
+        print("─────────────────────────────────────────────────────")
+        print("[RecordingVM] 📜 Annotated Transcript (\(fullAnnotatedTranscript.count) chars):")
+        print("─────────────────────────────────────────────────────")
+        print(fullAnnotatedTranscript.isEmpty ? "(empty)" : fullAnnotatedTranscript)
+        print("═════════════════════════════════════════════════════")
         
         let masterSession = SpeechSession(
             date: finishedStartDate,
