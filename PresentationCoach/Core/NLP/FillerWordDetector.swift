@@ -273,20 +273,35 @@ struct FillerWordDetector {
                 let ratio = duration / charCount
                 
                 // Dynamic baseline thresholding (fixes magic numbers)
-                var isStretched = duration >= 0.8 && ratio >= stretchThresholdRatio
+                // Use 0.6s minimum (down from 0.8) to catch cases where Whisper slightly
+                // under-reports the end time of a stretched word.
+                // Require at least 4 chars: very short words (≤3 chars) have noisy timing
+                // ratios and produce unreliable stretch signals.
+                var isStretched = duration >= 0.6 && ratio >= stretchThresholdRatio && cleanWhisper.count >= 4
                 
                 if isStretched {
                     // WhisperKit Silence-Absorption Heuristic:
-                    // If the "stretched" word is directly adjacent to a detected silence/pause,
-                    // WhisperKit likely absorbed that silence into the word's duration.
+                    // Cancel stretch detection if a silence event is clearly associated with
+                    // this word's Whisper timestamp (i.e. Whisper absorbed the silence into the word).
+                    //
+                    // Rules:
+                    //  • .pause events: cancel on proximity OR overlap (long silences are always absorbed)
+                    //  • .shortSilence events: cancel ONLY if the silence meaningfully overlaps (>0.2s)
+                    //    the word's timestamp window — this catches e.g. a 0.8s shortSilence sitting
+                    //    inside the word span, while ignoring normal micro-gaps between adjacent words.
                     let proximityThreshold: Double = 0.8
-                    let nearSilence = audioEvents.contains { silence in
-                        let nearEnd = abs(silence.start - segment.end) < proximityThreshold
-                        let nearStart = abs(silence.end - segment.start) < proximityThreshold
-                        let overlaps = min(segment.end, silence.end) - max(segment.start, silence.start) > 0
-                        return nearEnd || nearStart || overlaps
+                    let absorptionDetected = audioEvents.contains { silence in
+                        let overlap = min(segment.end, silence.end) - max(segment.start, silence.start)
+                        if silence.type == .pause {
+                            let nearEnd = abs(silence.start - segment.end) < proximityThreshold
+                            let nearStart = abs(silence.end - segment.start) < proximityThreshold
+                            return nearEnd || nearStart || overlap > 0
+                        } else {
+                            // .shortSilence: only cancel when it physically sits inside the word span
+                            return overlap > 0.2
+                        }
                     }
-                    if nearSilence {
+                    if absorptionDetected {
                         print("DEBUG AcousticStretch: Ignored [\(cleanToken)] due to adjacent silence (Whisper timestamp bug).")
                         isStretched = false
                     }

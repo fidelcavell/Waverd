@@ -50,12 +50,55 @@ struct TranscriptAnnotationMerger {
                 let prevEnd = alignedWords[i - 1].end
                 let gap = word.start - prevEnd
                 if gap > 0.4 && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents) {
-                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (gap: \(String(format: "%.2f", gap))s)")
+                    // Estimate the pure filler-sound window by finding the end of the last silence
+                    // event that falls within this gap. Everything from that point to word.start is
+                    // unambiguously filler sound (not the trailing edge of the previous word).
+                    let silencesInGap = audioEvents
+                        .filter { $0.end > prevEnd && $0.start < word.start }
+                        .sorted { $0.start < $1.start }
+                    let postSilenceStart: TimeInterval
+                    if let lastSilence = silencesInGap.last {
+                        // Filler sound starts when the last silence in the gap ends
+                        postSilenceStart = min(lastSilence.end, word.start)
+                    } else {
+                        // No silence in gap at all — full gap is filler sound
+                        postSilenceStart = prevEnd
+                    }
+                    let fillerSoundDuration = max(0, word.start - postSilenceStart)
+                    // Each filler word takes ~1.3s. e.g. 1.78-1.80s → 1 filler; 2.7s → 2. Capped at 3.
+                    let fillerCount = max(1, min(3, Int((fillerSoundDuration / 1.3).rounded())))
+                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-silence sound: \(String(format: "%.2f", fillerSoundDuration))s → \(fillerCount) filler(s))")
+                    for _ in 0..<fillerCount {
+                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
+                    }
+                }
+            }
+
+            // Detect fillers absorbed into the NEXT word's Whisper timestamp.
+            // When WhisperKit drops a short filler (e.g. "eee") immediately after an NLP-detected
+            // filler word, it often compresses the gap to ~0s but inflates the following word's
+            // duration (absorbing the filler sound into that word's timestamp window).
+            // Heuristic: previous word is NLP filler + gap is near zero + current word has a
+            // suspiciously high duration/char ratio (>0.20 s/char, vs. typical Indonesian ~0.06–0.09).
+            if i > 0 {
+                let prevWord = alignedWords[i - 1]
+                let compressedGap = word.start - prevWord.end
+                let wordDuration = word.end - word.start
+                // Use only letter characters for an accurate char count
+                let letterCount = Double(max(1, word.segment.word.filter { $0.isLetter }.count))
+                let wordRatio = wordDuration / letterCount
+                if prevWord.segment.isFiller
+                    && !prevWord.segment.word.hasSuffix("...") // exclude stretched real words (e.g. "presentasi...")
+                    && compressedGap <= 0.05        // truly zero gap — Whisper compressed
+                    && wordRatio > 0.20             // current word timing is inflated (filler absorbed)
+                {
+                    print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-NLP-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
                     merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
                 }
             }
 
             merged.append(word.segment)
+
         }
 
         if alignedWords.count < words.count {

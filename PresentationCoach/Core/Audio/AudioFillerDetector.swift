@@ -18,7 +18,7 @@ final class HeuristicAudioFillerDetector: AudioFillerDetecting {
     private let processingQueue = DispatchQueue(label: "PresentationCoach.AudioFillerDetector", qos: .userInitiated)
 
     private let silenceThreshold: Float = 0.015
-    private let pauseMinimumDuration: TimeInterval = 1.5
+    private let pauseMinimumDuration: TimeInterval = 1.0
     private let mergeGap: TimeInterval = 0.22
 
     private var isRunning = false
