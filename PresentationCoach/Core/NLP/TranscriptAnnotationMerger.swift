@@ -11,6 +11,12 @@ struct TranscriptAnnotationMerger {
             HighlightedSegment(word: $0.word, isFiller: $0.isFiller)
         }
 
+        // Speaker-relative threshold for detecting fillers absorbed into a word's timestamp.
+        // Uses 2.5× the speaker's own average s/char ratio, with a safe floor of 0.14.
+        // E.g. fast speaker (avg 0.06 s/char) → threshold = 0.15; slow speaker (avg 0.12) → 0.30.
+        let speakerAvgRatio = textResult.avgWordRatio
+        let absorbedFillerRatioThreshold = max(0.14, speakerAvgRatio * 2.5)
+
         let pauses = audioEvents.filter { $0.type == .pause }
 
         guard !words.isEmpty else {
@@ -50,24 +56,25 @@ struct TranscriptAnnotationMerger {
                 let prevEnd = alignedWords[i - 1].end
                 let gap = word.start - prevEnd
                 if gap > 0.4 && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents) {
-                    // Estimate the pure filler-sound window by finding the end of the last silence
-                    // event that falls within this gap. Everything from that point to word.start is
-                    // unambiguously filler sound (not the trailing edge of the previous word).
-                    let silencesInGap = audioEvents
-                        .filter { $0.end > prevEnd && $0.start < word.start }
-                        .sorted { $0.start < $1.start }
-                    let postSilenceStart: TimeInterval
-                    if let lastSilence = silencesInGap.last {
-                        // Filler sound starts when the last silence in the gap ends
-                        postSilenceStart = min(lastSilence.end, word.start)
-                    } else {
-                        // No silence in gap at all — full gap is filler sound
-                        postSilenceStart = prevEnd
-                    }
-                    let fillerSoundDuration = max(0, word.start - postSilenceStart)
-                    // Each filler word takes ~1.3s. e.g. 1.78-1.80s → 1 filler; 2.7s → 2. Capped at 3.
-                    let fillerCount = max(1, min(3, Int((fillerSoundDuration / 1.3).rounded())))
-                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-silence sound: \(String(format: "%.2f", fillerSoundDuration))s → \(fillerCount) filler(s))")
+                    // Count how many fillers were swallowed using audio-event separators.
+                    //
+                    // Strategy: find the end of the main pause within this gap — all filler
+                    // sounds happen AFTER the pause ends. Then count shortSilence events in
+                    // that post-pause window: each one marks a boundary between two distinct
+                    // filler sounds (e.g. "um" → silence → "eee" = 1 separator = 2 fillers).
+                    // This avoids fragile duration math and adapts to any speaking rate.
+                    let pauseInGap = audioEvents
+                        .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
+                        .max(by: { $0.end < $1.end })
+                    let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+
+                    let separatorCount = audioEvents.filter {
+                        $0.type == .shortSilence &&
+                        $0.start >= postPauseStart &&
+                        $0.end <= word.start
+                    }.count
+                    let fillerCount = max(1, min(3, separatorCount + 1))
+                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-pause start: \(String(format: "%.2f", postPauseStart))s, separators: \(separatorCount) → \(fillerCount) filler(s))")
                     for _ in 0..<fillerCount {
                         merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
                     }
@@ -89,8 +96,8 @@ struct TranscriptAnnotationMerger {
                 let wordRatio = wordDuration / letterCount
                 if prevWord.segment.isFiller
                     && !prevWord.segment.word.hasSuffix("...") // exclude stretched real words (e.g. "presentasi...")
-                    && compressedGap <= 0.05        // truly zero gap — Whisper compressed
-                    && wordRatio > 0.20             // current word timing is inflated (filler absorbed)
+                    && compressedGap <= 0.15        // near-zero gap — Whisper compressed (wider than 0.05 to absorb timing jitter)
+                    && wordRatio > absorbedFillerRatioThreshold  // speaker-relative: word timing is inflated
                 {
                     print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-NLP-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
                     merged.append(HighlightedSegment(word: "[filler]", isFiller: true))

@@ -5,6 +5,11 @@ struct FillerResult {
     let fillerCount: Int
     let totalWords: Int
     let highlighted: [(word: String, isFiller: Bool)]
+    /// The speaker's average seconds-per-character ratio for normally spoken words.
+    /// Computed from Whisper word segments, excluding pause-adjacent words whose
+    /// timestamps are distorted by silence absorption. Used by the merger to
+    /// derive speaker-relative thresholds instead of hardcoded absolute values.
+    let avgWordRatio: Double
 }
 
 struct FillerWordDetector {
@@ -105,13 +110,24 @@ struct FillerWordDetector {
             let trimSet = CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines)
             let validSegments = wordSegments.filter { $0.word.trimmingCharacters(in: trimSet).count > 0 }
             if !validSegments.isEmpty {
-                let ratios = validSegments.map { ($0.end - $0.start) / Double($0.word.trimmingCharacters(in: trimSet).count) }
+                // Exclude segments adjacent to pause events — their Whisper timestamps are
+                // inflated by silence absorption and would skew the baseline upward.
+                let pauseEvents = audioEvents.filter { $0.type == .pause }
+                let proximityForBaseline: Double = 1.5
+                let cleanSegments = validSegments.filter { seg in
+                    !pauseEvents.contains { pause in
+                        abs(pause.start - seg.end) < proximityForBaseline ||
+                        abs(pause.end - seg.start) < proximityForBaseline ||
+                        (min(seg.end, pause.end) - max(seg.start, pause.start)) > 0
+                    }
+                }
+                // Fall back to all valid segments if filtering removed everything
+                let baseSegments = cleanSegments.isEmpty ? validSegments : cleanSegments
+                let ratios = baseSegments.map { ($0.end - $0.start) / Double($0.word.trimmingCharacters(in: trimSet).count) }
                 let avg = ratios.reduce(0, +) / Double(ratios.count)
                 let variance = ratios.map { pow($0 - avg, 2) }.reduce(0, +) / Double(ratios.count)
                 let stdDev = sqrt(variance)
-                
                 avgRatio = avg
-                // Threshold is the average ratio + 2 standard deviations, clamped to reasonable bounds
                 stretchThresholdRatio = max(0.12, min(avg + (2.0 * stdDev), 0.4))
             }
         }
@@ -163,7 +179,8 @@ struct FillerWordDetector {
         return FillerResult(
             fillerCount: fillerCount,
             totalWords: words.count,
-            highlighted: highlighted
+            highlighted: highlighted,
+            avgWordRatio: avgRatio
         )
     }
     
