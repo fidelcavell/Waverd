@@ -41,7 +41,7 @@ final class RecordingViewModel: ObservableObject {
     private let whisperRecognizer = WhisperRecognizer.shared
     private let textFillerDetector = FillerWordDetector()
     private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
-    private let audioFillerDetector: AudioFillerDetecting = HeuristicAudioFillerDetector()
+    private let audioFillerDetector: AudioFillerDetecting = SileroAudioFillerDetector()
     private let keynoteMonitor = KeynoteSlideMonitor()
     
     // Retained after stopRecording so the master session's segments are

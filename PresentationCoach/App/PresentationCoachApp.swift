@@ -20,6 +20,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 print("Failed to preload Whisper model on launch: \(error)")
             }
         }
+        
+        Task {
+            await SileroAudioFillerDetector.preloadModel()
+            print("Silero VAD model preloaded successfully on launch.")
+        }
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -196,13 +196,10 @@ struct FillerWordDetector {
                 if redistributedDuration >= 0.7 && redistributedRatio >= (stretchThresholdRatio * 0.9) {
                     print("DEBUG AcousticStretch: Duration Redistribution: '\(cleanToken)' actual=\(String(format: "%.2f", duration))s + stolen=\(String(format: "%.2f", stolenDuration))s from '\(nextWord)' → total=\(String(format: "%.2f", redistributedDuration))s, ratio=\(String(format: "%.3f", redistributedRatio)) (threshold=\(String(format: "%.3f", stretchThresholdRatio))) → Redistribution filler before '\(nextWord)'")
 
-                    // MARK: - FIX 1 (core)
-                    // Find the NLP token index that corresponds to the NEXT Whisper segment.
-                    // That token should receive the [filler] injection BEFORE itself.
-                    // The current token (cleanToken) is NOT marked as a stretch.
-                    if let nextTokenIdx = tokenSegmentMap.first(where: { $0.value == nextSegIdx })?.key {
-                        redistributionFillerIndices.insert(nextTokenIdx)
-                    }
+                    // Find the NLP token index that corresponds to the CURRENT Whisper segment.
+                    // That token should receive the stretch suffix (...) because the user likely
+                    // stretched it, but Whisper gave the timestamp duration to the NEXT word.
+                    directStretchIndices.insert(tokenIdx)
                 }
             }
         }
