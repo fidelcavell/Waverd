@@ -13,7 +13,7 @@ struct TranscriptAnnotationMerger {
 
         // Speaker-relative threshold for detecting fillers absorbed into a word's timestamp.
         let speakerAvgRatio = textResult.avgWordRatio
-        let absorbedFillerRatioThreshold = max(0.14, speakerAvgRatio * 2.5)
+        let absorbedFillerRatioThreshold = max(0.14, speakerAvgRatio * 2.2)
 
         let pauses = audioEvents.filter { $0.type == .pause }
 
@@ -78,7 +78,8 @@ struct TranscriptAnnotationMerger {
                         $0.start >= postPauseStart &&
                         $0.end <= word.start
                     }.count
-                    let fillerCount = max(1, min(3, separatorCount + 1))
+                    // Cap to exactly 1 filler per gap to avoid UI clutter
+                    let fillerCount = 1
                     print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-pause start: \(String(format: "%.2f", postPauseStart))s, separators: \(separatorCount) → \(fillerCount) filler(s))")
                     for _ in 0..<fillerCount {
                         merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
@@ -144,10 +145,13 @@ struct TranscriptAnnotationMerger {
             let recordingEnd = audioEvents.map { $0.end }.max() ?? lastEnd
             let trailingGap = recordingEnd - lastEnd
 
-            if trailingGap > 0.3
-                && !isGapCoveredBySilence(start: lastEnd, end: recordingEnd, audioEvents: audioEvents)
-            {
-                print("DEBUG TranscriptAnnotationMerger: Trailing sound after last word [\(String(format: "%.2f", lastEnd))-\(String(format: "%.2f", recordingEnd))]s = \(String(format: "%.2f", trailingGap))s → injecting trailing [filler]")
+            // Check if the last word itself was a massive stretch that likely absorbed the trailing filler.
+            let lastWordDuration = lastAligned.end - lastAligned.start
+            let lastWordChars = Double(max(1, lastAligned.segment.word.filter { $0.isLetter }.count))
+            let isLastWordAbsorbedStretch = (lastWordDuration / lastWordChars) > absorbedFillerRatioThreshold
+
+            if (trailingGap > 0.3 && !isGapCoveredBySilence(start: lastEnd, end: recordingEnd, audioEvents: audioEvents)) || isLastWordAbsorbedStretch {
+                print("DEBUG TranscriptAnnotationMerger: Trailing sound or absorbed stretch detected → injecting trailing [filler]")
                 merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
             }
         }

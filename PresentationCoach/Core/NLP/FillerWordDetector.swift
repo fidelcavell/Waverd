@@ -176,33 +176,17 @@ struct FillerWordDetector {
             let nextRatio = nextDuration / nextCharCount
             let gapToNext = nextSegment.start - segment.end
 
-            let stretchableVowels: Set<Character> = ["a", "e", "i", "o", "u"]
-            let endsWithStretchable = cleanToken.last.map { stretchableVowels.contains($0) } ?? false
+            // MARK: - FIX 3 & Heuristic Adjustment
+            // Lowered multiplier from 2.5× to 2.2× to catch slightly less extreme stretches
+            // that are still clearly absorbed fillers (e.g. 'melihat', 'poin').
+            // Also relaxed gapToNext to < 0.25.
+            let redistributionMultiplier: Double = 2.2
 
-            let proximityThreshold: Double = 0.8
-            let nextNearSilence = audioEvents.contains { silence in
-                let nearEnd = abs(silence.start - nextSegment.end) < proximityThreshold
-                let nearStart = abs(silence.end - nextSegment.start) < proximityThreshold
-                let overlaps = min(nextSegment.end, silence.end) - max(nextSegment.start, silence.start) > 0
-                return nearEnd || nearStart || overlaps
-            }
-
-            // MARK: - FIX 3
-            // Raised multiplier from 1.5× to 2.5×.
-            //
-            // At 1.5×, normal words that run slightly long (e.g. "melihat" at
-            // 0.14 s/char vs avgRatio ~0.08) triggered false redistribution on
-            // their predecessors ("perlu...", "hasil...") in Scenario 2.
-            //
-            // At 2.5×, the next word must be genuinely anomalous. Only words
-            // whose Whisper timestamps were bulk-inflated by an absorbed filler
-            // (e.g. "rencana" at ~1.0 s/char) will pass.
-            let redistributionMultiplier: Double = 2.5
-
-            if gapToNext < 0.15
+            // Removed `endsWithStretchable` and `nextNearSilence` conditions because
+            // speakers frequently swallow fillers fluidly into the next word without
+            // triggering a physical silence, regardless of the previous word's trailing consonant.
+            if gapToNext < 0.25
                 && nextRatio > (avgRatio * redistributionMultiplier)
-                && nextNearSilence
-                && endsWithStretchable
             {
                 let expectedNextDuration = max(0.5, nextCharCount * avgRatio)
                 let stolenDuration = max(0, nextDuration - expectedNextDuration)
