@@ -62,6 +62,8 @@ final class RecordingViewModel: ObservableObject {
     /// Resume is only allowed for the same file.
     @Published private(set) var activeKeynoteFilePath: String? = nil
     
+    private var sleepActivity: NSObjectProtocol?
+    
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
@@ -109,10 +111,16 @@ final class RecordingViewModel: ObservableObject {
     }
     
     func startRecordingFlow() {
+        if AppState.shared.isRecordingActive {
+            errorMessage = "A recording is already active in another window."
+            return
+        }
+        
         // Option A: Start monitoring immediately. User opens Keynote and
         // starts the presentation themselves — recording begins automatically.
         activeKeynoteFilePath = nil   // clear any leftover from prior session
         isWaitingForKeynote = true
+        AppState.shared.isRecordingActive = true
         
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
@@ -181,7 +189,20 @@ final class RecordingViewModel: ObservableObject {
     
     private func actuallyResumeCapture() async {
         guard !isRecording, !isStarting else { return }
+        
+        if let url = pendingAudioURL, !FileManager.default.fileExists(atPath: url.path) {
+            errorMessage = "The audio file was moved or deleted. Cannot resume recording."
+            cancelAndDiscard()
+            return
+        }
+        
         isStarting = true
+        
+        sleepActivity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "Recording Presentation Coach"
+        )
+        
         do {
             audioFillerDetector.start()
             try audioEngine.resumeCapture()
@@ -197,6 +218,11 @@ final class RecordingViewModel: ObservableObject {
     func startRecording() async {
         guard !isRecording, !isStarting else { return }
         isStarting = true
+        
+        sleepActivity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "Recording Presentation Coach"
+        )
         
         do {
             try await AudioEngine.requestMicrophoneAccess()
@@ -256,6 +282,11 @@ final class RecordingViewModel: ObservableObject {
         audioFillerDetector.stop()
         keynoteMonitor.stop()
         pendingAudioURL = audioEngine.currentFileURL
+        
+        if let activity = sleepActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            sleepActivity = nil
+        }
     }
     
     func discardRecording() {
@@ -289,6 +320,12 @@ final class RecordingViewModel: ObservableObject {
         whisperRecognizer.reset()
         audioFillerDetector.reset()
         resetSessionState()
+        AppState.shared.isRecordingActive = false
+        
+        if let activity = sleepActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            sleepActivity = nil
+        }
     }
     
     func stopRecording() async -> [SpeechSession] {
@@ -301,9 +338,21 @@ final class RecordingViewModel: ObservableObject {
         
         keynoteMonitor.reset()
         
+        if let activity = sleepActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            sleepActivity = nil
+        }
+        
         // Close the audio file and finalize Whisper transcription
         audioEngine.stop()
         let recordingURL = audioEngine.finishedFileURL
+        
+        if let url = recordingURL, !FileManager.default.fileExists(atPath: url.path) {
+            errorMessage = "The audio file was moved or deleted. Cannot save the session."
+            cancelAndDiscard()
+            return []
+        }
+        
         pendingAudioURL = nil
         await whisperRecognizer.stop()
         let detectedFillerEvents = audioFillerDetector.stop()
@@ -390,6 +439,7 @@ final class RecordingViewModel: ObservableObject {
         // would wipe out the title the user just entered.
         resetSessionState()
         presentationTitle = "Master Recording"
+        AppState.shared.isRecordingActive = false
         
         return [masterSession] + topicSessions
     }

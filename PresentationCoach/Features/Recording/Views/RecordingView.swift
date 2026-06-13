@@ -260,20 +260,26 @@ struct RecordingView: View {
         let sessions = await vm.stopRecording()
         savedSessions = sessions
         for session in sessions { modelContext.insert(session) }
-        try? modelContext.save()
-
-        isShowingProcessingModal = false
-        if let masterSession = sessions.first(where: { $0.kind == "master" }) {
-            // Update the sidebar selection to point to the first slide (as a mock)
-            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
-               let slide = presentation.slides?.first {
-                router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
-                router.path.removeLast(router.path.count) // Clear the stack so the new base view shows
+        
+        do {
+            try modelContext.save()
+            
+            isShowingProcessingModal = false
+            if let masterSession = sessions.first(where: { $0.kind == "master" }) {
+                // Update the sidebar selection to point to the first slide (as a mock)
+                if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
+                   let slide = presentation.slides?.first {
+                    router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                    router.path.removeLast(router.path.count) // Clear the stack so the new base view shows
+                } else {
+                    router.navigate(to: .sessionDetail(masterSession))
+                }
             } else {
-                router.navigate(to: .sessionDetail(masterSession))
+                router.navigateBack()
             }
-        } else {
-            router.navigateBack()
+        } catch {
+            isShowingProcessingModal = false
+            vm.errorMessage = "Failed to save the session to the database: \(error.localizedDescription)"
         }
     }
 
