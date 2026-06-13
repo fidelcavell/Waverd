@@ -9,13 +9,13 @@ final class KeynoteSlideMonitor {
     
     /// The slide number currently shown in Keynote. `nil` if Keynote is not running or no document is open.
     private(set) var currentSlide: Int? = nil
-
+    
     /// `true` while Keynote is running with an open document.
     private(set) var isKeynoteActive: Bool = false
-
+    
     /// `true` if Keynote is currently in presentation (play) mode.
     private(set) var isPlaying: Bool = false
-
+    
     /// File path of the front Keynote document, updated on every poll.
     private(set) var currentDocumentPath: String? = nil
     
@@ -45,7 +45,7 @@ final class KeynoteSlideMonitor {
                     tell front document
                         set currentSlideNum to slide number of current slide
                         try
-                            set docName to name
+                            set docPath to POSIX path of (file of front document as text)
                         end try
                     end tell
                 end if
@@ -101,19 +101,21 @@ final class KeynoteSlideMonitor {
             checkPermissionError(err)
         }
     }
-
+    
     /// Returns the name (e.g. "MyPresentation.key") of the front Keynote document, or nil.
     func getCurrentDocumentPath() -> String? {
         let source = """
-        if application id "com.apple.Keynote" is running then
-            tell application id "com.apple.Keynote"
-                if (count of documents) > 0 then
-                    return name of front document
-                end if
-            end tell
-        end if
-        return ""
-        """
+            if application id "com.apple.Keynote" is running then
+                tell application id "com.apple.Keynote"
+                    if (count of documents) > 0 then
+                        set docFile to file of front document
+                        return POSIX path of docFile
+                    end if
+                end tell
+            end if
+            return ""        
+            """
+        
         guard let script = NSAppleScript(source: source) else { return nil }
         var err: NSDictionary?
         let result = script.executeAndReturnError(&err)
@@ -181,6 +183,103 @@ final class KeynoteSlideMonitor {
         }
     }
     
+    // MARK: - Jump to specfic slide
+    func jumpToSlide(for slideNumber: Int, filePath: String) {
+        let source = """
+            tell application "Keynote"
+                if not running then
+                    launch
+                    delay 1.0 -- Give the app base execution time to start up
+                end if
+                activate
+            end tell
+            
+            delay 0.5
+            
+            tell application "Keynote"
+                -- Open the file
+                try
+                    open POSIX file "\(filePath)"
+                end try
+                
+                -- LOOP: Wait up to 3 seconds for Keynote to actually load the document structure
+                set attempts to 0
+                repeat while (count of documents) is 0 and attempts < 6
+                    delay 0.5
+                    set attempts to attempts + 1
+                end repeat
+                
+                -- If it still didn't load, stop to avoid a crash
+                if (count of documents) is 0 then
+                    return "Timeout waiting for document to load."
+                end if
+                
+                -- Now it is safe to grab the document
+                set currentDoc to front document
+                
+                -- LOOP: Wait until the document actually has slides populated
+                set slideAttempts to 0
+                repeat while (count of slides of currentDoc) is 0 and slideAttempts < 10
+                    delay 0.2
+                    set slideAttempts to slideAttempts + 1
+                end repeat
+                
+                -- Safety check for the specific slide number
+                if (count of slides of currentDoc) < \(slideNumber) then
+                    -- Fallback to slide 1 if the requested slide doesn't exist yet
+                    set targetSlideNum to 1
+                else
+                    set targetSlideNum to \(slideNumber)
+                end if
+                
+                -- Set the slide in editing view
+                set current slide of currentDoc to slide targetSlideNum of currentDoc
+                
+                -- Play the slideshow
+                start currentDoc
+                
+                -- Force-jump during live mode
+                if playing of currentDoc is true then
+                    show slide targetSlideNum of currentDoc
+                end if
+            end tell
+            """
+        
+        if let script = NSAppleScript(source: source) {
+            var err: NSDictionary?
+            script.executeAndReturnError(&err)
+            checkPermissionError(err)
+            if let error = err {
+                print("AppleScript failed to execute: \(error)")
+            }
+        }
+    }
+    
+    // MARK: - Explicitly stops the active slideshow presentation
+    func stopPresenting() {
+        let source = """
+                if application id "com.apple.Keynote" is running then
+                    tell application id "com.apple.Keynote"
+                        if (count of slideshows) > 0 then
+                            tell front slideshow
+                                stop
+                            end tell
+                        else if (count of documents) > 0 then
+                            tell front document
+                                stop
+                            end tell
+                        end if
+                    end tell
+                end if
+                """
+        
+        if let script = NSAppleScript(source: source) {
+            var err: NSDictionary?
+            script.executeAndReturnError(&err)
+            checkPermissionError(err)
+        }
+    }
+    
     // MARK: - Polling
     
     private func poll() {
@@ -202,18 +301,18 @@ final class KeynoteSlideMonitor {
         // Split on the ||| delimiter: "true,3|||/path/to/file.key"
         let sections = stringValue.components(separatedBy: "|||")
         guard sections.count == 2 else { setInactive(); return }
-
+        
         let slideSection = sections[0]
         let docPath = sections[1]
-
+        
         let parts = slideSection.split(separator: ",")
         guard parts.count == 2, let slideNumber = Int(parts[1]) else {
             setInactive()
             return
         }
-
+        
         let playing = parts[0] == "true"
-
+        
         // Update current document path only when we get a real value.
         // During full-screen presentation, Keynote hides documents from AppleScript,
         // so we keep the last known good path rather than wiping it.
@@ -221,9 +320,9 @@ final class KeynoteSlideMonitor {
             currentDocumentPath = docPath
         }
         print("[KeynotePoll] playing=\(playing) slide=\(sections[0]) docPath='\(docPath)' storedPath='\(currentDocumentPath ?? "nil")'")
-
+        
         isKeynoteActive = slideNumber > 0 || playing
-
+        
         // Handle play state change
         if playing != isPlaying {
             isPlaying = playing

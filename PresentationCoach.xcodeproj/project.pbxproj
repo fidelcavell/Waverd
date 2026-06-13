@@ -266,7 +266,7 @@
 				CODE_SIGN_ENTITLEMENTS = PresentationCoach/PresentationCoach.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 275W6TG8C4;
+				DEVELOPMENT_TEAM = 96SXDK9ZFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
@@ -282,6 +282,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PresentationCoach/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";
@@ -324,7 +325,7 @@
 				CODE_SIGN_ENTITLEMENTS = PresentationCoach/PresentationCoach.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 275W6TG8C4;
+				DEVELOPMENT_TEAM = 96SXDK9ZFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
@@ -340,6 +341,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PresentationCoach/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";

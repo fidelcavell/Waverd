@@ -33,7 +33,14 @@ struct HomeView: View {
             HStack {
                 Text("FillerGoneGone")
                     .font(.largeTitle)
+                
                 Spacer()
+                
+                NavigationLink {
+                    CurrentPresentationListView()
+                } label: {
+                    Text("Go to Testing Page")
+                }
                 
                 if testingState != .empty {
                     Button(action: onAddNewRecording) {

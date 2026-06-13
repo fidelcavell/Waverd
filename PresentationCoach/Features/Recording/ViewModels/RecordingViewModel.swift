@@ -292,8 +292,6 @@ final class RecordingViewModel: ObservableObject {
             isProcessing = false
         }
         
-        keynoteMonitor.reset()
-        
         // Close the audio file and finalize Whisper transcription
         audioEngine.stop()
         let recordingURL = audioEngine.finishedFileURL
@@ -327,11 +325,14 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
+        let keynotePath = keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
+        
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
         print("╚══════════════════════════════════════════════════════╝")
         print("[RecordingVM] 📝 Title           : \(finishedTitle)")
+        print("[RecordingVM] 📅 Keynote Path       : \(keynotePath)")
         print("[RecordingVM] ⏱  Duration         : \(String(format: "%.1f", finishedDuration))s")
         print("[RecordingVM] 📖 Word Segments    : \(wordSegments.count)")
         print("[RecordingVM] 🤫 Audio Fillers    : \(detectedFillerEvents.count)")
@@ -357,10 +358,13 @@ final class RecordingViewModel: ObservableObject {
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
+            keynotePath: keynotePath,
             highlightedSegments: masterSegments,
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
+        
+        print(masterSession.keynotePath)
         
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
         
@@ -373,6 +377,7 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents
         )
         
+        keynoteMonitor.reset()
         chunkBoundaries.removeAll()
         activeKeynoteFilePath = nil
         
