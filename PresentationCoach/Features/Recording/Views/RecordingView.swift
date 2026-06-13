@@ -70,7 +70,7 @@ struct RecordingView: View {
             }
 
             if isShowingProcessingModal {
-                ProcessingModal()
+                ProcessingModal(progress: vm.transcriptionProgress)
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
         }

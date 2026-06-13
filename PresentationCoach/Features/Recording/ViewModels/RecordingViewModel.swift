@@ -62,6 +62,8 @@ final class RecordingViewModel: ObservableObject {
     /// Resume is only allowed for the same file.
     @Published private(set) var activeKeynoteFilePath: String? = nil
     
+    @Published var transcriptionProgress: Float = 0.0
+    
     private var sleepActivity: NSObjectProtocol?
     
     /// Slide-change boundaries recorded during a session.
@@ -76,6 +78,10 @@ final class RecordingViewModel: ObservableObject {
                 self?.errorMessage = error
             }
             .store(in: &cancellables)
+            
+        whisperRecognizer.$transcriptionProgress
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$transcriptionProgress)
             
         keynoteMonitor.onPermissionDenied = { [weak self] in
             self?.deniedPermission = .appleEvents
