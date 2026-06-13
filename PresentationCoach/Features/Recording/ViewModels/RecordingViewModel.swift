@@ -120,6 +120,8 @@ final class RecordingViewModel: ObservableObject {
     }
     
     func startRecordingFlow() {
+        guard !isBackgroundProcessing else { return }
+        
         if AppState.shared.isRecordingActive {
             errorMessage = "A recording is already active in another window."
             return
@@ -225,6 +227,7 @@ final class RecordingViewModel: ObservableObject {
     }
     
     func startRecording() async {
+        guard !isBackgroundProcessing else { return }
         guard !isRecording, !isStarting else { return }
         isStarting = true
         

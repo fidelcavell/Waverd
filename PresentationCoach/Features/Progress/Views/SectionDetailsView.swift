@@ -49,6 +49,7 @@ struct SpecificPresentationProgressView: View {
     let presentationTitle: String
     let slide: SlideSectionData
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         ScrollView {
@@ -74,6 +75,8 @@ struct SpecificPresentationProgressView: View {
                             .cornerRadius(Radius.largeCornerSize)
                     }
                     .buttonStyle(.plain)
+                    .padding(.trailing, 16)
+                    .disabled(recordingVM.isBackgroundProcessing)
                 }
                 .padding(.bottom, 40)
                 

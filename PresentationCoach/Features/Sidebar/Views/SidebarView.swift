@@ -141,6 +141,7 @@ struct SidebarView: View {
         }
         .environmentObject(router)
         .environmentObject(viewModel)
+        .environmentObject(recordingVM)
         .frame(minWidth: 1000, minHeight: 650)
     }
 }

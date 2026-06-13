@@ -14,6 +14,7 @@ struct SessionView: View {
     @Query private var topicSessions: [SpeechSession]
     @State private var audioPlayer = AudioPlayer()
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     // Tracks which slide is currently selected to display the side modal panel
     @State private var selectedSession: SpeechSession? = nil
@@ -75,7 +76,9 @@ struct SessionView: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        .disabled(recordingVM.isBackgroundProcessing)
                     }
+                    .padding(.top, 40)
                     
                     // MARK: - Metrics Card Row
                     HStack(spacing: 20) {

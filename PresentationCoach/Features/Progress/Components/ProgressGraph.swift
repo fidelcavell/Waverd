@@ -14,6 +14,7 @@ struct ProgressGraphSection: View {
     var title: String = "Progress Practice (Full Presentation)"
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -151,6 +152,7 @@ struct ProgressGraphSection: View {
                     .buttonStyle(.plain)
                     .frame(width: 350)
                     .padding(.top, 16)
+                    .disabled(recordingVM.isBackgroundProcessing)
                 }
                 .padding(.top, 16)
                 .frame(maxWidth: .infinity)

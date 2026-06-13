@@ -139,6 +139,7 @@ struct DetailsPerSectionView: View {
 struct SlideDetailCard: View {
     let slide: SlideSectionData
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(spacing: 16) {
@@ -255,6 +256,7 @@ struct SlideDetailCard: View {
                         .cornerRadius(Radius.mediumCornerSize)
                 }
                 .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
             }
         }
         .floatingCard(padding: 32)

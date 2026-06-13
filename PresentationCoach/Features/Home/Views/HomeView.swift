@@ -74,7 +74,7 @@ struct HomeView: View {
                 case .empty:
                     EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 case .inProgress:
-                    InProgressStateView()
+                    InProgressStateView(recordingVM: recordingVM)
                 case .finished:
                     FinishedStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 }
@@ -107,6 +107,7 @@ struct HomeView: View {
     }
     
     func onAddNewRecording() {
+        guard !recordingVM.isBackgroundProcessing else { return }
         draftPresentationTitle = ""
         isShowingTitlePrompt = true
     }
@@ -146,6 +147,7 @@ private struct EmptyStateView: View {
             .tint(Color.Brand.primary)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .disabled(recordingVM.isBackgroundProcessing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -155,6 +157,7 @@ private struct EmptyStateView: View {
 private struct InProgressStateView: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
+    @ObservedObject var recordingVM: RecordingViewModel
     
     var body: some View {
         GeometryReader { geo in
@@ -238,6 +241,7 @@ private struct InProgressStateView: View {
                                 .buttonStyle(.plain)
                                 .background(Color.Brand.primary, in: Capsule())
                                 .foregroundStyle(.white)
+                                .disabled(recordingVM.isBackgroundProcessing)
                             }
                             .padding(20)
                             .background(Color(.windowBackgroundColor).opacity(0.6))
@@ -320,6 +324,7 @@ private struct FinishedStateView: View {
                             .tint(Color.Brand.primary)
                             .buttonBorderShape(.capsule)
                             .controlSize(.large)
+                            .disabled(recordingVM.isBackgroundProcessing)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(40)

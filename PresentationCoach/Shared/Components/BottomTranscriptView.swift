@@ -10,6 +10,7 @@ import SwiftUI
 struct BottomTranscriptView: View {
     let hasPracticeButton: Bool
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(spacing: 8) {
@@ -52,6 +53,8 @@ struct BottomTranscriptView: View {
                 }
                 .background(RoundedRectangle(cornerRadius: Radius.smallCornerSize)
                     .fill(Color.Brand.primary))
+                .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
             }
         }
         .padding(.horizontal, 24)
