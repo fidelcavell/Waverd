@@ -79,6 +79,13 @@ final class RecordingViewModel: ObservableObject {
             self?.deniedPermission = .appleEvents
             self?.cancelWaiting()
         }
+        
+        audioEngine.onError = { [weak self] error in
+            Task { @MainActor in
+                self?.pauseRecording()
+                self?.errorMessage = error.localizedDescription
+            }
+        }
     }
     
     // MARK: - Model Preloading

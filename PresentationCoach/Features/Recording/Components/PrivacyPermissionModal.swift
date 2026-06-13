@@ -113,6 +113,16 @@ struct PrivacyPermissionsModal: View {
         .onAppear {
             permissionsManager.checkStatuses()
         }
+        .alert("Keynote Not Installed", isPresented: $permissionsManager.showKeynoteNotInstalledAlert) {
+            Button("OK", role: .cancel) { }
+            Button("Open App Store") {
+                if let url = URL(string: "itms-apps://itunes.apple.com/app/id361285480") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        } message: {
+            Text("Please install Apple Keynote from the App Store to use Presentation Coach.")
+        }
     }
 }
 

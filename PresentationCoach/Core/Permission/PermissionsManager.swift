@@ -15,6 +15,7 @@ final class PermissionsManager: ObservableObject {
     
     @Published var hasMicrophoneAccess: Bool = false
     @AppStorage("hasKeynoteAccess") var hasKeynoteAccess: Bool = false
+    @Published var showKeynoteNotInstalledAlert: Bool = false
     
     init() {
         checkStatuses()
@@ -37,6 +38,14 @@ final class PermissionsManager: ObservableObject {
     func requestKeynoteAccess() async {
         if hasKeynoteAccess { return }
         
+        // Cek apakah Keynote terinstall
+        guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Keynote") != nil else {
+            print("Keynote is not installed")
+            hasKeynoteAccess = false
+            showKeynoteNotInstalledAlert = true
+            return
+        }
+        
         let source = """
         tell application id "com.apple.Keynote" to get version
         """
@@ -44,9 +53,13 @@ final class PermissionsManager: ObservableObject {
             var err: NSDictionary?
             script.executeAndReturnError(&err)
             
-            if let errorNumber = err?[NSAppleScript.errorNumber] as? Int, errorNumber == -1743 {
-                hasKeynoteAccess = false
-                openSystemSettings(for: .appleEvents)
+            if let err = err {
+                if let errorNumber = err[NSAppleScript.errorNumber] as? Int, errorNumber == -1743 {
+                    hasKeynoteAccess = false
+                    openSystemSettings(for: .appleEvents)
+                } else {
+                    hasKeynoteAccess = false
+                }
             } else {
                 hasKeynoteAccess = true
             }
