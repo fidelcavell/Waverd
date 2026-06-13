@@ -51,18 +51,6 @@ struct HomeView: View {
                     }
                 }
                 
-                if recordingVM.isBackgroundProcessing {
-                    HStack(spacing: 12) {
-                        ProgressView(value: recordingVM.transcriptionProgress)
-                            .progressViewStyle(LinearProgressViewStyle())
-                            .frame(width: 150)
-                        Text("Processing AI: \(Int(recordingVM.transcriptionProgress * 100))%")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .transition(.opacity)
-                    .animation(.easeInOut, value: recordingVM.isBackgroundProcessing)
-                }
             }
             .padding(.top, 20)
             .padding(.horizontal, 32)

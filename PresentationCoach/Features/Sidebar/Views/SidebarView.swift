@@ -143,6 +143,29 @@ struct SidebarView: View {
         .environmentObject(viewModel)
         .environmentObject(recordingVM)
         .frame(minWidth: 1000, minHeight: 650)
+        .overlay(alignment: .topTrailing) {
+            if recordingVM.isBackgroundProcessing {
+                HStack(spacing: 12) {
+                    ProgressView(value: recordingVM.transcriptionProgress)
+                        .progressViewStyle(LinearProgressViewStyle())
+                        .frame(width: 150)
+                        .tint(Color.Brand.primary)
+                    
+                    Text("Processing AI: \(Int(recordingVM.transcriptionProgress * 100))%")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.regularMaterial)
+                .clipShape(Capsule())
+                .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 4)
+                .padding(.top, 24)
+                .padding(.trailing, 24)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .animation(.spring(), value: recordingVM.isBackgroundProcessing)
+            }
+        }
     }
 }
 
