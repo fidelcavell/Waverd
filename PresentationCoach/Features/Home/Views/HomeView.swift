@@ -30,22 +30,38 @@ struct HomeView: View {
         // MARK: - Detail Canvas Column (Isolated)
         VStack(alignment: .leading, spacing: 0) {
             // Main Header Area
-            HStack {
-                Text("FillerGoneGone")
-                    .font(.largeTitle)
-                Spacer()
-                
-                if testingState != .empty {
-                    Button(action: onAddNewRecording) {
-                        Label("New Practice Session", systemImage: "plus")
-                            .font(.body.weight(.medium))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("FillerGoneGone")
+                        .font(.largeTitle)
+                    Spacer()
+                    
+                    if testingState != .empty {
+                        Button(action: onAddNewRecording) {
+                            Label("New Practice Session", systemImage: "plus")
+                                .font(.body.weight(.medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.Brand.primary)
+                        .controlSize(.regular)
+                        .buttonBorderShape(.capsule)
+                        .disabled(recordingVM.isBackgroundProcessing)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.Brand.primary)
-                    .controlSize(.regular)
-                    .buttonBorderShape(.capsule)
+                }
+                
+                if recordingVM.isBackgroundProcessing {
+                    HStack(spacing: 12) {
+                        ProgressView(value: recordingVM.transcriptionProgress)
+                            .progressViewStyle(LinearProgressViewStyle())
+                            .frame(width: 150)
+                        Text("Processing AI: \(Int(recordingVM.transcriptionProgress * 100))%")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .transition(.opacity)
+                    .animation(.easeInOut, value: recordingVM.isBackgroundProcessing)
                 }
             }
             .padding(.top, 20)

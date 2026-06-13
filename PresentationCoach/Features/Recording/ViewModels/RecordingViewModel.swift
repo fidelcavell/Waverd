@@ -3,6 +3,7 @@ import SwiftUI
 import Combine
 import Foundation
 import AppKit
+import SwiftData
 
 enum PermissionType: String {
     case microphone = "Microphone"
@@ -63,6 +64,8 @@ final class RecordingViewModel: ObservableObject {
     @Published private(set) var activeKeynoteFilePath: String? = nil
     
     @Published var transcriptionProgress: Float = 0.0
+    
+    @Published var isBackgroundProcessing: Bool = false
     
     private var sleepActivity: NSObjectProtocol?
     
@@ -334,7 +337,31 @@ final class RecordingViewModel: ObservableObject {
         }
     }
     
-    func stopRecording() async -> [SpeechSession] {
+    func processInBackground(modelContainer: ModelContainer) {
+        isBackgroundProcessing = true
+        
+        Task {
+            let sessions = await stopRecordingInternal()
+            
+            Task.detached {
+                let bgContext = ModelContext(modelContainer)
+                for session in sessions {
+                    bgContext.insert(session)
+                }
+                do {
+                    try bgContext.save()
+                } catch {
+                    print("DEBUG: Failed to save background sessions: \(error)")
+                }
+                
+                await MainActor.run {
+                    self.isBackgroundProcessing = false
+                }
+            }
+        }
+    }
+    
+    private func stopRecordingInternal() async -> [SpeechSession] {
         guard isPaused else { return [] }
         isPaused = false
         isProcessing = true
