@@ -166,10 +166,15 @@ final class WhisperRecognizer: ObservableObject {
         return result
     }
     
+    @Published var transcriptionProgress: Float = 0.0
+    
     private func transcribeFinalAudio(at url: URL) async {
         defer {
             try? FileManager.default.removeItem(at: url)
             finalAudioURL = nil
+            DispatchQueue.main.async {
+                self.transcriptionProgress = 0.0
+            }
         }
         
         do {
@@ -183,6 +188,10 @@ final class WhisperRecognizer: ObservableObject {
                 throw SpeechError.modelUnavailable
             }
             
+            let file = try AVAudioFile(forReading: url)
+            let totalDuration = Double(file.length) / file.fileFormat.sampleRate
+            let estimatedTotalWindows = max(1, Int(ceil(totalDuration / 30.0)))
+            
             let options = DecodingOptions(
                 verbose: false,
                 language: "id",
@@ -192,8 +201,20 @@ final class WhisperRecognizer: ObservableObject {
             
             let results = try await whisper.transcribe(
                 audioPath: url.path,
-                decodeOptions: options
+                decodeOptions: options,
+                callback: { progress in
+                    let windowId = progress.windowId
+                    let currentProgress = min(1.0, Float(windowId) / Float(estimatedTotalWindows))
+                    Task { @MainActor in
+                        self.transcriptionProgress = currentProgress
+                    }
+                    return true
+                }
             )
+            
+            Task { @MainActor in
+                self.transcriptionProgress = 1.0
+            }
             
             print("DEBUG WhisperRecognizer: Transcription finished. Found \(results.count) results.")
             

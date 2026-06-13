@@ -14,11 +14,17 @@ struct AudioBufferEvent {
 
 enum AudioEngineError: LocalizedError {
     case microphoneDenied
+    case microphoneDisconnected
+    case diskSpaceFull
 
     var errorDescription: String? {
         switch self {
         case .microphoneDenied:
             return "Microphone permission is required for live coaching."
+        case .microphoneDisconnected:
+            return "Your microphone was disconnected. Recording has been paused."
+        case .diskSpaceFull:
+            return "Your Mac is running out of disk space. Recording has been paused to prevent data loss."
         }
     }
 }
@@ -30,6 +36,30 @@ final class AudioEngine {
     private var bufferHandlers: [UUID: (AudioBufferEvent) -> Void] = [:]
     private let handlersLock = NSLock()
     private var capturedFrameCount: AVAudioFramePosition = 0
+    
+    var onError: ((AudioEngineError) -> Void)?
+
+    init() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleConfigurationChange),
+            name: .AVAudioEngineConfigurationChange,
+            object: nil
+        )
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func handleConfigurationChange() {
+        // If engine stops unexpectedly due to route change (e.g., mic unplugged)
+        if !engine.isRunning {
+            DispatchQueue.main.async {
+                self.onError?(.microphoneDisconnected)
+            }
+        }
+    }
 
     // MARK: - Audio file recording
 
@@ -156,7 +186,13 @@ final class AudioEngine {
             self.capturedFrameCount += AVAudioFramePosition(buffer.frameLength)
 
             // Write to the single open audio file (audio thread — one writer, safe)
-            try? self.audioFile?.write(from: buffer)
+            do {
+                try self.audioFile?.write(from: buffer)
+            } catch {
+                DispatchQueue.main.async {
+                    self.onError?(.diskSpaceFull)
+                }
+            }
 
             let event = AudioBufferEvent(
                 buffer: buffer,

@@ -17,6 +17,7 @@ struct TranscriptSegmentX: Identifiable {
 
 struct FullTranscriptView: View {
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     let xTranscriptSegments = [
         TranscriptSegmentX(
             slideNumber: 1,
@@ -77,6 +78,7 @@ struct FullTranscriptView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
             }
             .padding(.horizontal, 42)
             .padding(.vertical, 16)

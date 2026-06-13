@@ -10,7 +10,6 @@ struct RecordingView: View {
     @State private var isShowingPermissions = false
     @State private var shouldStartRecordingAfterInformation = false
     @State private var isShowingDeleteConfirmation = false
-    @State private var isShowingProcessingModal = false
     @ObservedObject var vm: RecordingViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var router: Router
@@ -25,13 +24,13 @@ struct RecordingView: View {
                     .padding()
             }
 
-            if vm.isPaused || isShowingProcessingModal {
+            if vm.isPaused {
                 Color.black.opacity(0.46)
                     .ignoresSafeArea()
                     .transition(.opacity)
             }
 
-            if vm.isPaused && !isShowingProcessingModal {
+            if vm.isPaused {
                 PausedRecordingModal(
                     vm: vm,
                     isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
@@ -42,7 +41,7 @@ struct RecordingView: View {
                         savedSessions = []
                     },
                     onSaveAndFinish: {
-                        Task { await finishAndSaveRecording() }
+                        finishAndSaveRecording()
                     }
                 )
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -69,14 +68,9 @@ struct RecordingView: View {
                 .zIndex(2)
             }
 
-            if isShowingProcessingModal {
-                ProcessingModal()
-                .transition(.scale(scale: 0.96).combined(with: .opacity))
-            }
         }
         .animation(.easeInOut(duration: 0.2), value: vm.isPaused)
         .animation(.easeInOut(duration: 0.2), value: isShowingDeleteConfirmation)
-        .animation(.easeInOut(duration: 0.2), value: isShowingProcessingModal)
         .task {
             await vm.preloadModel()
         }
@@ -109,7 +103,7 @@ struct RecordingView: View {
         .onDisappear {
             // Safety net: if the user uses the system back button while
             // recording is active, clean up state automatically.
-            if vm.isPaused || vm.isWaitingForKeynote {
+            if (vm.isPaused || vm.isWaitingForKeynote) && !vm.isBackgroundProcessing {
                 vm.cancelAndDiscard()
             }
         }
@@ -252,29 +246,14 @@ struct RecordingView: View {
         }
     }
 
-    private func finishAndSaveRecording() async {
-        guard !isShowingProcessingModal else { return }
+    private func finishAndSaveRecording() {
         isShowingDeleteConfirmation = false
-        isShowingProcessingModal = true
-
-        let sessions = await vm.stopRecording()
-        savedSessions = sessions
-        for session in sessions { modelContext.insert(session) }
-        try? modelContext.save()
-
-        isShowingProcessingModal = false
-        if let masterSession = sessions.first(where: { $0.kind == "master" }) {
-            // Update the sidebar selection to point to the first slide (as a mock)
-            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
-               let slide = presentation.slides?.first {
-                router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
-                router.path.removeLast(router.path.count) // Clear the stack so the new base view shows
-            } else {
-                router.navigate(to: .sessionDetail(masterSession))
-            }
-        } else {
-            router.navigateBack()
-        }
+        
+        let container = modelContext.container
+        vm.processInBackground(modelContainer: container)
+        
+        router.sidebarSelection = .home
+        router.path.removeLast(router.path.count)
     }
 
 }

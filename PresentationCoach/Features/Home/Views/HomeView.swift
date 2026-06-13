@@ -30,23 +30,27 @@ struct HomeView: View {
         // MARK: - Detail Canvas Column (Isolated)
         VStack(alignment: .leading, spacing: 0) {
             // Main Header Area
-            HStack {
-                Text("FillerGoneGone")
-                    .font(.largeTitle)
-                Spacer()
-                
-                if testingState != .empty {
-                    Button(action: onAddNewRecording) {
-                        Label("New Practice Session", systemImage: "plus")
-                            .font(.body.weight(.medium))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("FillerGoneGone")
+                        .font(.largeTitle)
+                    Spacer()
+                    
+                    if testingState != .empty {
+                        Button(action: onAddNewRecording) {
+                            Label("New Practice Session", systemImage: "plus")
+                                .font(.body.weight(.medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.Brand.primary)
+                        .controlSize(.regular)
+                        .buttonBorderShape(.capsule)
+                        .disabled(recordingVM.isBackgroundProcessing)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.Brand.primary)
-                    .controlSize(.regular)
-                    .buttonBorderShape(.capsule)
                 }
+                
             }
             .padding(.top, 20)
             .padding(.horizontal, 32)
@@ -58,7 +62,7 @@ struct HomeView: View {
                 case .empty:
                     EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 case .inProgress:
-                    InProgressStateView()
+                    InProgressStateView(recordingVM: recordingVM)
                 case .finished:
                     FinishedStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
                 }
@@ -91,6 +95,7 @@ struct HomeView: View {
     }
     
     func onAddNewRecording() {
+        guard !recordingVM.isBackgroundProcessing else { return }
         draftPresentationTitle = ""
         isShowingTitlePrompt = true
     }
@@ -130,6 +135,7 @@ private struct EmptyStateView: View {
             .tint(Color.Brand.primary)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .disabled(recordingVM.isBackgroundProcessing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -139,6 +145,7 @@ private struct EmptyStateView: View {
 private struct InProgressStateView: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
+    @ObservedObject var recordingVM: RecordingViewModel
     
     var body: some View {
         GeometryReader { geo in
@@ -222,6 +229,7 @@ private struct InProgressStateView: View {
                                 .buttonStyle(.plain)
                                 .background(Color.Brand.primary, in: Capsule())
                                 .foregroundStyle(.white)
+                                .disabled(recordingVM.isBackgroundProcessing)
                             }
                             .padding(20)
                             .background(Color(.windowBackgroundColor).opacity(0.6))
@@ -304,6 +312,7 @@ private struct FinishedStateView: View {
                             .tint(Color.Brand.primary)
                             .buttonBorderShape(.capsule)
                             .controlSize(.large)
+                            .disabled(recordingVM.isBackgroundProcessing)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(40)
