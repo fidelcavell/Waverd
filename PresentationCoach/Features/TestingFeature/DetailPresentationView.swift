@@ -41,13 +41,7 @@ struct DetailPresentationView: View {
                 VStack {
                     ForEach(topicSessions, id: \.id) { session in
                         Button {
-                            isOpeningKeynote = true
-                            expectedTargetSlide = session.topicIndex ?? 0
-                        
-                            keynoteMonitor.jumpToSlide(
-                                for: session.topicIndex ?? 0,
-                                filePath: parentSession.keynotePath
-                            )
+                            openPresentation(for: session)
                         } label: {
                             PresentationRow(session: session)
                         }
@@ -96,34 +90,76 @@ struct DetailPresentationView: View {
         }
     }
     
+    private func openPresentation(for session: SpeechSession) {
+        let keynotePath = parentSession.keynotePath
+
+        guard !keynotePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            showKeynoteError(
+                "No Keynote presentation is linked to this session."
+            )
+            return
+        }
+
+        let fileURL = URL(fileURLWithPath: keynotePath)
+        let fileManager = FileManager.default
+
+        guard fileManager.fileExists(atPath: fileURL.path) else {
+            showKeynoteError(
+                """
+                The Keynote file could not be found.
+
+                It may have been moved, renamed, or deleted.
+
+                Please reselect the presentation.
+                """
+            )
+            return
+        }
+
+        guard fileURL.pathExtension.lowercased() == "key" else {
+            showKeynoteError(
+                "The selected file is not a valid Keynote presentation."
+            )
+            return
+        }
+
+        isOpeningKeynote = true
+        expectedTargetSlide = session.topicIndex ?? 0
+
+        keynoteMonitor.jumpToSlide(
+            for: session.topicIndex ?? 0,
+            filePath: keynotePath
+        )
+    }
+
+    private func showKeynoteError(_ message: String) {
+        isOpeningKeynote = false
+        errorMessage = message
+        showErrorAlert = true
+    }
+    
     // MARK: - Setup Callbacks
     private func setupMonitorCallbacks() {
-        keynoteMonitor.onSlideChange = { newSlideNumber in
-            print("Slide changed to \(newSlideNumber) and index: \(expectedTargetSlide ?? 99). Forcing exit.")
-            //keynoteMonitor.stopPresenting()
-            
-//            guard let targetIndex = expectedTargetSlide else { return }
-//            
-//            if newSlideNumber != targetIndex {
-//                keynoteMonitor.stopPresenting()
-//            }
-            }
-        
-        // Intercept the live state changing
+
         keynoteMonitor.onPlayingStateChange = { isPlaying in
             if isPlaying {
-                // Keynote is presentation-ready! Clear loader and push view
                 self.isOpeningKeynote = false
                 self.navigateToRecording = true
             } else {
-                // If presentation drops or exits, pop back down if needed
                 self.navigateToRecording = false
             }
         }
-        
+
         keynoteMonitor.onPermissionDenied = {
             self.isOpeningKeynote = false
-            self.errorMessage = "Apple Event permissions denied. Please enable them in System Settings."
+            self.errorMessage =
+            "Apple Event permissions denied. Please enable them in System Settings."
+            self.showErrorAlert = true
+        }
+
+        keynoteMonitor.onError = { message in
+            self.isOpeningKeynote = false
+            self.errorMessage = message
             self.showErrorAlert = true
         }
     }

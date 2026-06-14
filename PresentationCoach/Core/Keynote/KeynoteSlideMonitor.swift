@@ -28,6 +28,8 @@ final class KeynoteSlideMonitor {
     /// Called when Apple Events permission is denied (error -1743).
     var onPermissionDenied: (() -> Void)?
     
+    var onError: ((String) -> Void)?
+    
     // MARK: - Private
     
     private var timer: Timer?
@@ -250,6 +252,10 @@ final class KeynoteSlideMonitor {
             script.executeAndReturnError(&err)
             checkPermissionError(err)
             if let error = err {
+                onError?(
+                    "Unable to open the Keynote presentation. The file may have been moved, renamed, or is no longer accessible."
+                )
+                
                 print("AppleScript failed to execute: \(error)")
             }
         }
