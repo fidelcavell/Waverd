@@ -66,7 +66,9 @@ final class RecordingViewModel: ObservableObject {
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
     
-    init() {
+    var shouldAutoStart: Bool = false
+    
+    init(shouldAutoStart: Bool = false) {
         whisperRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
@@ -78,6 +80,16 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onPermissionDenied = { [weak self] in
             self?.deniedPermission = .appleEvents
             self?.cancelWaiting()
+        }
+        
+        self.shouldAutoStart = shouldAutoStart
+    }
+   
+        
+    func checkAutoStart() {
+        if shouldAutoStart {
+            shouldAutoStart = false
+            self.startRecordingFlow()
         }
     }
     

@@ -106,6 +106,9 @@ struct RecordingView: View {
                 .help("How practice works")
             }
         }
+        .onAppear {
+            vm.checkAutoStart()
+        }
         .onDisappear {
             // Safety net: if the user uses the system back button while
             // recording is active, clean up state automatically.
