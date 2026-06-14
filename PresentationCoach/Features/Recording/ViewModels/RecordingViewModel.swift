@@ -139,8 +139,10 @@ final class RecordingViewModel: ObservableObject {
             guard response == .OK, let url = panel.url, let self = self else { return }
             
             // Store the path from the picker to ensure we have the precise POSIX path.
-            // We trim trailing slashes because Keynote AppleScript sometimes appends them.
-            self.activeKeynoteFilePath = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            // We remove the trailing slash because Keynote AppleScript sometimes appends them.
+            var selectedPath = url.path
+            if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
+            self.activeKeynoteFilePath = selectedPath
             self.isWaitingForKeynote = true
             AppState.shared.isRecordingActive = true
             
@@ -162,6 +164,9 @@ final class RecordingViewModel: ObservableObject {
             }
             
             self.keynoteMonitor.start()
+            
+            // Force stop any currently active presentation before opening the new file
+            self.keynoteMonitor.stopPresentation()
             self.keynoteMonitor.openAndPresent(url: url)
         }
     }
@@ -201,7 +206,9 @@ final class RecordingViewModel: ObservableObject {
                     return
                 }
                 
-                let current = resolvedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                var current = resolvedPath
+                if current.hasSuffix("/") { current.removeLast() }
+                
                 guard current == active else {
                     print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(active), current: \(current)")
                     return
@@ -217,6 +224,7 @@ final class RecordingViewModel: ObservableObject {
         
         if let active = activeKeynoteFilePath {
             let url = URL(fileURLWithPath: active)
+            keynoteMonitor.stopPresentation()
             keynoteMonitor.openAndPresent(url: url)
         }
     }

@@ -106,6 +106,24 @@ final class KeynoteSlideMonitor {
         }
     }
 
+    /// Forcefully stops any currently playing presentation.
+    func stopPresentation() {
+        let source = """
+        if application id "com.apple.Keynote" is running then
+            tell application id "com.apple.Keynote"
+                if playing is true then
+                    stop
+                end if
+            end tell
+        end if
+        """
+        if let script = NSAppleScript(source: source) {
+            var err: NSDictionary?
+            script.executeAndReturnError(&err)
+            checkPermissionError(err)
+        }
+    }
+
     /// Returns the name (e.g. "MyPresentation.key") of the front Keynote document, or nil.
     func getCurrentDocumentPath() -> String? {
         let source = """
@@ -139,45 +157,53 @@ final class KeynoteSlideMonitor {
         let maxAttempts = 20
         
         func tryStart() {
-            let checkSource = """
+            var targetPath = url.path
+            if targetPath.hasSuffix("/") { targetPath.removeLast() }
+            
+            // Escape quotes and backslashes for AppleScript string literal
+            let escapedPath = targetPath.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            
+            let startSource = """
                 if application id "com.apple.Keynote" is running then
                     tell application id "com.apple.Keynote"
-                        return (count of documents)
+                        set targetPath to "\(escapedPath)"
+                        repeat with doc in documents
+                            try
+                                set docPath to POSIX path of (file of doc as alias)
+                                if docPath ends with "/" then
+                                    set docPath to text 1 thru -2 of docPath
+                                end if
+                                if docPath is equal to targetPath then
+                                    activate
+                                    start doc
+                                    return 1
+                                end if
+                            end try
+                        end repeat
                     end tell
                 end if
                 return 0
                 """
-            var docCount = 0
-            if let check = NSAppleScript(source: checkSource) {
+            
+            var started = false
+            if let script = NSAppleScript(source: startSource) {
                 var err: NSDictionary?
-                let result = check.executeAndReturnError(&err)
+                let result = script.executeAndReturnError(&err)
                 self.checkPermissionError(err)
-                if err == nil { docCount = result.int32Value.signum() > 0 ? 1 : 0 }
+                if err == nil {
+                    started = result.int32Value == 1
+                } else if let err = err {
+                    print("AppleScript Auto-Start Error: \(err)")
+                }
             }
             
-            if docCount > 0 {
-                // Document is ready — activate and start presentation
-                let startSource = """
-                    tell application id "com.apple.Keynote"
-                        activate
-                        tell front document to start
-                    end tell
-                    """
-                if let script = NSAppleScript(source: startSource) {
-                    var err: NSDictionary?
-                    script.executeAndReturnError(&err)
-                    if let err = err {
-                        print("AppleScript Auto-Start Error: \(err)")
-                        self.checkPermissionError(err)
-                    }
-                }
-            } else if attempts < maxAttempts {
+            if !started && attempts < maxAttempts {
                 attempts += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     tryStart()
                 }
-            } else {
-                print("openAndPresent: Keynote document did not load within 10 seconds.")
+            } else if !started {
+                print("openAndPresent: Target Keynote document did not load within 10 seconds.")
             }
         }
         
