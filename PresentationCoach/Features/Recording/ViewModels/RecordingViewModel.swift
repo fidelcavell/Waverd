@@ -92,6 +92,11 @@ final class RecordingViewModel: ObservableObject {
             self?.cancelWaiting()
         }
         
+        keynoteMonitor.onOpenTimeout = { [weak self] in
+            self?.errorMessage = "Keynote is taking longer than expected to open the file. Please ensure Keynote is working properly or try opening it manually."
+            self?.cancelWaiting()
+        }
+        
         audioEngine.onError = { [weak self] error in
             Task { @MainActor in
                 self?.pauseRecording()

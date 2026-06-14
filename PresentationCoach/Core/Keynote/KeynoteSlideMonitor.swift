@@ -28,6 +28,9 @@ final class KeynoteSlideMonitor {
     /// Called when Apple Events permission is denied (error -1743).
     var onPermissionDenied: (() -> Void)?
     
+    /// Called when opening a presentation times out.
+    var onOpenTimeout: (() -> Void)?
+    
     // MARK: - Private
     
     private var timer: Timer?
@@ -204,6 +207,9 @@ final class KeynoteSlideMonitor {
                 }
             } else if !started {
                 print("openAndPresent: Target Keynote document did not load within 10 seconds.")
+                DispatchQueue.main.async {
+                    self.onOpenTimeout?()
+                }
             }
         }
         

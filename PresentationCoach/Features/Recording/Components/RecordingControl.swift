@@ -18,22 +18,25 @@ struct RecordingControl: View {
                 .controlSize(.large)
 
             VStack(spacing: 4) {
-                Text("Waiting for Keynote")
+                Text("Preparing Keynote...")
                     .font(.title3Semibold)
+                
                 if let file = vm.activeKeynoteFilePath {
                     let filename = URL(fileURLWithPath: file).lastPathComponent
-                    Text("Opening \"\(filename)\" and resuming presentation...\nRecording will resume automatically once slideshow begins.")
+                    Text("Opening \"\(filename)\"...\nRecording will start automatically once slideshow begins.")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                 } else {
                     Text("Opening Keynote and starting presentation...\nRecording will start automatically once slideshow begins.")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
-                    Text("If Keynote is closed or exits presentation mode, the recording will pause.")
-                        .font(Font.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
+                
+                Text("If Keynote is closed or exits presentation mode, the recording will pause.")
+                    .font(Font.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
             }
 
             Button("Cancel") {
