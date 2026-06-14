@@ -17,30 +17,37 @@ struct SpecificOverviewCardsSection: View {
     
     var body: some View {
         HStack(spacing: 16) {
-            // Card 1: Practice Sessions (Bound to Slide Data)
-            StatCard(title: "Practice sessions", primaryValue: "\(slide.practiceCount)", secondaryValue: nil)
             
-            // Card 2: Total Time (Bound to Slide Sessions)
-            StatCard(title: "Total time", primaryValue: "\(totalTime)", secondaryValue: "min")
-            
-            // Card 3: Total Filler (Bound to Slide Data)
-            if let initial = slide.initialFillers {
-                StatCard(title: "Total filler", primaryValue: "\(initial) → \(slide.latestFillers)", secondaryValue: nil)
-            } else {
-                StatCard(title: "Total filler", primaryValue: "\(slide.latestFillers)", secondaryValue: nil)
-            }
-            
-            // Card 4: Progress Percentage (Bound to Slide Data with Dynamic Colors)
+            // Card 1: Progress Percentage
             if let progress = slide.progressPercentage {
-                StatCard(
-                    title: "First session vs now",
-                    primaryValue: "\(progress > 0 ? "↑" : "↓") \(abs(progress))%",
-                    secondaryValue: nil,
-                    valueColor: progress > 0 ? .green : .red
-                )
+                let isUp = progress > 0
+                StatCard(title: "Improvement", segments: [
+                    (text: isUp ? "↑" : "↓", color: isUp ? .green : .red),
+                    (text: " \(abs(progress))%", color: .primary)
+                ])
             } else {
-                StatCard(title: "First session vs now", primaryValue: "No Data", secondaryValue: nil, valueColor: .gray)
+                StatCard(title: "Improvement", primaryValue: "No Data", valueColor: .gray)
             }
+            
+            // Card 2: Total Filler
+            if let initial = slide.initialFillers {
+                let isLesser = slide.latestFillers < initial
+                StatCard(title: "Total Filler", segments: [
+                    (text: "\(initial) → ", color: .primary),
+                    (text: "\(slide.latestFillers)", color: isLesser ? .green : .red)
+                ])
+            } else {
+                StatCard(title: "Total Filler", primaryValue: "\(slide.latestFillers)")
+            }
+            
+            // Card 3: Practice Sessions
+            StatCard(title: "Practice Sessions", primaryValue: "\(slide.practiceCount)")
+
+            // Card 4: Total Time
+            StatCard(title: "Total Practice Duration", primaryValue: "\(totalTime) min")
+
+
+
         }
     }
 }

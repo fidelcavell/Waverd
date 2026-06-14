@@ -43,7 +43,7 @@ struct FullPresentationProgressView: View {
     ]
     
     // The data driving the UI right now
-    @State private var currentSessions: [PracticeSession] = Self.multiSessionMock
+    @State private var currentSessions: [PracticeSession] = Self.singleSessionMock
     
     // Dummy Data for Details per Section
         let slideDetails: [SlideSectionData] = [
@@ -94,26 +94,30 @@ struct OverviewCardsSection: View {
     
     var body: some View {
         HStack(spacing: 16) {
-            // Card 1: Practice Sessions
-            StatCard(title: "Practice sessions", primaryValue: "\(sessions.count)", secondaryValue: nil)
-            
-            // Card 2: Total Time
-            StatCard(title: "Total time", primaryValue: "\(totalTime)", secondaryValue: "min")
-            
-            // Card 3: Total Filler
-            if sessions.count > 1, let first = sessions.first, let last = sessions.last {
-                StatCard(title: "Total filler", primaryValue: "\(first.totalFillers) → \(last.totalFillers)", secondaryValue: nil)
-            } else {
-                StatCard(title: "Total filler", primaryValue: "\(sessions.first?.totalFillers ?? 0)", secondaryValue: nil)
-            }
-            
-            // Card 4: Progress Percentage
+            // Card 1: Improvement
             if sessions.count > 1 {
-                // NOTE: Hardcoded for slicing.
-                StatCard(title: "First session vs now", primaryValue: "↑ 32%", secondaryValue: nil, valueColor: .green)
+                StatCard(title: "Improvement", segments: [
+                    (text: "↑", color: .green),
+                    (text: " 32%", color: .primary)
+                ])
             } else {
-                StatCard(title: "First session vs now", primaryValue: "No Data", secondaryValue: nil, valueColor: .gray)
+                StatCard(title: "Improvement", primaryValue: "No Data", valueColor: .gray)
             }
+
+            // Card 2: Total Filler
+            if sessions.count > 1, let first = sessions.first, let last = sessions.last {
+                let isLesser = last.totalFillers < first.totalFillers
+                StatCard(title: "Total Filler", segments: [
+                    (text: "\(first.totalFillers) → ", color: .primary),
+                    (text: "\(last.totalFillers)", color: isLesser ? .green : .red)
+                ])
+            } else {
+                StatCard(title: "Total Filler", primaryValue: "\(sessions.first?.totalFillers ?? 0)")
+            }
+
+            // Card 3 & 4 — unchanged
+            StatCard(title: "Practice Sessions", primaryValue: "\(sessions.count)")
+            StatCard(title: "Total Practice Duration", primaryValue: "\(totalTime) min")
         }
     }
 }

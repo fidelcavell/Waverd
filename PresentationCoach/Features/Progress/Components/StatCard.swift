@@ -9,23 +9,24 @@ import SwiftUI
 
 struct StatCard: View {
     let title: String
-    let primaryValue: String
-    let secondaryValue: String?
-    var valueColor: Color = .primary
-    
+    let segments: [(text: String, color: Color)]
+
+    init(title: String, primaryValue: String, valueColor: Color = .primary) {
+        self.title = title
+        self.segments = [(text: primaryValue, color: valueColor)]
+    }
+
+    init(title: String, segments: [(text: String, color: Color)]) {
+        self.title = title
+        self.segments = segments
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(primaryValue)
-                    .font(.largeTitleBold)
-                    .foregroundColor(valueColor)
-                
-                if let secondary = secondaryValue {
-                    Text(secondary)
-                        .font(.largeTitleBold)
-                        .foregroundColor(.primary)
-                }
+            segments.reduce(into: Text("")) { result, segment in
+                result = Text("\(result)\(Text(segment.text).foregroundColor(segment.color).font(.largeTitleBold))")
             }
+
             Text(title)
                 .font(.title3Regular)
                 .foregroundColor(.secondary)
