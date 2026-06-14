@@ -40,16 +40,20 @@ final class KeynoteSlideMonitor {
             tell application id "com.apple.Keynote"
                 set isPlaying to playing
                 set currentSlideNum to 0
-                set docName to ""
+                set docPath to ""
                 if (count of documents) > 0 then
-                    tell front document
-                        set currentSlideNum to slide number of current slide
-                        try
-                            set docName to name
-                        end try
-                    end tell
+                    try
+                        tell front document
+                            try
+                                set currentSlideNum to slide number of current slide
+                            end try
+                            try
+                                set docPath to POSIX path of (file as alias)
+                            end try
+                        end tell
+                    end try
                 end if
-                return (isPlaying as text) & "," & (currentSlideNum as text) & "|||" & docName
+                return (isPlaying as text) & "," & (currentSlideNum as text) & "|||" & docPath
             end tell
         end if
         return "false,0|||"
@@ -108,7 +112,9 @@ final class KeynoteSlideMonitor {
         if application id "com.apple.Keynote" is running then
             tell application id "com.apple.Keynote"
                 if (count of documents) > 0 then
-                    return name of front document
+                    try
+                        return POSIX path of (file of front document as alias)
+                    end try
                 end if
             end tell
         end if
@@ -118,8 +124,8 @@ final class KeynoteSlideMonitor {
         var err: NSDictionary?
         let result = script.executeAndReturnError(&err)
         checkPermissionError(err)
-        guard err == nil, let name = result.stringValue, !name.isEmpty else { return nil }
-        return name
+        guard err == nil, let path = result.stringValue, !path.isEmpty else { return nil }
+        return path
     }
     
     /// Opens a specific .key file and automatically starts the presentation.

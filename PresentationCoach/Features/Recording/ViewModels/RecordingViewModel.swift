@@ -4,6 +4,7 @@ import Combine
 import Foundation
 import AppKit
 import SwiftData
+import UniformTypeIdentifiers
 
 enum PermissionType: String {
     case microphone = "Microphone"
@@ -127,32 +128,42 @@ final class RecordingViewModel: ObservableObject {
             return
         }
         
-        // Option A: Start monitoring immediately. User opens Keynote and
-        // starts the presentation themselves — recording begins automatically.
-        activeKeynoteFilePath = nil   // clear any leftover from prior session
-        isWaitingForKeynote = true
-        AppState.shared.isRecordingActive = true
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType.presentation]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canCreateDirectories = false
+        panel.title = "Select a Keynote Presentation"
         
-        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
-            guard let self = self else { return }
-            if self.isWaitingForKeynote && isPlaying {
-                // Capture the active file path — prefer the poll value (set before
-                // full-screen hides documents), fall back to a one-shot query.
-                let pollPath = self.keynoteMonitor.currentDocumentPath
-                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                self.activeKeynoteFilePath = pollPath ?? fallbackPath
-                print("[KeynoteTrack] Recording started.")
-                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
-                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
-                print("[KeynoteTrack]   activeKeynoteFilePath set to: \(self.activeKeynoteFilePath ?? "nil")")
-                self.isWaitingForKeynote = false
-                Task { await self.startRecording() }
-            } else if !isPlaying && self.isRecording {
-                // Auto-stop recording when Keynote presentation ends
-                self.pauseRecording()
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url, let self = self else { return }
+            
+            // Store the path from the picker to ensure we have the precise POSIX path.
+            // We trim trailing slashes because Keynote AppleScript sometimes appends them.
+            self.activeKeynoteFilePath = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            self.isWaitingForKeynote = true
+            AppState.shared.isRecordingActive = true
+            
+            self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+                guard let self = self else { return }
+                if self.isWaitingForKeynote && isPlaying {
+                    let pollPath = self.keynoteMonitor.currentDocumentPath
+                    let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
+                    print("[KeynoteTrack] Recording started.")
+                    print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
+                    print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
+                    print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                    self.isWaitingForKeynote = false
+                    Task { await self.startRecording() }
+                } else if !isPlaying && self.isRecording {
+                    // Auto-stop recording when Keynote presentation ends
+                    self.pauseRecording()
+                }
             }
+            
+            self.keynoteMonitor.start()
+            self.keynoteMonitor.openAndPresent(url: url)
         }
-        keynoteMonitor.start()
     }
     
     func cancelWaiting() {
@@ -175,17 +186,24 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
             if self.isWaitingForKeynote && isPlaying {
-                let currentPath = self.keynoteMonitor.currentDocumentPath
+                let currentPathRaw = self.keynoteMonitor.currentDocumentPath ?? self.keynoteMonitor.getCurrentDocumentPath()
+                let resolvedPathRaw = currentPathRaw ?? self.activeKeynoteFilePath
+                
                 print("[KeynoteTrack] Resume - isPlaying fired.")
-                print("[KeynoteTrack]   currentDocumentPath = \(currentPath ?? "nil")")
+                print("[KeynoteTrack]   currentDocumentPath = \(self.keynoteMonitor.currentDocumentPath ?? "nil")")
+                print("[KeynoteTrack]   fallbackPath = \(currentPathRaw ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
-                // Nil-safe: if we never captured a path, block resume entirely.
-                // If we did capture one, only allow the same file.
+                
                 guard let active = self.activeKeynoteFilePath,
-                      let current = currentPath,
-                      current == active else {
+                      let resolvedPath = resolvedPathRaw else {
                     print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
                     // Wrong or unknown file — keep waiting
+                    return
+                }
+                
+                let current = resolvedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                guard current == active else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(active), current: \(current)")
                     return
                 }
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
@@ -196,6 +214,11 @@ final class RecordingViewModel: ObservableObject {
             }
         }
         keynoteMonitor.start()
+        
+        if let active = activeKeynoteFilePath {
+            let url = URL(fileURLWithPath: active)
+            keynoteMonitor.openAndPresent(url: url)
+        }
     }
     
     private func actuallyResumeCapture() async {
