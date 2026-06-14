@@ -73,7 +73,7 @@ struct DetailPresentationView: View {
                 }
             }
             .navigationDestination(isPresented: $navigateToRecording) {
-                RecordingView(vm: RecordingViewModel(shouldAutoStart: true))
+                RecordingView(vm: RecordingViewModel(shouldAutoStart: true, expectedSlide: expectedTargetSlide))
             }
             .alert("Keynote Error", isPresented: $showErrorAlert, actions: {
                 Button("OK", role: .cancel) { isOpeningKeynote = false }

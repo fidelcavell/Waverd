@@ -32,13 +32,15 @@ struct CurrentPresentationListView: View {
     
     var body: some View {
         VStack {
-            ForEach(sessions, id: \.id) { session in
-                NavigationLink {
-                    DetailPresentationView(parentSession: session)
-                } label: {
-                    PresentationRow(session: session)
+            ScrollView {
+                ForEach(sessions, id: \.id) { session in
+                    NavigationLink {
+                        DetailPresentationView(parentSession: session)
+                    } label: {
+                        PresentationRow(session: session)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             
             Spacer()

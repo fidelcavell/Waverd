@@ -146,7 +146,12 @@ struct RecordingView: View {
                 set: { if !$0 { vm.errorMessage = nil } }
             )
         ) {
-            Button("OK", role: .cancel) { vm.errorMessage = nil }
+            Button("OK", role: .cancel) {
+                vm.errorMessage = nil
+                if !vm.isRecording && !vm.isPaused && !vm.isWaitingForKeynote {
+                    dismiss()
+                }
+            }
         } message: {
             Text(vm.errorMessage ?? "")
         }

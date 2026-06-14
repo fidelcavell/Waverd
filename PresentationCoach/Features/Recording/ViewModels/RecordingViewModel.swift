@@ -67,8 +67,9 @@ final class RecordingViewModel: ObservableObject {
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
     
     var shouldAutoStart: Bool = false
+    var expectedSlide: Int? = nil
     
-    init(shouldAutoStart: Bool = false) {
+    init(shouldAutoStart: Bool = false, expectedSlide: Int? = nil) {
         whisperRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
@@ -83,6 +84,7 @@ final class RecordingViewModel: ObservableObject {
         }
         
         self.shouldAutoStart = shouldAutoStart
+        self.expectedSlide = expectedSlide
     }
    
         
@@ -281,19 +283,22 @@ final class RecordingViewModel: ObservableObject {
     /// Handles both `isPaused` and `isWaitingForKeynote` states so callers
     /// don't need to branch on the state themselves.
     func cancelAndDiscard() {
-        keynoteMonitor.reset()
-        isWaitingForKeynote = false
-        isRecording = false
-        isStarting = false
-        isPaused = false
-        activeKeynoteFilePath = nil
-        if let url = pendingAudioURL {
-            try? FileManager.default.removeItem(at: url)
+        Task { @MainActor in
+            _ = await stopRuntime()
+            self.keynoteMonitor.reset()
+            self.isWaitingForKeynote = false
+            self.isRecording = false
+            self.isStarting = false
+            self.isPaused = false
+            self.activeKeynoteFilePath = nil
+            if let url = self.pendingAudioURL {
+                try? FileManager.default.removeItem(at: url)
+            }
+            self.pendingAudioURL = nil
+            self.whisperRecognizer.reset()
+            self.audioFillerDetector.reset()
+            self.resetSessionState()
         }
-        pendingAudioURL = nil
-        whisperRecognizer.reset()
-        audioFillerDetector.reset()
-        resetSessionState()
     }
     
     func stopRecording() async -> [SpeechSession] {
@@ -420,6 +425,15 @@ final class RecordingViewModel: ObservableObject {
     private func startKeynoteMonitoring() {
         keynoteMonitor.onSlideChange = { [weak self] slide in
             guard let self else { return }
+            
+            if let expected = self.expectedSlide, slide != expected {
+                // The user changed the slide when they were only supposed to practice one slide.
+                self.keynoteMonitor.stopPresenting()
+                self.errorMessage = "You changed the slide. This session is restricted to practicing slide \(expected) only."
+                self.cancelAndDiscard()
+                return
+            }
+            
             let elapsed = self.elapsedTime
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide

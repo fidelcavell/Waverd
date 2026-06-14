@@ -261,19 +261,14 @@ final class KeynoteSlideMonitor {
         }
     }
     
-    // MARK: - Explicitly stops the active slideshow presentation
     func stopPresenting() {
         let source = """
                 if application id "com.apple.Keynote" is running then
                     tell application id "com.apple.Keynote"
-                        if (count of slideshows) > 0 then
-                            tell front slideshow
-                                stop
-                            end tell
-                        else if (count of documents) > 0 then
-                            tell front document
-                                stop
-                            end tell
+                        if (count of documents) > 0 then
+                            try
+                                tell front document to stop
+                            end try
                         end if
                     end tell
                 end if
