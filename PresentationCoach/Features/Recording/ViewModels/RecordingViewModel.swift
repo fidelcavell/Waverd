@@ -93,7 +93,7 @@ final class RecordingViewModel: ObservableObject {
         }
         
         keynoteMonitor.onOpenTimeout = { [weak self] in
-            self?.errorMessage = "Keynote is taking longer than expected to open the file. Please ensure Keynote is working properly or try opening it manually."
+            self?.errorMessage = "Keynote is taking longer than expected. Please ensure the file is fully downloaded from iCloud, not password-protected, or try starting it manually."
             self?.cancelWaiting()
         }
         
@@ -188,6 +188,12 @@ final class RecordingViewModel: ObservableObject {
     
     func resumeRecording() {
         guard isPaused else { return }
+        
+        if let active = activeKeynoteFilePath, !FileManager.default.fileExists(atPath: active) {
+            errorMessage = "The Keynote file has been moved or deleted. Please restore it to its original location to resume."
+            return
+        }
+        
         isPaused = false
         
         // Go back to waiting — do NOT discard or reset anything.

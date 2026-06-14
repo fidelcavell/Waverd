@@ -152,7 +152,11 @@ final class KeynoteSlideMonitor {
     /// Opens a specific .key file and automatically starts the presentation.
     func openAndPresent(url: URL) {
         // Open the file using default LaunchServices (most reliable)
-        NSWorkspace.shared.open(url)
+        let success = NSWorkspace.shared.open(url)
+        if !success {
+            DispatchQueue.main.async { self.onOpenTimeout?() }
+            return
+        }
         
         // Poll until Keynote has loaded at least one document, then start it.
         // Retries every 0.5s for up to 10 seconds to handle slow file loads.
@@ -160,6 +164,8 @@ final class KeynoteSlideMonitor {
         let maxAttempts = 20
         
         func tryStart() {
+            guard self.timer != nil else { return } // Abort if user cancelled the process
+            
             var targetPath = url.path
             if targetPath.hasSuffix("/") { targetPath.removeLast() }
             
