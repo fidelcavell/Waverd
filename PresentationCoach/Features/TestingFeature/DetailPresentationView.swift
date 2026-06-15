@@ -73,7 +73,7 @@ struct DetailPresentationView: View {
                 }
             }
             .navigationDestination(isPresented: $navigateToRecording) {
-                RecordingView(vm: RecordingViewModel(shouldAutoStart: true, expectedSlide: expectedTargetSlide))
+                RecordingView(vm: RecordingViewModel(shouldAutoStart: true, expectedSlide: expectedTargetSlide), isSlideRecording: true)
             }
             .alert("Keynote Error", isPresented: $showErrorAlert, actions: {
                 Button("OK", role: .cancel) { isOpeningKeynote = false }
@@ -127,8 +127,8 @@ struct DetailPresentationView: View {
         expectedTargetSlide = session.topicIndex ?? 0
 
         keynoteMonitor.jumpToSlide(
-            for: session.topicIndex ?? 0,
-            filePath: keynotePath
+            keynotePath: keynotePath,
+            slideNumber: session.topicIndex ?? 0
         )
     }
 

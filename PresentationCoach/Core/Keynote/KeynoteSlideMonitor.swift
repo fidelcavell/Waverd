@@ -42,7 +42,7 @@ final class KeynoteSlideMonitor {
             tell application id "com.apple.Keynote"
                 set isPlaying to playing
                 set currentSlideNum to 0
-                set docName to ""
+                set docPath to ""
                 if (count of documents) > 0 then
                     tell front document
                         set currentSlideNum to slide number of current slide
@@ -51,7 +51,7 @@ final class KeynoteSlideMonitor {
                         end try
                     end tell
                 end if
-                return (isPlaying as text) & "," & (currentSlideNum as text) & "|||" & docName
+                return (isPlaying as text) & "," & (currentSlideNum as text) & "|||" & docPath
             end tell
         end if
         return "false,0|||"
@@ -86,8 +86,14 @@ final class KeynoteSlideMonitor {
         currentDocumentPath = nil
     }
     
-    // MARK: - Actions
-    
+    /// Restores a previously-known document path after a `reset()`.
+    /// Called by `RecordingViewModel.pauseRecording()` so the path-validation
+    /// guard in `resumeRecording` / `resumeSlideLevelRecording` can still
+    /// match against the correct file on the next attempt.
+    func restoreDocumentPath(_ path: String) {
+        currentDocumentPath = path
+    }
+
     /// Brings Keynote to the front.
     func focusKeynote() {
         let source = """
@@ -186,7 +192,7 @@ final class KeynoteSlideMonitor {
     }
     
     // MARK: - Jump to specfic slide
-    func jumpToSlide(for slideNumber: Int, filePath: String) {
+    func jumpToSlide(keynotePath: String, slideNumber: Int) {
         let source = """
             tell application "Keynote"
                 if not running then
@@ -201,7 +207,7 @@ final class KeynoteSlideMonitor {
             tell application "Keynote"
                 -- Open the file
                 try
-                    open POSIX file "\(filePath)"
+                    open POSIX file "\(keynotePath)"
                 end try
                 
                 -- LOOP: Wait up to 3 seconds for Keynote to actually load the document structure
@@ -252,9 +258,9 @@ final class KeynoteSlideMonitor {
             script.executeAndReturnError(&err)
             checkPermissionError(err)
             if let error = err {
-                onError?(
-                    "Unable to open the Keynote presentation. The file may have been moved, renamed, or is no longer accessible."
-                )
+//                onError?(
+//                    "Unable to open the Keynote presentation. The file may have been moved, renamed, or is no longer accessible."
+//                )
                 
                 print("AppleScript failed to execute: \(error)")
             }
@@ -263,16 +269,16 @@ final class KeynoteSlideMonitor {
     
     func stopPresenting() {
         let source = """
-                if application id "com.apple.Keynote" is running then
-                    tell application id "com.apple.Keynote"
-                        if (count of documents) > 0 then
-                            try
-                                tell front document to stop
-                            end try
-                        end if
-                    end tell
-                end if
-                """
+            if application id "com.apple.Keynote" is running then
+                tell application id "com.apple.Keynote"
+                    if (count of documents) > 0 then
+                        try
+                            tell front document to stop
+                        end try
+                    end if
+                end tell
+            end if
+            """
         
         if let script = NSAppleScript(source: source) {
             var err: NSDictionary?
