@@ -39,10 +39,7 @@ struct ProgressGraphSection: View {
                 
                 Spacer()
                 
-                NavigationLink(destination: PracticeHistoryView(
-                    presentationTitle: title,
-                    sessions: sessions
-                )) {
+                NavigationLink(value: AppRoute.practiceHistory(title, sessions)) {
                     Text("View All >")
                         .font(.bodyMedium)
                         .foregroundColor(.secondary)

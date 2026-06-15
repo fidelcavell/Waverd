@@ -122,7 +122,7 @@ struct SessionView: View {
                     
                     VStack(spacing: 12) {
                         ForEach(dummySessions) { slide in
-                            NavigationLink(destination: TranscriptFullscreenView(parentSession: session, selectedSession: slide)) {
+                            NavigationLink(value: AppRoute.transcriptFullscreen(session, slide)) {
                                 SessionRow(session: slide)
                             }
                             .buttonStyle(.plain)

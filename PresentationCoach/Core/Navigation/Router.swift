@@ -6,6 +6,8 @@ enum AppRoute: Hashable {
     case sessionDetail(SpeechSession)
     case fullTranscript
     case specificPresentationProgress(String, SlideSectionData)
+    case practiceHistory(String, [PracticeSession])
+    case transcriptFullscreen(SpeechSession, SpeechSession) // parentSession, selectedSession
 }
 
 enum RecordingRoute: Hashable {

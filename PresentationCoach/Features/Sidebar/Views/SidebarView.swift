@@ -130,6 +130,10 @@ struct SidebarView: View {
                             FullTranscriptView()
                         case .specificPresentationProgress(let title, let slide):
                             SpecificPresentationProgressView(presentationTitle: title, slide: slide)
+                        case .practiceHistory(let title, let sessions):
+                            PracticeHistoryView(presentationTitle: title, sessions: sessions)
+                        case .transcriptFullscreen(let parent, let selected):
+                            TranscriptFullscreenView(parentSession: parent, selectedSession: selected)
                         }
                     }
                     .navigationDestination(for: RecordingRoute.self) { _ in
