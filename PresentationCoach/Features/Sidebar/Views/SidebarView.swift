@@ -190,6 +190,9 @@ struct SidebarView: View {
                 .animation(.spring(), value: recordingVM.isBackgroundProcessing)
             }
         }
+        .onAppear {
+            RecordingOverlayWindowController.shared.bind(to: recordingVM)
+        }
     }
 }
 
