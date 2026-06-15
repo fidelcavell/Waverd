@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 // MARK: - Main Dashboard Container
 struct SidebarView: View {
@@ -14,6 +15,16 @@ struct SidebarView: View {
     @StateObject private var router = Router()
     @State private var expandedPresentations: Set<UUID> = []
     @State private var isPresentationListExpanded: Bool = true
+    
+    @Query(
+        filter: #Predicate<SpeechSession> { $0.kind == "master" },
+        sort: \SpeechSession.date, order: .reverse
+    ) private var masterSessions: [SpeechSession]
+    
+    @Query(
+        filter: #Predicate<SpeechSession> { $0.kind != "master" },
+        sort: \SpeechSession.slideNumber, order: .forward
+    ) private var slideSessions: [SpeechSession]
     
     private var safeSidebarSelection: Binding<SidebarItem?> {
         Binding(
@@ -129,7 +140,12 @@ struct SidebarView: View {
                                     FullPresentationProgressView()
                                 }
                             case .slide(let presentationID, let slideID):
-                                SessionView(session: SpeechSession.dummySuccess)
+                                if let session = slideSessions.first(where: { $0.id == slideID }) {
+                                    SessionView(session: session)
+                                } else {
+                                    Text("Session not found")
+                                        .foregroundColor(.secondary)
+                                }
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
@@ -189,6 +205,12 @@ struct SidebarView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .animation(.spring(), value: recordingVM.isBackgroundProcessing)
             }
+        }
+        .onChange(of: masterSessions, initial: true) { _, newMasters in
+            viewModel.update(masters: newMasters, slides: slideSessions)
+        }
+        .onChange(of: slideSessions, initial: true) { _, newSlides in
+            viewModel.update(masters: masterSessions, slides: newSlides)
         }
         .onAppear {
             RecordingOverlayWindowController.shared.bind(to: recordingVM)

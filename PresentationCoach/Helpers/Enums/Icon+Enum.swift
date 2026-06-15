@@ -62,5 +62,7 @@ enum Icon {
     
     static let min = "minus"
     
-    static let doc = "document"
+    static let document = "document"
+    
+    static let folder = "folder"
 }

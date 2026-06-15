@@ -8,27 +8,44 @@ import Combine
 import SwiftUI
 
 struct SlideItem: Identifiable, Hashable {
-    let id = UUID()
+    let id: UUID
     var name: String
-    var iconName: String = "folder"
+    var iconName: String
 }
 
-// [TEMPORARY] - Presentation Model
 struct PresentationFolder: Identifiable, Hashable {
-    let id = UUID()
+    let id: UUID
     var name: String
-    var iconName: String = "folder"
+    var iconName: String
     var slides: [SlideItem]? = nil
 }
+
 @MainActor
 final class SidebarViewModel: ObservableObject {
-    // [TEMPORARY] - Dynamic Presentation Array
-    @Published var presentations: [PresentationFolder] = [
-        PresentationFolder(name: "Pitching Client", slides: [
-            SlideItem(name: "Slide 1"),
-            SlideItem(name: "Slide 2"),
-            SlideItem(name: "Slide 3")
-        ]),
-        PresentationFolder(name: "Biodiesel Nuklir", slides: nil)
-    ]
+    @Published var presentations: [PresentationFolder] = []
+    
+    func update(masters: [SpeechSession], slides: [SpeechSession]) {
+        var newPresentations: [PresentationFolder] = []
+        
+        for master in masters {
+            let masterSlides = slides.filter { $0.parentID == master.id }
+            
+            let slideItems = masterSlides.map { slide in
+                SlideItem(
+                    id: slide.id,
+                    name: slide.title.isEmpty ? "Slide \(slide.slideNumber ?? 1)" : slide.title,
+                    iconName: Icon.document
+                )
+            }
+            
+            newPresentations.append(PresentationFolder(
+                id: master.id,
+                name: master.title.isEmpty ? "Untitled Presentation" : master.title,
+                iconName: Icon.folder,
+                slides: slideItems.isEmpty ? nil : slideItems
+            ))
+        }
+        
+        self.presentations = newPresentations
+    }
 }
