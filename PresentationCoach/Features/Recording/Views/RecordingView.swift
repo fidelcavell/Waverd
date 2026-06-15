@@ -66,10 +66,17 @@ struct RecordingView: View {
                         vm.cancelAndDiscard()
                         savedSessions = []
                         isShowingDeleteConfirmation = false
-                        dismiss()
+                        if let pending = router.pendingSidebarSelection {
+                            router.sidebarSelection = pending
+                            router.pendingSidebarSelection = nil
+                            router.popToRoot()
+                        } else {
+                            dismiss()
+                        }
                     },
                     onCancel: {
                         isShowingDeleteConfirmation = false
+                        router.pendingSidebarSelection = nil
                     }
                 )
                 .transition(.scale(scale: 0.96).combined(with: .opacity))

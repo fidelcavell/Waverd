@@ -15,6 +15,20 @@ struct SidebarView: View {
     @State private var expandedPresentations: Set<UUID> = []
     @State private var isPresentationListExpanded: Bool = true
     
+    private var safeSidebarSelection: Binding<SidebarItem?> {
+        Binding(
+            get: { router.sidebarSelection },
+            set: { newValue in
+                if recordingVM.isRecording || recordingVM.isPaused || recordingVM.isWaitingForKeynote {
+                    router.pendingSidebarSelection = newValue
+                    recordingVM.pendingBackNavigation = true
+                } else {
+                    router.sidebarSelection = newValue
+                }
+            }
+        )
+    }
+    
     var body: some View {
         // MARK: - Root Window Container
         // Wrapping in a ZStack allows overlays to cover the entire application window bounds
@@ -22,7 +36,7 @@ struct SidebarView: View {
             NavigationSplitView {
                 // MARK: - Left Side [Sidebar Pane]
                 VStack(alignment: .leading, spacing: 0) {
-                    List(selection: $router.sidebarSelection) {
+                    List(selection: safeSidebarSelection) {
                         Section {
                             NavigationLink(value: SidebarItem.home) {
                                 HStack(spacing: 8) {

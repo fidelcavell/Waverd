@@ -181,6 +181,11 @@ final class RecordingViewModel: ObservableObject {
     func cancelWaiting() {
         isWaitingForKeynote = false
         keynoteMonitor.reset()
+        
+        if let path = activeKeynoteFilePath {
+            keynoteMonitor.restoreDocumentPath(path)
+        }
+        
         // If we have an active audio file, we were trying to resume.
         // Go back to the paused state so the session isn't lost.
         if pendingAudioURL != nil {
@@ -191,6 +196,10 @@ final class RecordingViewModel: ObservableObject {
     func resumeRecording() {
         guard isPaused else { return }
         isPaused = false
+        
+        if let path = activeKeynoteFilePath {
+            keynoteMonitor.restoreDocumentPath(path)
+        }
         
         // Go back to waiting — do NOT discard or reset anything.
         // The same audio file, transcript, and timer will continue.
@@ -229,6 +238,10 @@ final class RecordingViewModel: ObservableObject {
     func resumeSlideLevelRecording(keynotePath: String, slideNumber: Int) {
         guard isPaused else { return }
         isPaused = false
+        
+        if let path = activeKeynoteFilePath {
+            keynoteMonitor.restoreDocumentPath(path)
+        }
         
         isWaitingForKeynote = true
         
@@ -387,49 +400,37 @@ final class RecordingViewModel: ObservableObject {
         print("[End Pause recording]")
     }
     
-    func discardRecording() {
-        guard isPaused else { return }
-        isPaused = false
-        activeKeynoteFilePath = nil
-        if let url = pendingAudioURL {
-            try? FileManager.default.removeItem(at: url)
-        }
-        pendingAudioURL = nil
-        keynoteMonitor.reset()
-        whisperRecognizer.reset()
-        audioFillerDetector.reset()
-        resetSessionState()
-    }
-    
     /// Discards any active or waiting recording regardless of current state.
     /// Handles both `isPaused` and `isWaitingForKeynote` states so callers
     /// don't need to branch on the state themselves.
     func cancelAndDiscard() {
-        Task { @MainActor in
-            _ = await stopRuntime()
-            self.keynoteMonitor.reset()
-            self.isWaitingForKeynote = false
-            self.isRecording = false
-            self.isStarting = false
-            self.isPaused = false
-            self.activeKeynoteFilePath = nil
-            if let url = self.pendingAudioURL {
-                try? FileManager.default.removeItem(at: url)
-            }
-            self.pendingAudioURL = nil
-            self.whisperRecognizer.reset()
-            self.audioFillerDetector.reset()
-            self.resetSessionState()
-        }
-        pendingAudioURL = nil
-        whisperRecognizer.reset()
-        audioFillerDetector.reset()
-        resetSessionState()
+        self.isWaitingForKeynote = false
+        self.isRecording = false
+        self.isStarting = false
+        self.isPaused = false
         AppState.shared.isRecordingActive = false
         
         if let activity = sleepActivity {
             ProcessInfo.processInfo.endActivity(activity)
             sleepActivity = nil
+        }
+        
+        Task { @MainActor in
+            // Stop engine first so no more buffers are written
+            self.audioEngine.stop()
+            // Reset whisper before awaiting stopRuntime to cleanly abort any pending transcription
+            self.whisperRecognizer.reset()
+            
+            _ = await self.stopRuntime()
+            
+            self.keynoteMonitor.reset()
+            self.activeKeynoteFilePath = nil
+            if let url = self.pendingAudioURL {
+                try? FileManager.default.removeItem(at: url)
+            }
+            self.pendingAudioURL = nil
+            self.audioFillerDetector.reset()
+            self.resetSessionState()
         }
     }
     

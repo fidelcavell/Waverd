@@ -39,12 +39,13 @@ struct ProgressGraphSection: View {
                 
                 Spacer()
                 
-                NavigationLink(value: AppRoute.practiceHistory(title, sessions)) {
+                Button(action: {
+                    router.navigate(to: .practiceHistory(title, sessions))
+                }) {
                     Text("View All >")
                         .font(.bodyMedium)
                         .foregroundColor(.secondary)
                 }
-                .buttonStyle(.plain)
                 .buttonStyle(.plain)
             }
             

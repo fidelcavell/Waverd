@@ -193,6 +193,7 @@ final class KeynoteSlideMonitor {
     
     // MARK: - Jump to specfic slide
     func jumpToSlide(keynotePath: String, slideNumber: Int) {
+        let safePath = keynotePath.replacingOccurrences(of: "\"", with: "\\\"")
         let source = """
             tell application "Keynote"
                 if not running then
@@ -207,7 +208,7 @@ final class KeynoteSlideMonitor {
             tell application "Keynote"
                 -- Open the file
                 try
-                    open POSIX file "\(keynotePath)"
+                    open POSIX file "\(safePath)"
                 end try
                 
                 -- LOOP: Wait up to 3 seconds for Keynote to actually load the document structure
@@ -247,7 +248,7 @@ final class KeynoteSlideMonitor {
                 start currentDoc
                 
                 -- Force-jump during live mode
-                if playing of currentDoc is true then
+                if playing is true then
                     show slide targetSlideNum of currentDoc
                 end if
             end tell

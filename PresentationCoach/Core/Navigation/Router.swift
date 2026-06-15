@@ -25,6 +25,7 @@ enum SidebarItem: Hashable {
 final class Router: ObservableObject {
     @Published var path = NavigationPath()
     @Published var sidebarSelection: SidebarItem? = .home
+    @Published var pendingSidebarSelection: SidebarItem? = nil
     
     func navigate(to route: AppRoute) {
         path.append(route)

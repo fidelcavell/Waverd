@@ -14,12 +14,13 @@ struct SessionMetricCard: View {
     let description: String
     var destination: AppRoute? = nil
     
+    @EnvironmentObject var router: Router
     @State private var isHovering = false
     
     var body: some View {
         Group {
             if let destination = destination {
-                NavigationLink(value: destination) {
+                Button(action: { router.navigate(to: destination) }) {
                     metricCardContent(isClickable: true)
                 }
                 .buttonStyle(.plain)

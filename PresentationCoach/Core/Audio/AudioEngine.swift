@@ -35,6 +35,7 @@ final class AudioEngine {
 
     private var bufferHandlers: [UUID: (AudioBufferEvent) -> Void] = [:]
     private let handlersLock = NSLock()
+    private let frameCountLock = NSLock()
     private var capturedFrameCount: AVAudioFramePosition = 0
     
     var onError: ((AudioEngineError) -> Void)?
@@ -130,7 +131,10 @@ final class AudioEngine {
 
         let format = inputNode.outputFormat(forBus: 0)
 
+        frameCountLock.lock()
         capturedFrameCount = 0
+        frameCountLock.unlock()
+        
         finishedFileURL = nil
 
         // Open the audio file for writing — one file per full session
@@ -169,7 +173,10 @@ final class AudioEngine {
             engine.stop()
         }
         removeAllBufferHandlers()
+        
+        frameCountLock.lock()
         capturedFrameCount = 0
+        frameCountLock.unlock()
 
         // Always finalize the audio file, even if the engine was already stopped (e.g. after pauseCapture)
         finishedFileURL = audioFile?.url
@@ -182,8 +189,11 @@ final class AudioEngine {
         engine.inputNode.removeTap(onBus: 0)
         engine.inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) { [weak self] buffer, _ in
             guard let self else { return }
+            
+            self.frameCountLock.lock()
             let startFrame = self.capturedFrameCount
             self.capturedFrameCount += AVAudioFramePosition(buffer.frameLength)
+            self.frameCountLock.unlock()
 
             // Write to the single open audio file (audio thread — one writer, safe)
             do {
