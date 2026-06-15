@@ -142,6 +142,9 @@ struct SidebarView: View {
         .environmentObject(router)
         .environmentObject(viewModel)
         .frame(minWidth: 1000, minHeight: 650)
+        .onAppear {
+            RecordingOverlayWindowController.shared.bind(to: recordingVM)
+        }
     }
 }
 
