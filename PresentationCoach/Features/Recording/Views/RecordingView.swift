@@ -14,7 +14,9 @@ struct RecordingView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
-
+    
+    var isSlideRecording: Bool = false
+    
     var body: some View {
         ZStack {
             // Content is scrollable inside the ZStack so the overlay and modals
@@ -23,7 +25,7 @@ struct RecordingView: View {
                 mainContent
                     .padding()
             }
-
+            
             if vm.isPaused {
                 Color.black.opacity(0.46)
                     .ignoresSafeArea()
@@ -35,9 +37,15 @@ struct RecordingView: View {
                     vm: vm,
                     isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
                     slideCoveredText: slideCoveredText,
+                    message: isSlideRecording ? "You changed the slide. This session is restricted to practicing slide \(vm.keynoteSlide ?? 0) only." : "Your session has been temporary halted. Take a breath and resume whenever you're ready.",
                     onResume: {
                         isShowingDeleteConfirmation = false
-                        vm.resumeRecording()
+                        if isSlideRecording {
+                            vm.resumeSlideLevelRecording(keynotePath: vm.previewMasterSession?.keynotePath ?? "", slideNumber: vm.keynoteSlide ?? 0)
+                        } else {
+                            vm.resumeRecording()
+                        }
+                        
                         savedSessions = []
                     },
                     onSaveAndFinish: {
@@ -46,13 +54,13 @@ struct RecordingView: View {
                 )
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
-
+            
             if isShowingDeleteConfirmation {
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
                     .transition(.opacity)
                     .zIndex(1)
-
+                
                 DeleteConfirmationModal(
                     onDelete: {
                         vm.cancelAndDiscard()
@@ -67,7 +75,6 @@ struct RecordingView: View {
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
                 .zIndex(2)
             }
-
         }
         .animation(.easeInOut(duration: 0.2), value: vm.isPaused)
         .animation(.easeInOut(duration: 0.2), value: isShowingDeleteConfirmation)
@@ -90,7 +97,7 @@ struct RecordingView: View {
                     }
                 }
             }
-
+            
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     presentInformation(shouldStartRecordingAfterDismiss: false)
@@ -137,7 +144,12 @@ struct RecordingView: View {
                 set: { if !$0 { vm.errorMessage = nil } }
             )
         ) {
-            Button("OK", role: .cancel) { vm.errorMessage = nil }
+            Button("OK", role: .cancel) {
+                vm.errorMessage = nil
+                if !vm.isRecording && !vm.isPaused && !vm.isWaitingForKeynote {
+                    dismiss()
+                }
+            }
         } message: {
             Text(vm.errorMessage ?? "")
         }
@@ -148,25 +160,25 @@ struct RecordingView: View {
             }
         }
     }
-
+    
     private var mainContent: some View {
         VStack(spacing: 0) {
             RecordingHeader(vm: vm)
                 .padding(.top, 110)
-
+            
             waveformSection
                 .padding(.top, 84)
-
+            
             Spacer(minLength: 180)
-
+            
             RecordingControl(vm: vm, startRecordingFlow: startRecordingFlow)
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 760)
     }
-
+    
     // MARK: - Waveform
-
+    
     @ViewBuilder
     private var waveformSection: some View {
         if vm.isPaused || vm.isWaitingForKeynote {
@@ -192,17 +204,17 @@ struct RecordingView: View {
                 .transition(.opacity)
         }
     }
-
+    
     // MARK: - Helpers
-
+    
     private var slideCoveredText: String {
         guard let slide = vm.keynoteSlide else { return "-" }
-        return "\(slide)"
+        return isSlideRecording ? "1" : "\(slide)"
     }
-
+    
     private func startRecordingFlow() {
         savedSessions = []
-
+        
         guard hasSeenRecordSessionInformation else {
             presentInformation(shouldStartRecordingAfterDismiss: true)
             return
@@ -213,16 +225,16 @@ struct RecordingView: View {
             isShowingPermissions = true
             return
         }
-
+        
         vm.startRecordingFlow()
     }
-
+    
     private func presentInformation(shouldStartRecordingAfterDismiss: Bool) {
         hasSeenRecordSessionInformation = true
         self.shouldStartRecordingAfterInformation = shouldStartRecordingAfterDismiss
         isShowingInformation = true
     }
-
+    
     private func handleInformationDismissal() {
         guard shouldStartRecordingAfterInformation else { return }
         shouldStartRecordingAfterInformation = false
@@ -255,7 +267,7 @@ struct RecordingView: View {
         router.sidebarSelection = .home
         router.path.removeLast(router.path.count)
     }
-
+    
 }
 
 #Preview {

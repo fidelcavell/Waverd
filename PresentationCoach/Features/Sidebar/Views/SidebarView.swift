@@ -136,9 +136,15 @@ struct SidebarView: View {
                             TranscriptFullscreenView(parentSession: parent, selectedSession: selected)
                         }
                     }
-                    .navigationDestination(for: RecordingRoute.self) { _ in
-                        RecordingView(vm: recordingVM)
-                            .navigationBarBackButtonHidden(true)
+                    .navigationDestination(for: RecordingRoute.self) { route in
+                        switch route {
+                        case .active:
+                            RecordingView(vm: recordingVM)
+                                .navigationBarBackButtonHidden(true)
+                        case .practice:
+                            RecordingView(vm: recordingVM, isSlideRecording: true)
+                                .navigationBarBackButtonHidden(true)
+                        }
                     }
                 }
             }

@@ -28,6 +28,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var deniedPermission: PermissionType?
     @Published var waveformSamples: [Float] = []
     @Published private(set) var presentationTitle = "Master Recording"
+    
     /// Set to true by HomeView when the user presses the back button while
     /// a recording is active. RecordingView observes this and shows its
     /// existing deleteConfirmationModal in response.
@@ -35,6 +36,7 @@ final class RecordingViewModel: ObservableObject {
     
     /// Current Keynote slide being monitored. `nil` if Keynote is not active.
     @Published var keynoteSlide: Int? = nil
+    
     /// `true` when Keynote is open and being tracked.
     @Published var isKeynoteActive: Bool = false
     
@@ -54,11 +56,14 @@ final class RecordingViewModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var elapsedTimer: Timer?
     private var startDate: Date?
+    
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
+    
     @Published var previewMasterSession: SpeechSession? = nil
     @Published var previewTopics: [SpeechSession] = []
     private var elapsedTimeAtPause: TimeInterval = 0
+    
     /// File path of the Keynote document active when this session started.
     /// Resume is only allowed for the same file.
     @Published private(set) var activeKeynoteFilePath: String? = nil
@@ -72,6 +77,9 @@ final class RecordingViewModel: ObservableObject {
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
+    
+    var expectedSlide: Int? = nil
+    var keynotePath: String? = nil
     
     init() {
         whisperRecognizer.$latestError
@@ -100,7 +108,6 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Model Preloading
-    
     func preloadModel() async {
         guard !whisperRecognizer.isModelReady else { return }
         isLoadingModel = true
@@ -113,10 +120,21 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Recording Flow
-    
     func setPresentationTitle(_ title: String) {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         presentationTitle = trimmedTitle.isEmpty ? "Master Recording" : trimmedTitle
+    }
+    
+    func configureForMasterSession(title: String) {
+        setPresentationTitle(title)
+        self.expectedSlide = nil
+        self.keynotePath = nil
+    }
+    
+    func configureForPractice(slide: Int, keynotePath: String) {
+        setPresentationTitle("Practice Slide \(slide)")
+        self.expectedSlide = slide
+        self.keynotePath = keynotePath
     }
     
     func startRecordingFlow() {
@@ -152,6 +170,11 @@ final class RecordingViewModel: ObservableObject {
                 self.pauseRecording()
             }
         }
+        
+        if let path = keynotePath, let slide = expectedSlide {
+            keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        }
+        
         keynoteMonitor.start()
     }
     
@@ -198,6 +221,41 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.start()
     }
     
+    func resumeSlideLevelRecording(keynotePath: String, slideNumber: Int) {
+        guard isPaused else { return }
+        isPaused = false
+        
+        isWaitingForKeynote = true
+        
+        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                let currentPath = self.keynoteMonitor.currentDocumentPath
+                print("[KeynoteTrack] Resume - isPlaying fired.")
+                print("[KeynoteTrack]   currentDocumentPath = \(currentPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                // Nil-safe: if we never captured a path, block resume entirely.
+                // If we did capture one, only allow the same file.
+                guard let active = self.activeKeynoteFilePath,
+                      let current = currentPath,
+                      current == active else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
+                    // Wrong or unknown file — keep waiting
+                    return
+                }
+                print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
+                self.isWaitingForKeynote = false
+                
+                Task { await self.actuallyResumeCapture() }
+            } else if !isPlaying && self.isRecording {
+                self.pauseRecording()
+            }
+        }
+        keynoteMonitor.jumpToSlide(keynotePath: keynotePath, slideNumber: slideNumber)
+        
+        keynoteMonitor.start()
+    }
+    
     private func actuallyResumeCapture() async {
         guard !isRecording, !isStarting else { return }
         
@@ -217,11 +275,13 @@ final class RecordingViewModel: ObservableObject {
         do {
             audioFillerDetector.start()
             try audioEngine.resumeCapture()
+            
             resumeElapsedTimer()
             startKeynoteMonitoring()
             isRecording = true
         } catch {
             errorMessage = error.localizedDescription
+            isPaused = true
         }
         isStarting = false
     }
@@ -282,8 +342,8 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Pause / Resume / Discard
-    
     func pauseRecording() {
+        print("[Start Pause recording]")
         guard isRecording else { return }
         isRecording = false
         isPaused = true
@@ -292,13 +352,34 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimeAtPause = elapsedTime   // accumulate across segments
         audioEngine.pauseCapture()
         audioFillerDetector.stop()
-        keynoteMonitor.stop()
+        
+        // reset() instead of stop() so that KeynoteSlideMonitor.isPlaying is
+        // cleared back to false.  If we only call stop(), the timer is killed
+        // but isPlaying stays true.  On the next start() call (when the user
+        // resumes), poll() fires immediately and sees playing == isPlaying
+        // (both true) → onPlayingStateChange never fires → actuallyResumeCapture()
+        // is never called → isRecording stays false → when the user then exits
+        // Keynote, the `!isPlaying && isRecording` branch is also false →
+        // pauseRecording() is skipped → isPaused is never set to true again →
+        // PausedRecordingModal never shows on the second (or any later) attempt.
+        keynoteMonitor.reset()
+        
+        // reset() also clears currentDocumentPath, but the resume callbacks
+        // use it to validate the file path.  Restore it from the VM's own
+        // activeKeynoteFilePath, which is the ground-truth path captured at
+        // the very start of the session (and is always correctly populated
+        // even when the AppleScript poll cannot read it during full-screen).
+        if let path = activeKeynoteFilePath {
+            keynoteMonitor.restoreDocumentPath(path)
+        }
         pendingAudioURL = audioEngine.currentFileURL
         
         if let activity = sleepActivity {
             ProcessInfo.processInfo.endActivity(activity)
             sleepActivity = nil
         }
+        
+        print("[End Pause recording]")
     }
     
     func discardRecording() {
@@ -319,14 +400,21 @@ final class RecordingViewModel: ObservableObject {
     /// Handles both `isPaused` and `isWaitingForKeynote` states so callers
     /// don't need to branch on the state themselves.
     func cancelAndDiscard() {
-        keynoteMonitor.reset()
-        isWaitingForKeynote = false
-        isRecording = false
-        isStarting = false
-        isPaused = false
-        activeKeynoteFilePath = nil
-        if let url = pendingAudioURL {
-            try? FileManager.default.removeItem(at: url)
+        Task { @MainActor in
+            _ = await stopRuntime()
+            self.keynoteMonitor.reset()
+            self.isWaitingForKeynote = false
+            self.isRecording = false
+            self.isStarting = false
+            self.isPaused = false
+            self.activeKeynoteFilePath = nil
+            if let url = self.pendingAudioURL {
+                try? FileManager.default.removeItem(at: url)
+            }
+            self.pendingAudioURL = nil
+            self.whisperRecognizer.reset()
+            self.audioFillerDetector.reset()
+            self.resetSessionState()
         }
         pendingAudioURL = nil
         whisperRecognizer.reset()
@@ -419,11 +507,14 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
+        let keynotePath = keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
+        
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
         print("╚══════════════════════════════════════════════════════╝")
         print("[RecordingVM] 📝 Title           : \(finishedTitle)")
+        print("[RecordingVM] 📅 Keynote Path       : \(keynotePath)")
         print("[RecordingVM] ⏱  Duration         : \(String(format: "%.1f", finishedDuration))s")
         print("[RecordingVM] 📖 Word Segments    : \(wordSegments.count)")
         print("[RecordingVM] 🤫 Audio Fillers    : \(detectedFillerEvents.count)")
@@ -449,10 +540,13 @@ final class RecordingViewModel: ObservableObject {
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
+            keynotePath: keynotePath,
             highlightedSegments: masterSegments,
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
+        
+        print(masterSession.keynotePath)
         
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
         
@@ -465,6 +559,7 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents
         )
         
+        keynoteMonitor.reset()
         chunkBoundaries.removeAll()
         activeKeynoteFilePath = nil
         
@@ -492,10 +587,18 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Keynote monitoring
-    
     private func startKeynoteMonitoring() {
         keynoteMonitor.onSlideChange = { [weak self] slide in
             guard let self else { return }
+            
+            if let expected = self.expectedSlide, slide != expected {
+                // The user changed the slide when they were only supposed to practice one slide.
+                self.keynoteSlide = expected
+                self.pauseRecording()
+                self.keynoteMonitor.stopPresenting()
+                return
+            }
+            
             let elapsed = self.elapsedTime
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide
@@ -512,7 +615,6 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Chunking
-    
     /// Splits the master word segments into one `SpeechSession` per slide.
     private func buildTopicSessions(
         master: SpeechSession,
@@ -595,7 +697,6 @@ final class RecordingViewModel: ObservableObject {
     }
     
     // MARK: - Private helpers
-    
     private func startElapsedTimer() {
         elapsedTimer?.invalidate()
         let capturedStart = startDate
@@ -670,7 +771,6 @@ final class RecordingViewModel: ObservableObject {
 }
 
 // MARK: - Comparable clamping helper
-
 private extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)

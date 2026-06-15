@@ -5,6 +5,7 @@ struct PausedRecordingModal: View {
     @Binding var isShowingDeleteConfirmation: Bool
     
     let slideCoveredText: String
+    let message: String
     let onResume: () -> Void
     let onSaveAndFinish: () -> Void
     
@@ -21,7 +22,7 @@ struct PausedRecordingModal: View {
                     .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(Color.Text.onDefault)
 
-                Text("Your session has been temporary halted. Take a breath and resume whenever you're ready.")
+                Text(message)
                     .font(.bodyRegular)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

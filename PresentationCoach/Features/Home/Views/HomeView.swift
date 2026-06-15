@@ -36,6 +36,14 @@ struct HomeView: View {
                         .font(.largeTitle)
                     Spacer()
                     
+                    #if DEBUG
+                    NavigationLink {
+                        CurrentPresentationListView()
+                    } label: {
+                        Text("Go to Testing Page")
+                    }
+                    #endif
+                    
                     if testingState != .empty {
                         Button(action: onAddNewRecording) {
                             Label("New Practice Session", systemImage: "plus")
@@ -78,7 +86,7 @@ struct HomeView: View {
                     isShowingTitlePrompt = false
                 },
                 onSave: { title in
-                    recordingVM.setPresentationTitle(title)
+                    recordingVM.configureForMasterSession(title: title)
                     draftPresentationTitle = ""
                     isShowingTitlePrompt = false
                     router.path.append(RecordingRoute.active)

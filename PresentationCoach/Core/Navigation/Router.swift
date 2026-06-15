@@ -12,6 +12,7 @@ enum AppRoute: Hashable {
 
 enum RecordingRoute: Hashable {
     case active
+    case practice
 }
 
 enum SidebarItem: Hashable {
