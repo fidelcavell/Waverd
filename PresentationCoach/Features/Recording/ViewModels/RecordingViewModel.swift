@@ -71,11 +71,10 @@ final class RecordingViewModel: ObservableObject {
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
     
-    var shouldAutoStart: Bool = false
     var expectedSlide: Int? = nil
     var keynotePath: String? = nil
     
-    init(shouldAutoStart: Bool = false, expectedSlide: Int? = nil, keynotePath: String? = nil) {
+    init() {
         whisperRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
@@ -87,17 +86,6 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onPermissionDenied = { [weak self] in
             self?.deniedPermission = .appleEvents
             self?.cancelWaiting()
-        }
-        
-        self.shouldAutoStart = shouldAutoStart
-        self.expectedSlide = expectedSlide
-        self.keynotePath = keynotePath
-    }
-   
-    func checkAutoStart() {
-        if shouldAutoStart {
-            shouldAutoStart = false
-            self.startRecordingFlow()
         }
     }
     
@@ -123,14 +111,12 @@ final class RecordingViewModel: ObservableObject {
         setPresentationTitle(title)
         self.expectedSlide = nil
         self.keynotePath = nil
-        self.shouldAutoStart = false
     }
     
     func configureForPractice(slide: Int, keynotePath: String) {
         setPresentationTitle("Practice Slide \(slide)")
         self.expectedSlide = slide
         self.keynotePath = keynotePath
-        self.shouldAutoStart = false
     }
     
     func startRecordingFlow() {
