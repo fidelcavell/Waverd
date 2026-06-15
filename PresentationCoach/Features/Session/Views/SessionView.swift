@@ -49,113 +49,90 @@ struct SessionView: View {
     }
     
     var body: some View {
-        ZStack(alignment: .trailing) {
-            // MARK: - Main Content Layer
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    // MARK: - Header
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(formattedDisplayDate)
-                                .font(.title3Bold)
-                        }
-                        
-                        Spacer()
-                        
-                        Button {
-                            router.path.append(RecordingRoute.active)
-                        } label: {
-                            Text("Practice this section again")
-                                .font(.body)
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                                        .fill(Color.Brand.primary)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(recordingVM.isBackgroundProcessing)
-                    }
-                    .padding(.top, 40)
-                    
-                    // MARK: - Metrics Card Row
-                    HStack(spacing: 20) {
-                        SessionMetricCard(
-                            icon: Icon.fillerRate,
-                            value: computedFillerRate,
-                            title: "Filler rate",
-                            description: "Percentage of filler words used throughout your presentation."
-                        )
-                        
-                        SessionMetricCard(
-                            icon: Icon.totalWords,
-                            value: "\(session.totalWords)",
-                            title: "Total words",
-                            description: "Total number of words spoken during this presentation.",
-                            destination: .fullTranscript
-                        )
-                        
-                        SessionMetricCard(
-                            icon: Icon.totalFillers,
-                            value: "\(session.fillerCount)",
-                            title: "Total fillers",
-                            description: "Total filler words detected across the entire presentation."
-                        )
-                    }
-                    
-                    // MARK: - Presentation Recording Player
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Presentation Recording")
+        // MARK: - Main Content Layer
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                // MARK: - Header
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(formattedDisplayDate)
                             .font(.title3Bold)
-                        
-                        if session.audioFileURL != nil {
-                            AudioPlaybackView(player: audioPlayer, session: session, topicSession: topicSessions)
-                        }
                     }
                     
-                    // MARK: - Slides Breakdown
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Details per Slide")
-                            .font(.title3)
-                            .bold()
-                        
-                        VStack(spacing: 12) {
-                            ForEach(dummySessions) { slide in
+                    Spacer()
+                    
+                    Button {
+                        router.path.append(RecordingRoute.active)
+                    } label: {
+                        Text("Practice this section again")
+                            .font(.body)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(recordingVM.isBackgroundProcessing)
+                }
+                .padding(.top, 40)
+                
+                // MARK: - Metrics Card Row
+                HStack(spacing: 20) {
+                    SessionMetricCard(
+                        icon: Icon.fillerRate,
+                        value: computedFillerRate,
+                        title: "Filler rate",
+                        description: "Percentage of filler words used throughout your presentation."
+                    )
+                    
+                    SessionMetricCard(
+                        icon: Icon.totalWords,
+                        value: "\(session.totalWords)",
+                        title: "Total words",
+                        description: "Total number of words spoken during this presentation.",
+                        destination: .fullTranscript
+                    )
+                    
+                    SessionMetricCard(
+                        icon: Icon.totalFillers,
+                        value: "\(session.fillerCount)",
+                        title: "Total fillers",
+                        description: "Total filler words detected across the entire presentation."
+                    )
+                }
+                
+                // MARK: - Presentation Recording Player
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Presentation Recording")
+                        .font(.title3Bold)
+                    
+                    if session.audioFileURL != nil {
+                        AudioPlaybackView(player: audioPlayer, session: session, topicSession: topicSessions)
+                    }
+                }
+                
+                // MARK: - Slides Breakdown
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Details per Slide")
+                        .font(.title3)
+                        .bold()
+                    
+                    VStack(spacing: 12) {
+                        ForEach(dummySessions) { slide in
+                            NavigationLink(destination: TranscriptFullscreenView(parentSession: session, selectedSession: slide)) {
                                 SessionRow(session: slide)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                                            selectedSession = slide
-                                        }
-                                    }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                .padding(32)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            
-            // MARK: - Dimmed Background Overlay
-            if selectedSession != nil {
-                Color.black.opacity(0.1)
-                    .transition(.opacity)
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                            selectedSession = nil
-                        }
-                    }
-            }
-            
-            // MARK: - Side Modal Drawer
-            if let slideToDisplay = selectedSession {
-                TranscriptSidePanel(parentSession: session, selectedSession: slideToDisplay, isPresented: $selectedSession)
-                    .transition(.move(edge: .trailing))
-                    .zIndex(2)
-            }
+            .padding(32)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.Surface.background)
         .navigationTitle(session.title)
         .onAppear {

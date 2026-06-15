@@ -31,29 +31,10 @@ struct PrivacyPermissionsModal: View {
                     .multilineTextAlignment(.center)
             }
 
-            // Cards Section
-            HStack(spacing: 20) {
-                FeatureCard(
-                    icon: "play.circle",
-                    title: "Presentation Started",
-                    description: "We detect when you\nenter Presentation Mode"
-                )
-                FeatureCard(
-                    icon: "flag",
-                    title: "Slide Changed",
-                    description: "We track your slide\nchanges automatically"
-                )
-                FeatureCard(
-                    icon: "pause.circle",
-                    title: "Presentation Paused",
-                    description: "We detect when you exit\npresentation mode"
-                )
-            }
-
             // Permissions Section
             VStack(alignment: .leading, spacing: 12) {
                 Text("Required Permissions")
-                    .font(.title3Bold)
+                    .font(.title2Semibold)
                     .foregroundStyle(Color.Text.onDefault)
                     .padding(.bottom, 4)
 
@@ -86,6 +67,32 @@ struct PrivacyPermissionsModal: View {
                 )
             }
             .padding(.top, 10)
+            
+            // Cards Section
+            VStack(alignment: .leading) {
+                Text("With Keynote Access, We Can Detect")
+                    .font(.title2Semibold)
+                    .foregroundStyle(Color.Text.onDefault)
+                    .padding(.vertical, 16)
+                
+                HStack(spacing: 20) {
+                    FeatureCard(
+                        icon: "play.circle",
+                        title: "Presentation Started",
+                        description: "We detect when you\nenter Presentation Mode"
+                    )
+                    FeatureCard(
+                        icon: "flag",
+                        title: "Slide Changed",
+                        description: "We track your slide\nchanges automatically"
+                    )
+                    FeatureCard(
+                        icon: "pause.circle",
+                        title: "Presentation Paused",
+                        description: "We detect when you exit\npresentation mode"
+                    )
+                }
+            }
 
             // Bottom Button
             Button(action: onDismiss) {
@@ -132,7 +139,7 @@ private struct FeatureCard: View {
     let description: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .center, spacing: 16) {
             Image(systemName: icon)
                 .font(.system(size: 24))
                 .foregroundStyle(Color.Brand.primary)
@@ -148,8 +155,8 @@ private struct FeatureCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(24)
-        .frame(width: 250, height: 110, alignment: .topLeading)
+        .padding(16)
+        .frame(width: 250, height: 100, alignment: .center)
         .background(
             RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
                 .fill(Color(.controlBackgroundColor))

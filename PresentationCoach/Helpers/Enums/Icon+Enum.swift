@@ -55,4 +55,12 @@ enum Icon {
     static let totalWords = "text.alignleft"
     
     static let totalFillers = "target"
+    
+    static let arrowUp = "arrow.up"
+    
+    static let arrowDown = "arrow.down"
+    
+    static let min = "minus"
+    
+    static let doc = "document"
 }
