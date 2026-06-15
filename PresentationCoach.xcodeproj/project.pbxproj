@@ -14,9 +14,22 @@
 		B78BEC7E2FBC4B73006D4061 /* PresentationCoach.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PresentationCoach.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B7F4CBAB2FDFE289003C4876 /* Exceptions for "PresentationCoach" folder in "PresentationCoach" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				test,
+			);
+			target = B78BEC7D2FBC4B73006D4061 /* PresentationCoach */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B78BEC802FBC4B73006D4061 /* PresentationCoach */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B7F4CBAB2FDFE289003C4876 /* Exceptions for "PresentationCoach" folder in "PresentationCoach" target */,
+			);
 			path = PresentationCoach;
 			sourceTree = "<group>";
 		};
@@ -282,7 +295,8 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
+				INFOPLIST_KEY_CFBundleDisplayName = Wavrd;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -300,7 +314,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = habil.PresentationCoach;
+				PRODUCT_BUNDLE_IDENTIFIER = cfhkv.Wavrd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
@@ -340,7 +354,8 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PresentationCoach;
+				INFOPLIST_KEY_CFBundleDisplayName = Wavrd;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "PresentationCoach needs to detect slide changes in Keynote to automatically chunk your recording.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PresentationCoach needs the microphone to analyze your speech in real time.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -358,7 +373,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = habil.PresentationCoach;
+				PRODUCT_BUNDLE_IDENTIFIER = cfhkv.Wavrd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;

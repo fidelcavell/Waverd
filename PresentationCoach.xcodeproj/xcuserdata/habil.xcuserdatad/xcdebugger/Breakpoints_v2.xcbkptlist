@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bucket
+   uuid = "7BD5470C-BEDA-4204-8DFA-57F4E4CDA72D"
+   type = "1"
+   version = "2.0">
+   <Breakpoints>
+      <BreakpointProxy
+         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
+         <BreakpointContent
+            uuid = "2C8E1AD8-79E0-4DA7-A2C7-ACC5041B40C3"
+            shouldBeEnabled = "Yes"
+            ignoreCount = "0"
+            continueAfterRunningActions = "No"
+            filePath = "PresentationCoach/Models/AnalysisResult.swift"
+            startingColumnNumber = "9223372036854775807"
+            endingColumnNumber = "9223372036854775807"
+            startingLineNumber = "5"
+            endingLineNumber = "5"
+            landmarkName = "AnalysisResult"
+            landmarkType = "14">
+            <Locations>
+               <Location
+                  uuid = "2C8E1AD8-79E0-4DA7-A2C7-ACC5041B40C3 - 3c2933fcecd4b9fa"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "PresentationCoach.AnalysisResult.init() -&gt; PresentationCoach.AnalysisResult"
+                  moduleName = "PresentationCoach.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/habil/Coding/ADA%202026/PresentationCoach/PresentationCoach/Models/AnalysisResult.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "5"
+                  endingLineNumber = "5">
+               </Location>
+               <Location
+                  uuid = "2C8E1AD8-79E0-4DA7-A2C7-ACC5041B40C3 - e389f74cf3a84249"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "default argument 1 of PresentationCoach.AnalysisResult.init(fillerCount: Swift.Int, totalWords: Swift.Int) -&gt; PresentationCoach.AnalysisResult"
+                  moduleName = "PresentationCoach.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/habil/Coding/ADA%202026/PresentationCoach/PresentationCoach/Models/AnalysisResult.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "5"
+                  endingLineNumber = "5">
+               </Location>
+            </Locations>
+         </BreakpointContent>
+      </BreakpointProxy>
+   </Breakpoints>
+</Bucket>
