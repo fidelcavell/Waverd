@@ -9,12 +9,13 @@ import SwiftUI
 
 struct BottomTranscriptView: View {
     let hasPracticeButton: Bool
+    var onFillerSummaryTapped: (() -> Void)? = nil
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 16) {
+            HStack(spacing: 24) {
                 // [TODO] - Need to recheck reusable potential
                 //                SessionMetricCard(
                 //                    icon: Icon.fillerRate,
@@ -37,7 +38,7 @@ struct BottomTranscriptView: View {
                 
                 MetricCard(value: "43%", label: "Filler rate")
                 MetricCard(value: "315", label: "Total kata")
-                MetricCard(value: "12", label: "Total filler")
+                MetricCard(value: "12", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
             AudioPlaybackView(player: AudioPlayer(), session: SpeechSession.dummyError, topicSession: [])
@@ -46,52 +47,60 @@ struct BottomTranscriptView: View {
                 Button {
                     router.path.append(RecordingRoute.active)
                 } label: {
-                    Text("Practice this section again")
+                    Text("Practice This Section Again")
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 10)
                 }
-                .background(RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                .background(RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
                     .fill(Color.Brand.primary))
                 .buttonStyle(.plain)
                 .disabled(recordingVM.isBackgroundProcessing)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 16)
-        .background(Color(NSColor.controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.largeCornerSize))
-        .shadow(color: Color.black.opacity(0.2), radius: 6, x: 0, y: 4)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 24)
+        .floatingCard(padding: 0)
     }
 }
 
 // MARK: - Sub-Component: Individual Metric Layout Cards
+// MARK: - Sub-Component: Individual Metric Layout Cards
 struct MetricCard: View {
     let value: String
     let label: String
+    var showChevron: Bool = false
+    var action: (() -> Void)? = nil
     
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(value)
-                    .font(.title3Bold)
+        Button(action: {
+            action?()
+        }) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(value)
+                        .font(.largeTitleBold)
+                    
+                    Text(label)
+                        .font(.title3Regular)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
                 
-                Text(label)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                if showChevron {
+                    Image(systemName: Icon.rightArrow) // Kept your custom Icon!
+                        .font(.largeTitleRegular)
+                        .foregroundColor(.secondary.opacity(0.3))
+                }
             }
-            
-            Spacer()
-            
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .floatingCardInside(padding: 16)
         }
-        .padding()
-        .frame(maxWidth: .infinity)
-        .background(Color(NSColor.controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.largeCornerSize))
-        .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
+        .buttonStyle(.plain)
     }
 }
-
 
 #Preview {
     BottomTranscriptView(
