@@ -13,16 +13,10 @@ struct DetailPresentationView: View {
     
     @Query private var topicSessions: [SpeechSession]
     @State private var audioPlayer = AudioPlayer()
-    @State private var keynoteMonitor = KeynoteSlideMonitor()
-    
-    @State private var isOpeningKeynote: Bool = false
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     @State private var errorMessage: String? = nil
     @State private var showErrorAlert: Bool = false
-    
-    @State private var expectedTargetSlide: Int? = nil
-    
-    // Navigation state
-    @State private var navigateToRecording: Bool = false
     
     init(parentSession: SpeechSession) {
         self.parentSession = parentSession
@@ -36,9 +30,9 @@ struct DetailPresentationView: View {
     }
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                VStack {
+        ZStack {
+            VStack {
+                ScrollView {
                     ForEach(topicSessions, id: \.id) { session in
                         Button {
                             openPresentation(for: session)
@@ -46,48 +40,17 @@ struct DetailPresentationView: View {
                             PresentationRow(session: session)
                         }
                     }
-                    
-                    Spacer()
                 }
-                .padding()
                 
-                // --- Custom Modal Overlay ---
-                if isOpeningKeynote && !keynoteMonitor.isPlaying {
-                    Color.black.opacity(0.4)
-                        .edgesIgnoringSafeArea(.all)
-                    
-                    VStack(spacing: 16) {
-                        ProgressView()
-                            .scaleEffect(1.2)
-                        Text("Opening Keynote Presentation...")
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                        Text("Please wait while we initialize the slides.")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(30)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(.windowBackgroundColor)))
-                    .shadow(radius: 10)
-                    .transition(.opacity.combined(with: .scale))
-                }
+                Spacer()
             }
-            .navigationDestination(isPresented: $navigateToRecording) {
-                RecordingView(vm: RecordingViewModel(shouldAutoStart: true, expectedSlide: expectedTargetSlide), isSlideRecording: true)
-            }
-            .alert("Keynote Error", isPresented: $showErrorAlert, actions: {
-                Button("OK", role: .cancel) { isOpeningKeynote = false }
-            }, message: {
-                Text(errorMessage ?? "An unexpected error occurred.")
-            })
-            .onAppear {
-                setupMonitorCallbacks()
-                keynoteMonitor.start()
-            }
-            .onDisappear {
-                keynoteMonitor.stop()
-            }
+            .padding()
         }
+        .alert("Keynote Error", isPresented: $showErrorAlert, actions: {
+            Button("OK", role: .cancel) { }
+        }, message: {
+            Text(errorMessage ?? "An unexpected error occurred.")
+        })
     }
     
     private func openPresentation(for session: SpeechSession) {
@@ -123,45 +86,13 @@ struct DetailPresentationView: View {
             return
         }
 
-        isOpeningKeynote = true
-        expectedTargetSlide = session.topicIndex ?? 0
-
-        keynoteMonitor.jumpToSlide(
-            keynotePath: keynotePath,
-            slideNumber: session.topicIndex ?? 0
-        )
+        recordingVM.configureForPractice(slide: session.topicIndex ?? 0, keynotePath: keynotePath)
+        router.path.append(RecordingRoute.practice)
     }
 
     private func showKeynoteError(_ message: String) {
-        isOpeningKeynote = false
         errorMessage = message
         showErrorAlert = true
-    }
-    
-    // MARK: - Setup Callbacks
-    private func setupMonitorCallbacks() {
-
-        keynoteMonitor.onPlayingStateChange = { isPlaying in
-            if isPlaying {
-                self.isOpeningKeynote = false
-                self.navigateToRecording = true
-            } else {
-                self.navigateToRecording = false
-            }
-        }
-
-        keynoteMonitor.onPermissionDenied = {
-            self.isOpeningKeynote = false
-            self.errorMessage =
-            "Apple Event permissions denied. Please enable them in System Settings."
-            self.showErrorAlert = true
-        }
-
-        keynoteMonitor.onError = { message in
-            self.isOpeningKeynote = false
-            self.errorMessage = message
-            self.showErrorAlert = true
-        }
     }
 }
 

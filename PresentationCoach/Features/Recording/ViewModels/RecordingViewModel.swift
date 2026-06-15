@@ -73,8 +73,9 @@ final class RecordingViewModel: ObservableObject {
     
     var shouldAutoStart: Bool = false
     var expectedSlide: Int? = nil
+    var keynotePath: String? = nil
     
-    init(shouldAutoStart: Bool = false, expectedSlide: Int? = nil) {
+    init(shouldAutoStart: Bool = false, expectedSlide: Int? = nil, keynotePath: String? = nil) {
         whisperRecognizer.$latestError
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
@@ -90,6 +91,7 @@ final class RecordingViewModel: ObservableObject {
         
         self.shouldAutoStart = shouldAutoStart
         self.expectedSlide = expectedSlide
+        self.keynotePath = keynotePath
     }
    
     func checkAutoStart() {
@@ -117,6 +119,20 @@ final class RecordingViewModel: ObservableObject {
         presentationTitle = trimmedTitle.isEmpty ? "Master Recording" : trimmedTitle
     }
     
+    func configureForMasterSession(title: String) {
+        setPresentationTitle(title)
+        self.expectedSlide = nil
+        self.keynotePath = nil
+        self.shouldAutoStart = false
+    }
+    
+    func configureForPractice(slide: Int, keynotePath: String) {
+        setPresentationTitle("Practice Slide \(slide)")
+        self.expectedSlide = slide
+        self.keynotePath = keynotePath
+        self.shouldAutoStart = false
+    }
+    
     func startRecordingFlow() {
         // Option A: Start monitoring immediately. User opens Keynote and
         // starts the presentation themselves — recording begins automatically.
@@ -142,6 +158,11 @@ final class RecordingViewModel: ObservableObject {
                 self.pauseRecording()
             }
         }
+        
+        if let path = keynotePath, let slide = expectedSlide {
+            keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        }
+        
         keynoteMonitor.start()
     }
     

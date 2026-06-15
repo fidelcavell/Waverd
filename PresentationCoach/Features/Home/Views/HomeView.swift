@@ -81,7 +81,7 @@ struct HomeView: View {
                     isShowingTitlePrompt = false
                 },
                 onSave: { title in
-                    recordingVM.setPresentationTitle(title)
+                    recordingVM.configureForMasterSession(title: title)
                     draftPresentationTitle = ""
                     isShowingTitlePrompt = false
                     router.path.append(RecordingRoute.active)

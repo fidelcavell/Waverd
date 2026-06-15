@@ -132,15 +132,22 @@ struct SidebarView: View {
                             SpecificPresentationProgressView(presentationTitle: title, slide: slide)
                         }
                     }
-                    .navigationDestination(for: RecordingRoute.self) { _ in
-                        RecordingView(vm: recordingVM)
-                            .navigationBarBackButtonHidden(true)
+                    .navigationDestination(for: RecordingRoute.self) { route in
+                        switch route {
+                        case .active:
+                            RecordingView(vm: recordingVM)
+                                .navigationBarBackButtonHidden(true)
+                        case .practice:
+                            RecordingView(vm: recordingVM, isSlideRecording: true)
+                                .navigationBarBackButtonHidden(true)
+                        }
                     }
                 }
             }
         }
         .environmentObject(router)
         .environmentObject(viewModel)
+        .environmentObject(recordingVM)
         .frame(minWidth: 1000, minHeight: 650)
     }
 }
