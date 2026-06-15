@@ -176,7 +176,7 @@ extension SpeechSession {
         
         session.id = UUID()
         session.date = Date()
-        session.title = "Biodiesel Nuklir - Full Version"
+        session.title = "Pitching Client - Full Version"
         session.kind = "master"
         session.parentID = nil
         session.topicIndex = nil
@@ -231,7 +231,7 @@ extension SpeechSession {
         
         session.id = UUID()
         session.date = Date()
-        session.title = "Biodiesel Nuklir - Full Version"
+        session.title = "Pitching Client - Full Version"
         session.kind = "master"
         session.parentID = nil
         session.topicIndex = nil

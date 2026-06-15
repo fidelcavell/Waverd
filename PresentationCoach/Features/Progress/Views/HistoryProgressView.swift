@@ -43,7 +43,7 @@ struct FullPresentationProgressView: View {
     ]
     
     // The data driving the UI right now
-    @State private var currentSessions: [PracticeSession] = Self.singleSessionMock
+    @State private var currentSessions: [PracticeSession] = Self.multiSessionMock
     
     // Dummy Data for Details per Section
         let slideDetails: [SlideSectionData] = [
