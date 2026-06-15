@@ -22,7 +22,7 @@ struct PresentationRow: View {
                 Text("\(session.title) - Path: \(session.keynotePath)")
                     .font(.headline)
                 
-                Text("Slide No: \(session.topicIndex ?? 0)")
+                Text("Slide No: \(session.slideNumber ?? session.topicIndex ?? 0)")
                 
                 Text(session.date, format: .dateTime.month().day().hour().minute())
                     .font(.subheadline)

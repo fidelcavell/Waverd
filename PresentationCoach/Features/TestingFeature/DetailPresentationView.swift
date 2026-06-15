@@ -86,7 +86,7 @@ struct DetailPresentationView: View {
             return
         }
 
-        recordingVM.configureForPractice(slide: session.topicIndex ?? 0, keynotePath: keynotePath)
+        recordingVM.configureForPractice(slide: session.slideNumber ?? session.topicIndex ?? 0, keynotePath: keynotePath)
         router.path.append(RecordingRoute.practice)
     }
 

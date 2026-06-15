@@ -681,6 +681,7 @@ final class RecordingViewModel: ObservableObject {
                 kind: "topic",
                 parentID: master.id,
                 topicIndex: index + 1,
+                slideNumber: window.slide,
                 duration: window.end - window.start,
                 transcript: chunkText,
                 fillerCount: chunkResult.fillerCount,

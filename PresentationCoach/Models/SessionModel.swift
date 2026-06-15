@@ -17,6 +17,7 @@ final class SpeechSession {
     var kind: String = "master"
     var parentID: UUID?
     var topicIndex: Int?
+    var slideNumber: Int?
     var duration: TimeInterval = 0
     var transcript: String = ""
     var fillerCount: Int = 0
@@ -45,6 +46,7 @@ final class SpeechSession {
         kind: String = "master",
         parentID: UUID? = nil,
         topicIndex: Int? = nil,
+        slideNumber: Int? = nil,
         duration: TimeInterval = 0,
         transcript: String = "",
         fillerCount: Int = 0,
@@ -59,6 +61,7 @@ final class SpeechSession {
         self.kind = kind
         self.parentID = parentID
         self.topicIndex = topicIndex
+        self.slideNumber = slideNumber
         self.duration = duration
         self.transcript = transcript
         self.fillerCount = fillerCount
