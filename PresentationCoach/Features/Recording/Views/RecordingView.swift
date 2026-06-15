@@ -41,7 +41,7 @@ struct RecordingView: View {
                     onResume: {
                         isShowingDeleteConfirmation = false
                         if isSlideRecording {
-                            vm.resumeSlideLevelRecording(keynotePath: vm.previewMasterSession?.keynotePath ?? "", slideNumber: vm.keynoteSlide ?? 0)
+                            vm.resumeSlideLevelRecording(keynotePath: vm.keynotePath ?? "", slideNumber: vm.keynoteSlide ?? 0)
                         } else {
                             vm.resumeRecording()
                         }

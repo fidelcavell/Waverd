@@ -218,6 +218,11 @@ final class RecordingViewModel: ObservableObject {
                 self.pauseRecording()
             }
         }
+        
+        if let path = activeKeynoteFilePath {
+            keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: self.keynoteSlide ?? 1)
+        }
+        
         keynoteMonitor.start()
     }
     
@@ -623,26 +628,30 @@ final class RecordingViewModel: ObservableObject {
         totalDuration: TimeInterval,
         fillerEvents: [FillerEvent]
     ) async -> [SpeechSession] {
-        guard !boundaries.isEmpty else { return [] }
-        
-        // Build time windows: [0 → first change), [first → second), …, [last → end]
         var windows: [(slide: Int, start: TimeInterval, end: TimeInterval)] = []
         
-        // Slide before first change (slide 1, from time 0)
-        let firstBoundary = boundaries[0]
-        if firstBoundary.elapsed > 0 {
-            windows.append((
-                slide: (firstBoundary.slide - 1).clamped(to: 1...Int.max),
-                start: 0,
-                end: firstBoundary.elapsed
-            ))
-        }
-        
-        // Middle + final windows
-        for i in 0 ..< boundaries.count {
-            let start = boundaries[i].elapsed
-            let end   = i + 1 < boundaries.count ? boundaries[i + 1].elapsed : totalDuration
-            windows.append((slide: boundaries[i].slide, start: start, end: end))
+        if boundaries.isEmpty {
+            // No slide changes occurred. The entire session is one slide.
+            let singleSlide = self.keynoteSlide ?? 1
+            windows.append((slide: singleSlide, start: 0, end: totalDuration))
+        } else {
+            // Build time windows: [0 → first change), [first → second), …, [last → end]
+            // Slide before first change (slide 1, from time 0)
+            let firstBoundary = boundaries[0]
+            if firstBoundary.elapsed > 0 {
+                windows.append((
+                    slide: (firstBoundary.slide - 1).clamped(to: 1...Int.max),
+                    start: 0,
+                    end: firstBoundary.elapsed
+                ))
+            }
+            
+            // Middle + final windows
+            for i in 0 ..< boundaries.count {
+                let start = boundaries[i].elapsed
+                let end   = i + 1 < boundaries.count ? boundaries[i + 1].elapsed : totalDuration
+                windows.append((slide: boundaries[i].slide, start: start, end: end))
+            }
         }
         
         var topicSessions: [SpeechSession] = []
