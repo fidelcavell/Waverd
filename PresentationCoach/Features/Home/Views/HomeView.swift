@@ -171,12 +171,13 @@ private struct InProgressStateView: View {
     var body: some View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Ongoing Practice")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
-                        
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("Ongoing Practice")
+                        .font(.titleBold)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 32)
+                    
+                    ScrollView {
                         // Active card
                         VStack(alignment: .leading, spacing: 0) {
                             // Card header
@@ -269,9 +270,10 @@ private struct InProgressStateView: View {
                         .background(Color(NSColor.controlBackgroundColor),
                                     in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
                         .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
                 }
                 .frame(width: geo.size.width * 0.6)
                 
@@ -317,12 +319,13 @@ private struct FinishedStateView: View {
     var body: some View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        Text("Ongoing Practice")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
-                        
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("Ongoing Practice")
+                        .font(.titleBold)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 32)
+                    
+                    ScrollView {
                         VStack(spacing: 24) {
                             Image(systemName: "folder.badge.questionmark")
                                 .font(.system(size: 48, weight: .regular))
@@ -359,10 +362,10 @@ private struct FinishedStateView: View {
                         .background(Color(NSColor.controlBackgroundColor),
                                     in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
                         .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
-                    .frame(minHeight: geo.size.height)
                 }
                 .frame(width: geo.size.width * 0.6)
                 
