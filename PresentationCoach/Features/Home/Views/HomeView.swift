@@ -35,14 +35,6 @@ struct HomeView: View {
                         .font(.largeTitle)
                     Spacer()
                     
-                    #if DEBUG
-                    NavigationLink {
-                        CurrentPresentationListView()
-                    } label: {
-                        Text("Go to Testing Page")
-                    }
-                    #endif
-                    
                     if testingState != .empty {
                         Button(action: onAddNewRecording) {
                             Label("New Practice Session", systemImage: "plus")
