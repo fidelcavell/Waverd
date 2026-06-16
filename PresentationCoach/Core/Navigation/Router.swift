@@ -4,10 +4,10 @@ import Combine
 
 enum AppRoute: Hashable {
     case sessionDetail(SpeechSession)
-    case fullTranscript
-    case specificPresentationProgress(String, SlideSectionData)
+    case fullPresentationTranscript
+    case specificPresentationProgress(String, SlideSectionData, SpeechSession) // [TEMPORARY] -> "SpeechSession" is temporary
     case practiceHistory(String, [PracticeSession])
-    case transcriptFullscreen(SpeechSession, SpeechSession) // parentSession, selectedSession
+    case slideTranscript(SpeechSession, SpeechSession) // parentSession, selectedSession
 }
 
 enum RecordingRoute: Hashable {

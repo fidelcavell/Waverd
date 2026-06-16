@@ -137,7 +137,7 @@ struct HistoryRowCardView: View {
                 .fill(Color.Brand.tertiary)
                 .frame(width: 48, height: 48)
                 .overlay(
-                    Image(systemName: Icon.doc)
+                    Image(systemName: Icon.document)
                         .foregroundColor(Color.Brand.primary)
                         .font(.titleRegular)
                 )

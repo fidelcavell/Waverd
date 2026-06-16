@@ -55,6 +55,10 @@ struct SpecificOverviewCardsSection: View {
 struct SpecificPresentationProgressView: View {
     let presentationTitle: String
     let slide: SlideSectionData
+    
+    // [TEMPORARY]
+    let parentSession: SpeechSession
+    
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
@@ -93,6 +97,7 @@ struct SpecificPresentationProgressView: View {
                 
                 // MARK: - LEVEL 2: Graph & Session History
                 ProgressGraphSection(
+                    parentSession: parentSession,
                     sessions: slide.sessions,
                     title: "Progress Practice (Slide \(slide.slideNumber))"
                 )

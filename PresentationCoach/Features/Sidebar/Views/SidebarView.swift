@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 // MARK: - Main Dashboard Container
 struct SidebarView: View {
@@ -14,6 +15,16 @@ struct SidebarView: View {
     @StateObject private var router = Router()
     @State private var expandedPresentations: Set<UUID> = []
     @State private var isPresentationListExpanded: Bool = true
+    
+    @Query(
+        filter: #Predicate<SpeechSession> { $0.kind == "master" },
+        sort: \SpeechSession.date, order: .reverse
+    ) private var masterSessions: [SpeechSession]
+    
+    @Query(
+        filter: #Predicate<SpeechSession> { $0.kind != "master" },
+        sort: \SpeechSession.slideNumber, order: .forward
+    ) private var slideSessions: [SpeechSession]
     
     private var safeSidebarSelection: Binding<SidebarItem?> {
         Binding(
@@ -67,11 +78,18 @@ struct SidebarView: View {
                                     ) {
                                         ForEach(slides) { slide in
                                             NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
-                                                HStack(spacing: 8) {
+                                                HStack(alignment: .center, spacing: 8) {
                                                     Image(systemName: slide.iconName)
                                                         .font(.title3Regular)
                                                     Text(slide.name)
                                                         .font(.bodyRegular)
+                                                    
+                                                    Text(slide.status.label)
+                                                        .font(.caption)
+                                                        .foregroundStyle(slide.status.color)
+                                                        .padding(.vertical, 6)
+                                                        .padding(.horizontal, 8)
+                                                        .background(slide.status.color.opacity(0.15), in: Capsule())
                                                 }
                                                 .padding(.vertical, 4)
                                                 .padding(.leading, 8)
@@ -125,11 +143,20 @@ struct SidebarView: View {
                             case .home:
                                 HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
-                                if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
-                                    FullPresentationProgressView()
+                                if let masterSession = masterSessions.first(where: { $0.id == id }) {
+                                    FullPresentationProgressView(masterSession: masterSession)
+                                } else {
+                                    Text("Presentation not found")
+                                        .foregroundColor(.secondary)
                                 }
                             case .slide(let presentationID, let slideID):
-                                SessionView(session: SpeechSession.dummySuccess)
+                                if let session = slideSessions.first(where: { $0.id == slideID }),
+                                   let parent = masterSessions.first(where: { $0.id == presentationID }) {
+                                    SlideTranscriptView(parentSession: parent, selectedSession: session)
+                                } else {
+                                    Text("Session not found")
+                                        .foregroundColor(.secondary)
+                                }
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
@@ -140,14 +167,14 @@ struct SidebarView: View {
                         switch route {
                         case .sessionDetail(let session):
                             SessionView(session: session)
-                        case .fullTranscript:
-                            FullTranscriptView()
-                        case .specificPresentationProgress(let title, let slide):
-                            SpecificPresentationProgressView(presentationTitle: title, slide: slide)
+                        case .fullPresentationTranscript:
+                            FullPresentationTranscriptView()
+                        case .specificPresentationProgress(let title, let slide, let parentSession): // [TEMPORARY] -> "ParentSession"
+                            SpecificPresentationProgressView(presentationTitle: title, slide: slide, parentSession: parentSession)
                         case .practiceHistory(let title, let sessions):
                             PracticeHistoryView(presentationTitle: title, sessions: sessions)
-                        case .transcriptFullscreen(let parent, let selected):
-                            TranscriptFullscreenView(parentSession: parent, selectedSession: selected)
+                        case .slideTranscript(let parent, let selected):
+                            SlideTranscriptView(parentSession: parent, selectedSession: selected)
                         }
                     }
                     .navigationDestination(for: RecordingRoute.self) { route in
@@ -189,6 +216,12 @@ struct SidebarView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .animation(.spring(), value: recordingVM.isBackgroundProcessing)
             }
+        }
+        .onChange(of: masterSessions, initial: true) { _, newMasters in
+            viewModel.update(masters: newMasters, slides: slideSessions)
+        }
+        .onChange(of: slideSessions, initial: true) { _, newSlides in
+            viewModel.update(masters: masterSessions, slides: newSlides)
         }
         .onAppear {
             RecordingOverlayWindowController.shared.bind(to: recordingVM)

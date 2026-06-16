@@ -15,9 +15,10 @@ struct TranscriptSegmentX: Identifiable {
     let text: String
 }
 
-struct FullTranscriptView: View {
+struct FullPresentationTranscriptView: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
+    
     let xTranscriptSegments = [
         TranscriptSegmentX(
             slideNumber: 1,
@@ -130,7 +131,7 @@ struct FullTranscriptView: View {
                 .padding(.vertical, 20)
             }
             
-            BottomTranscriptView(hasPracticeButton: false)
+            BottomTranscriptView(session: SpeechSession(), hasPracticeButton: false)
                 .padding(.horizontal, 42)
                 .padding(.vertical, 12)
         }
@@ -178,5 +179,5 @@ private struct TranscriptSectionCard: View {
 }
 
 #Preview {
-    FullTranscriptView()
+    FullPresentationTranscriptView()
 }
