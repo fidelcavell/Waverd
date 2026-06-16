@@ -4,6 +4,7 @@ import Combine
 import Foundation
 import AppKit
 import SwiftData
+import UniformTypeIdentifiers
 
 enum PermissionType: String {
     case microphone = "Microphone"
@@ -99,6 +100,11 @@ final class RecordingViewModel: ObservableObject {
             self?.cancelWaiting()
         }
         
+        keynoteMonitor.onOpenTimeout = { [weak self] in
+            self?.errorMessage = "Keynote is taking longer than expected. Please ensure the file is fully downloaded from iCloud, not password-protected, or try starting it manually."
+            self?.cancelWaiting()
+        }
+        
         audioEngine.onError = { [weak self] error in
             Task { @MainActor in
                 self?.pauseRecording()
@@ -137,32 +143,24 @@ final class RecordingViewModel: ObservableObject {
         self.keynotePath = keynotePath
     }
     
-    func startRecordingFlow() {
-        guard !isBackgroundProcessing else { return }
-        
-        if AppState.shared.isRecordingActive {
-            errorMessage = "A recording is already active in another window."
-            return
-        }
-        
-        // Option A: Start monitoring immediately. User opens Keynote and
-        // starts the presentation themselves — recording begins automatically.
-        activeKeynoteFilePath = nil   // clear any leftover from prior session
-        isWaitingForKeynote = true
+    private func setupRecording(for url: URL, jumpToSlide slide: Int? = nil) {
+        // Store the path from the picker to ensure we have the precise POSIX path.
+        // We remove the trailing slash because Keynote AppleScript sometimes appends them.
+        var selectedPath = url.path
+        if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
+        self.activeKeynoteFilePath = selectedPath
+        self.isWaitingForKeynote = true
         AppState.shared.isRecordingActive = true
         
-        keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+        self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
             if self.isWaitingForKeynote && isPlaying {
-                // Capture the active file path — prefer the poll value (set before
-                // full-screen hides documents), fall back to a one-shot query.
                 let pollPath = self.keynoteMonitor.currentDocumentPath
                 let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                self.activeKeynoteFilePath = pollPath ?? fallbackPath
                 print("[KeynoteTrack] Recording started.")
                 print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
                 print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
-                print("[KeynoteTrack]   activeKeynoteFilePath set to: \(self.activeKeynoteFilePath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 self.isWaitingForKeynote = false
                 Task { await self.startRecording() }
             } else if !isPlaying && self.isRecording {
@@ -171,11 +169,41 @@ final class RecordingViewModel: ObservableObject {
             }
         }
         
-        if let path = keynotePath, let slide = expectedSlide {
-            keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        self.keynoteMonitor.start()
+        
+        // Force stop any currently active presentation before opening the new file
+        self.keynoteMonitor.stopPresentation()
+        self.keynoteMonitor.openAndPresent(url: url)
+        
+        if let slide = slide, let path = activeKeynoteFilePath {
+            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        }
+    }
+
+    func startRecordingFlow() {
+        guard !isBackgroundProcessing else { return }
+        
+        if AppState.shared.isRecordingActive {
+            errorMessage = "A recording is already active in another window."
+            return
         }
         
-        keynoteMonitor.start()
+        if let path = keynotePath, let slide = expectedSlide {
+            let url = URL(fileURLWithPath: path)
+            setupRecording(for: url, jumpToSlide: slide)
+        } else {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [UTType.presentation]
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            panel.canCreateDirectories = false
+            panel.title = "Select a Keynote Presentation"
+            
+            panel.begin { [weak self] response in
+                guard response == .OK, let url = panel.url, let self = self else { return }
+                self.setupRecording(for: url, jumpToSlide: 1)
+            }
+        }
     }
     
     func cancelWaiting() {
@@ -195,6 +223,12 @@ final class RecordingViewModel: ObservableObject {
     
     func resumeRecording() {
         guard isPaused else { return }
+        
+        if let active = activeKeynoteFilePath, !FileManager.default.fileExists(atPath: active) {
+            errorMessage = "The Keynote file has been moved or deleted. Please restore it to its original location to resume."
+            return
+        }
+        
         isPaused = false
         
         if let path = activeKeynoteFilePath {
@@ -207,17 +241,26 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
             guard let self = self else { return }
             if self.isWaitingForKeynote && isPlaying {
-                let currentPath = self.keynoteMonitor.currentDocumentPath
+                let currentPathRaw = self.keynoteMonitor.currentDocumentPath ?? self.keynoteMonitor.getCurrentDocumentPath()
+                let resolvedPathRaw = currentPathRaw ?? self.activeKeynoteFilePath
+                
                 print("[KeynoteTrack] Resume - isPlaying fired.")
-                print("[KeynoteTrack]   currentDocumentPath = \(currentPath ?? "nil")")
+                print("[KeynoteTrack]   currentDocumentPath = \(self.keynoteMonitor.currentDocumentPath ?? "nil")")
+                print("[KeynoteTrack]   fallbackPath = \(currentPathRaw ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
-                // Nil-safe: if we never captured a path, block resume entirely.
-                // If we did capture one, only allow the same file.
+                
                 guard let active = self.activeKeynoteFilePath,
-                      let current = currentPath,
-                      current == active else {
+                      let resolvedPath = resolvedPathRaw else {
                     print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
                     // Wrong or unknown file — keep waiting
+                    return
+                }
+                
+                var current = resolvedPath
+                if current.hasSuffix("/") { current.removeLast() }
+                
+                guard current == active else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(active), current: \(current)")
                     return
                 }
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
@@ -272,6 +315,12 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.jumpToSlide(keynotePath: keynotePath, slideNumber: slideNumber)
         
         keynoteMonitor.start()
+        
+        if let active = activeKeynoteFilePath {
+            let url = URL(fileURLWithPath: active)
+            keynoteMonitor.stopPresentation()
+            keynoteMonitor.openAndPresent(url: url)
+        }
     }
     
     private func actuallyResumeCapture() async {
