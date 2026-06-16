@@ -32,7 +32,7 @@ struct HomeView: View {
             // Main Header Area
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("FillerGoneGone")
+                    Text("Wavrd")
                         .font(.largeTitle)
                     Spacer()
                     
@@ -376,7 +376,7 @@ private struct FinishedStateView: View {
 
 // MARK: - Slide Status
 
-private enum SlideStatus {
+enum SlideStatus {
     case good
     case needsPractice
     

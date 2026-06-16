@@ -11,6 +11,7 @@ struct SlideItem: Identifiable, Hashable {
     let id: UUID
     var name: String
     var iconName: String
+    var status: SlideStatus
 }
 
 struct PresentationFolder: Identifiable, Hashable {
@@ -34,7 +35,8 @@ final class SidebarViewModel: ObservableObject {
                 SlideItem(
                     id: slide.id,
                     name: slide.title.isEmpty ? "Slide \(slide.slideNumber ?? 1)" : slide.title,
-                    iconName: Icon.document
+                    iconName: Icon.document,
+                    status: slide.fillerCount > 1 ? .needsPractice : .good
                 )
             }
             

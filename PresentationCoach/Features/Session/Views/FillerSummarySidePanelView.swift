@@ -6,7 +6,7 @@
 //
 import SwiftUI
 
-struct FillerSummarySidebarView: View {
+struct FillerSummarySidePanelView: View {
     @Binding var isPresented: Bool
     let session: SpeechSession
     

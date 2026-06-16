@@ -10,8 +10,8 @@ import SwiftData
 
 struct SessionView: View {
     let session: SpeechSession
-    
     @Query private var topicSessions: [SpeechSession]
+    
     @State private var audioPlayer = AudioPlayer()
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
@@ -19,19 +19,17 @@ struct SessionView: View {
     // Tracks which slide is currently selected to display the side modal panel
     @State private var selectedSession: SpeechSession? = nil
     
-    // [TEMPORARY DUMMY] - Session List
-    private var dummySessions = [SpeechSession.dummyError, SpeechSession.dummySuccess, SpeechSession.dummyError]
-    
     init(session: SpeechSession) {
         self.session = session
         let parentID = session.id
-        _topicSessions = Query(
-            filter: #Predicate<SpeechSession> {
-                $0.kind == "topic" && $0.parentID == parentID
-            },
-            sort: \SpeechSession.topicIndex
+        self._topicSessions = Query(
+            filter: #Predicate<SpeechSession> { $0.parentID == parentID && $0.kind != "master" },
+            sort: \SpeechSession.slideNumber
         )
     }
+    
+    // [TEMPORARY DUMMY] - Session List
+    private var dummySessions = [SpeechSession.dummyError, SpeechSession.dummySuccess, SpeechSession.dummyError]
     
     // Counting Filler Rate based on TotalWords and TotalFillers
     private var computedFillerRate: String {
@@ -93,7 +91,7 @@ struct SessionView: View {
                         value: "\(session.totalWords)",
                         title: "Total words",
                         description: "Total number of words spoken during this presentation.",
-                        destination: .fullTranscript
+                        destination: .fullPresentationTranscript
                     )
                     
                     SessionMetricCard(
@@ -121,9 +119,9 @@ struct SessionView: View {
                         .bold()
                     
                     VStack(spacing: 12) {
-                        ForEach(dummySessions) { slide in
+                        ForEach(topicSessions) { slide in
                             Button(action: {
-                                router.navigate(to: .transcriptFullscreen(session, slide))
+                                router.navigate(to: .slideTranscript(session, slide))
                             }) {
                                 SessionRow(session: slide)
                             }

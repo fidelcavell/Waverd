@@ -98,7 +98,7 @@ struct SessionMetricCard: View {
                 value: "240",
                 title: "Total words",
                 description: "Total number of words spoken during this presentation",
-                destination: .fullTranscript
+                destination: .fullPresentationTranscript
             )
             
             SessionMetricCard(
@@ -106,7 +106,6 @@ struct SessionMetricCard: View {
                 value: "91",
                 title: "Total fillers",
                 description: "Total filler words detected across the entire presentation.",
-                destination: .fullTranscript
             )
         }
         .padding(24)

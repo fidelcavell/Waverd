@@ -5,6 +5,7 @@
 //  Created by Ferdynand Kee on 08/06/26.
 //
 import SwiftUI
+import SwiftData
 
 // MARK: - Data Models
 struct PracticeSession: Identifiable, Hashable {
@@ -32,51 +33,98 @@ struct SlideSectionData: Identifiable, Hashable {
 }
 
 struct FullPresentationProgressView: View {
-    // MARK: - Dummy Data Setup
-    static let singleSessionMock = [
-        PracticeSession(date: Date(), totalFillers: 123, durationInMinutes: 20)
-    ]
+    let masterSession: SpeechSession
     
-    static let multiSessionMock = [
-        PracticeSession(date: Calendar.current.date(byAdding: .day, value: -6, to: Date())!, totalFillers: 123, durationInMinutes: 22),
-        PracticeSession(date: Calendar.current.date(byAdding: .day, value: -1, to: Date())!, totalFillers: 43, durationInMinutes: 16),
-    ]
+    @Query private var childSessions: [SpeechSession]
     
-    // The data driving the UI right now
-    @State private var currentSessions: [PracticeSession] = Self.multiSessionMock
+    init(masterSession: SpeechSession) {
+        self.masterSession = masterSession
+        let masterID = masterSession.id
+        self._childSessions = Query(filter: #Predicate<SpeechSession> { $0.parentID == masterID }, sort: \SpeechSession.date)
+    }
     
-    // Dummy Data for Details per Section
-        let slideDetails: [SlideSectionData] = [
-            SlideSectionData(
-                slideNumber: 1, practiceCount: 1, initialFillers: nil, latestFillers: 28, progressPercentage: nil, status: .needPractice, feedbackText: "This slide has only been practiced once. Practicing it as many times as Slide 3 could drastically reduce your score. Start now!",
-                sessions: Self.singleSessionMock
-            ),
-            SlideSectionData(
-                slideNumber: 2, practiceCount: 3, initialFillers: 28, latestFillers: 53, progressPercentage: -23, status: .needPractice, feedbackText: "This slide has only been practiced once. Practicing it as many times as Slide 3 could drastically reduce your score. Start now!",
-                sessions: Self.multiSessionMock
-            ),
-            SlideSectionData(
-                slideNumber: 3, practiceCount: 27, initialFillers: 28, latestFillers: 3, progressPercentage: 15, status: .doingGood, feedbackText: "Great progress! Filler decreased by 89% after 27 practice runs",
-                sessions: Self.multiSessionMock
+    var currentSessions: [PracticeSession] {
+        let masterPractice = PracticeSession(
+            date: masterSession.date,
+            totalFillers: masterSession.fillerCount,
+            durationInMinutes: Int(max(1, masterSession.duration / 60))
+        )
+        
+        let fullPractices = childSessions.filter { $0.slideNumber == nil }
+            .sorted { $0.date < $1.date }
+            .map {
+                PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
+            }
+        
+        return [masterPractice] + fullPractices
+    }
+    
+    // MARK: - Create each Slide's data section
+    var slideDetails: [SlideSectionData] {
+        let slideSessions = childSessions.filter { $0.slideNumber != nil }
+        let grouped = Dictionary(grouping: slideSessions, by: { $0.slideNumber! })
+        
+        return grouped.map { slideNumber, sessions in
+            let sorted = sessions.sorted { $0.date < $1.date }
+            let practiceCount = sorted.count
+            
+            let initialFillers = practiceCount > 1 ? sorted.first!.fillerCount : nil
+            let latestFillers = sorted.last!.fillerCount
+            
+            var progressPercentage: Int? = nil
+            if let initial = initialFillers, initial > 0 {
+                let diff = initial - latestFillers
+                progressPercentage = Int((Double(diff) / Double(initial)) * 100)
+            } else if let initial = initialFillers, initial == 0, latestFillers > 0 {
+                progressPercentage = -100
+            }
+            
+            let status: SlideSectionData.SlideStatus = (latestFillers <= 5 && (progressPercentage ?? 0) >= 0) ? .doingGood : .needPractice
+            
+            let feedbackText: String
+            if practiceCount == 1 {
+                feedbackText = "This slide has only been recorded once. Practicing it could help you improve your delivery."
+            } else if let progress = progressPercentage, progress > 0 {
+                feedbackText = "Great progress! Fillers decreased by \(progress)% after \(practiceCount) runs."
+            } else {
+                feedbackText = "Keep practicing! You can still reduce the number of fillers."
+            }
+            
+            let mappedSessions = sorted.map {
+                PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
+            }
+            
+            return SlideSectionData(
+                slideNumber: slideNumber,
+                practiceCount: practiceCount,
+                initialFillers: initialFillers,
+                latestFillers: latestFillers,
+                progressPercentage: progressPercentage,
+                status: status,
+                feedbackText: feedbackText,
+                sessions: mappedSessions
             )
-        ]
+        }.sorted { $0.slideNumber < $1.slideNumber }
+    }
     
+    // MARK: - Body Content
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Header
-                Text("Pitching Client")
+                Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
                     .font(.largeTitleBold)
                     .padding(.bottom, 40)
                 
                 OverviewCardsSection(sessions: currentSessions)
                     .padding(.bottom, 32)
     
-                ProgressGraphSection(sessions: currentSessions)
+                ProgressGraphSection(parentSession: masterSession, sessions: currentSessions)
                     .padding(.bottom, 52)
                 
-                DetailsPerSectionView(slides: slideDetails)
-                    .padding(.bottom, 40)
+                if !slideDetails.isEmpty {
+                    DetailsPerSectionView(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                        .padding(.bottom, 40)
+                }
             }
             .padding(.top, 40)
             .padding(.horizontal, 24)
@@ -123,7 +171,11 @@ struct OverviewCardsSection: View {
 }
 
 struct DetailsPerSectionView: View {
+    // [TEMPORARY]
+    let parentSession: SpeechSession
+    
     let slides: [SlideSectionData]
+    let masterTitle: String
     
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -132,7 +184,7 @@ struct DetailsPerSectionView: View {
             
             VStack(spacing: 24) {
                 ForEach(slides) { slide in
-                    SlideDetailCard(slide: slide)
+                    SlideDetailCard(parentSession: parentSession, slide: slide, masterTitle: masterTitle)
                 }
             }
         }
@@ -141,7 +193,11 @@ struct DetailsPerSectionView: View {
 }
 
 struct SlideDetailCard: View {
+    // [TEMPORARY]
+    let parentSession: SpeechSession
+    
     let slide: SlideSectionData
+    let masterTitle: String
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
@@ -175,7 +231,7 @@ struct SlideDetailCard: View {
                         
                         Spacer()
                         
-                        NavigationLink(value: AppRoute.specificPresentationProgress("Pitching Client", slide)) {
+                        NavigationLink(value: AppRoute.specificPresentationProgress(masterTitle, slide, parentSession)) {
                             Text("View Detail")
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)

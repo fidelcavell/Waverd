@@ -8,40 +8,26 @@
 import SwiftUI
 
 struct BottomTranscriptView: View {
+    let session: SpeechSession
     let hasPracticeButton: Bool
     var onFillerSummaryTapped: (() -> Void)? = nil
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
+    var fillerRate: Int {
+        guard session.totalWords > 0 else { return 0 }
+        return Int((Double(session.fillerCount) / Double(session.totalWords)) * 100)
+    }
+    
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 24) {
-                // [TODO] - Need to recheck reusable potential
-                //                SessionMetricCard(
-                //                    icon: Icon.fillerRate,
-                //                    value: "43%",
-                //                    title: "Filler Rate",
-                //                    description: "Percentage of filler words used throughout your presentation."
-                //                )
-                //                SessionMetricCard(
-                //                    icon: Icon.totalWords,
-                //                    value: "325",
-                //                    title: "Filler Rate",
-                //                    description: "Total number of words spoken during this presentation."
-                //                )
-                //                SessionMetricCard(
-                //                    icon: Icon.totalFillers,
-                //                    value: "12",
-                //                    title: "Filler Rate",
-                //                    description: "Total filler words detected across the entire presentation."
-                //                )
-                
-                MetricCard(value: "43%", label: "Filler rate")
-                MetricCard(value: "315", label: "Total kata")
-                MetricCard(value: "12", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
+                MetricCard(value: "\(fillerRate)%", label: "Filler rate")
+                MetricCard(value: "\(session.totalWords)", label: "Total kata")
+                MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlaybackView(player: AudioPlayer(), session: SpeechSession.dummyError, topicSession: [])
+            AudioPlaybackView(player: AudioPlayer(), session: session, topicSession: [])
             
             if hasPracticeButton {
                 Button {
@@ -64,7 +50,6 @@ struct BottomTranscriptView: View {
     }
 }
 
-// MARK: - Sub-Component: Individual Metric Layout Cards
 // MARK: - Sub-Component: Individual Metric Layout Cards
 struct MetricCard: View {
     let value: String
@@ -104,6 +89,7 @@ struct MetricCard: View {
 
 #Preview {
     BottomTranscriptView(
+        session: SpeechSession.dummyError,
         hasPracticeButton: true
     )
 }

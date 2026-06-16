@@ -78,11 +78,18 @@ struct SidebarView: View {
                                     ) {
                                         ForEach(slides) { slide in
                                             NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
-                                                HStack(spacing: 8) {
+                                                HStack(alignment: .center, spacing: 8) {
                                                     Image(systemName: slide.iconName)
                                                         .font(.title3Regular)
                                                     Text(slide.name)
                                                         .font(.bodyRegular)
+                                                    
+                                                    Text(slide.status.label)
+                                                        .font(.caption)
+                                                        .foregroundStyle(slide.status.color)
+                                                        .padding(.vertical, 6)
+                                                        .padding(.horizontal, 8)
+                                                        .background(slide.status.color.opacity(0.15), in: Capsule())
                                                 }
                                                 .padding(.vertical, 4)
                                                 .padding(.leading, 8)
@@ -136,12 +143,16 @@ struct SidebarView: View {
                             case .home:
                                 HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
-                                if let activeFolder = viewModel.presentations.first(where: { $0.id == id }) {
-                                    FullPresentationProgressView()
+                                if let masterSession = masterSessions.first(where: { $0.id == id }) {
+                                    FullPresentationProgressView(masterSession: masterSession)
+                                } else {
+                                    Text("Presentation not found")
+                                        .foregroundColor(.secondary)
                                 }
                             case .slide(let presentationID, let slideID):
-                                if let session = slideSessions.first(where: { $0.id == slideID }) {
-                                    SessionView(session: session)
+                                if let session = slideSessions.first(where: { $0.id == slideID }),
+                                   let parent = masterSessions.first(where: { $0.id == presentationID }) {
+                                    SlideTranscriptView(parentSession: parent, selectedSession: session)
                                 } else {
                                     Text("Session not found")
                                         .foregroundColor(.secondary)
@@ -156,14 +167,14 @@ struct SidebarView: View {
                         switch route {
                         case .sessionDetail(let session):
                             SessionView(session: session)
-                        case .fullTranscript:
-                            FullTranscriptView()
-                        case .specificPresentationProgress(let title, let slide):
-                            SpecificPresentationProgressView(presentationTitle: title, slide: slide)
+                        case .fullPresentationTranscript:
+                            FullPresentationTranscriptView()
+                        case .specificPresentationProgress(let title, let slide, let parentSession): // [TEMPORARY] -> "ParentSession"
+                            SpecificPresentationProgressView(presentationTitle: title, slide: slide, parentSession: parentSession)
                         case .practiceHistory(let title, let sessions):
                             PracticeHistoryView(presentationTitle: title, sessions: sessions)
-                        case .transcriptFullscreen(let parent, let selected):
-                            TranscriptFullscreenView(parentSession: parent, selectedSession: selected)
+                        case .slideTranscript(let parent, let selected):
+                            SlideTranscriptView(parentSession: parent, selectedSession: selected)
                         }
                     }
                     .navigationDestination(for: RecordingRoute.self) { route in

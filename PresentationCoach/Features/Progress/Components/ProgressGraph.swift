@@ -8,6 +8,9 @@ import SwiftUI
 import Charts
 
 struct ProgressGraphSection: View {
+    // [TEMPORARY]
+    let parentSession: SpeechSession
+    
     let sessions: [PracticeSession]
     var title: String = "Progress Practice"
     @EnvironmentObject var router: Router
@@ -163,8 +166,6 @@ struct ProgressGraphSection: View {
                 } else {
                     // MARK: - 1 Session State (No Chart)
                     VStack(spacing: 0) {
-                        
-                        // 1. The Empty Chart State (Restored!)
                         VStack(spacing: 12) {
                             Text("Chart Not Available Yet")
                                 .font(.bodyBold)
@@ -183,17 +184,20 @@ struct ProgressGraphSection: View {
                         .padding()
                         
                         Divider().padding(.vertical, 16)
-                        
-                        // 2. The Card & Action Button
+                    
                         VStack(spacing: 32) {
                             if let session = sessions.first {
-                                SessionCardView(
-                                    session: session,
-                                    firstSessionFillers: session.totalFillers,
-                                    isFirstSession: true,
-                                    isSelected: false,
-                                    subtitle: cardSubtitle
-                                )
+                                NavigationLink {
+                                    SessionView(session: parentSession)
+                                } label: {
+                                    SessionCardView(
+                                        session: session,
+                                        firstSessionFillers: session.totalFillers,
+                                        isFirstSession: true,
+                                        isSelected: false,
+                                        subtitle: cardSubtitle
+                                    )
+                                }
                             }
                             
                             VStack(spacing: 8) {
