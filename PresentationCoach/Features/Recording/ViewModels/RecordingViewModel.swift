@@ -171,12 +171,15 @@ final class RecordingViewModel: ObservableObject {
         
         self.keynoteMonitor.start()
         
-        // Force stop any currently active presentation before opening the new file
-        self.keynoteMonitor.stopPresentation()
-        self.keynoteMonitor.openAndPresent(url: url)
-        
         if let slide = slide, let path = activeKeynoteFilePath {
+            // Flow 2: Use jumpToSlide to reliably open the file and start presentation at specific slide.
+            // But we use NSWorkspace.shared.open to ensure it's loaded before running the script.
+            NSWorkspace.shared.open(url)
             self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        } else {
+            // Flow 1: Full presentation
+            self.keynoteMonitor.stopPresentation()
+            self.keynoteMonitor.openAndPresent(url: url)
         }
     }
 
@@ -345,12 +348,6 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.jumpToSlide(keynotePath: keynotePath, slideNumber: slideNumber)
         
         keynoteMonitor.start()
-        
-        if let active = activeKeynoteFilePath {
-            let url = URL(fileURLWithPath: active)
-            keynoteMonitor.stopPresentation()
-            keynoteMonitor.openAndPresent(url: url)
-        }
     }
     
     private func actuallyResumeCapture() async {

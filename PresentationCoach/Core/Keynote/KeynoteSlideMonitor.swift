@@ -191,7 +191,15 @@ final class KeynoteSlideMonitor {
                                 end if
                                 if docPath is equal to targetPath then
                                     activate
+                                    if (count of slides of doc) > 0 then
+                                        set current slide of doc to slide 1 of doc
+                                    end if
                                     start doc
+                                    if playing is true then
+                                        try
+                                            show slide 1 of doc
+                                        end try
+                                    end if
                                     return 1
                                 end if
                             end try
