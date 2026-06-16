@@ -4,7 +4,7 @@ import SwiftUI
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("hasSeenRecordSessionInformation") private var hasSeenRecordSessionInformation = false
-    @State private var savedSessions: [SpeechSession] = []
+    @State private var savedSessions: [FullAttempt] = []
     @State private var audioPlayer = AudioPlayer()
     @State private var isShowingInformation = false
     @State private var isShowingPermissions = false

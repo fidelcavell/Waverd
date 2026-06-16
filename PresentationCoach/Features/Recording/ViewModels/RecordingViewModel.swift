@@ -61,8 +61,8 @@ final class RecordingViewModel: ObservableObject {
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
     
-    @Published var previewMasterSession: SpeechSession? = nil
-    @Published var previewTopics: [SpeechSession] = []
+    @Published var previewMasterSession: FullAttempt? = nil
+    @Published var previewTopics: [SlideAttempt] = []
     private var elapsedTimeAtPause: TimeInterval = 0
     
     /// File path of the Keynote document active when this session started.
@@ -527,19 +527,32 @@ final class RecordingViewModel: ObservableObject {
         isBackgroundProcessing = true
         
         Task {
-            let sessions = await stopRecordingInternal()
-            
-            Task.detached {
-                let bgContext = ModelContext(modelContainer)
-                for session in sessions {
-                    bgContext.insert(session)
+            if let (masterSession, slideSessions) = await stopRecordingInternal() {
+                Task.detached {
+                    let bgContext = ModelContext(modelContainer)
+                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
+                    bgContext.insert(presentation)
+                    
+                    masterSession.presentation = presentation
+                    bgContext.insert(masterSession)
+                    
+                    for slide in slideSessions {
+                        slide.parentFullAttempt = masterSession
+                        slide.parentPresentation = presentation
+                        bgContext.insert(slide)
+                    }
+                    
+                    do {
+                        try bgContext.save()
+                    } catch {
+                        print("DEBUG: Failed to save background sessions: \(error)")
+                    }
+                    
+                    await MainActor.run {
+                        self.isBackgroundProcessing = false
+                    }
                 }
-                do {
-                    try bgContext.save()
-                } catch {
-                    print("DEBUG: Failed to save background sessions: \(error)")
-                }
-                
+            } else {
                 await MainActor.run {
                     self.isBackgroundProcessing = false
                 }
@@ -547,8 +560,8 @@ final class RecordingViewModel: ObservableObject {
         }
     }
     
-    private func stopRecordingInternal() async -> [SpeechSession] {
-        guard isPaused else { return [] }
+    private func stopRecordingInternal() async -> (FullAttempt, [SlideAttempt])? {
+        guard isPaused else { return nil }
         isPaused = false
         isProcessing = true
         defer {
@@ -569,7 +582,7 @@ final class RecordingViewModel: ObservableObject {
         if let url = recordingURL, !FileManager.default.fileExists(atPath: url.path) {
             errorMessage = "The audio file was moved or deleted. Cannot save the session."
             cancelAndDiscard()
-            return []
+            return nil
         }
         
         pendingAudioURL = nil
@@ -627,23 +640,20 @@ final class RecordingViewModel: ObservableObject {
         print(fullAnnotatedTranscript.isEmpty ? "(empty)" : fullAnnotatedTranscript)
         print("═════════════════════════════════════════════════════")
         
-        let masterSession = SpeechSession(
+        let masterSession = FullAttempt(
             date: finishedStartDate,
-            title: finishedTitle,
-            kind: "master",
             duration: finishedDuration,
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
-            keynotePath: keynotePath,
             highlightedSegments: masterSegments,
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
+        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: keynotePath)
+        masterSession.presentation = tempPresentation
         
-        print(masterSession.keynotePath)
-        
-        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
+        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return nil }
         
         // Build per-slide topic sessions from chunk boundaries
         let topicSessions = await buildTopicSessions(
@@ -667,7 +677,7 @@ final class RecordingViewModel: ObservableObject {
         presentationTitle = "Master Recording"
         AppState.shared.isRecordingActive = false
         
-        return [masterSession] + topicSessions
+        return (masterSession, topicSessions)
     }
     
     func cancelRecording() async {
@@ -712,12 +722,12 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Chunking
     /// Splits the master word segments into one `SpeechSession` per slide.
     private func buildTopicSessions(
-        master: SpeechSession,
+        master: FullAttempt,
         words: [WordSegment],
         boundaries: [(slide: Int, elapsed: TimeInterval)],
         totalDuration: TimeInterval,
         fillerEvents: [FillerEvent]
-    ) async -> [SpeechSession] {
+    ) async -> [SlideAttempt] {
         var windows: [(slide: Int, start: TimeInterval, end: TimeInterval)] = []
         
         if boundaries.isEmpty {
@@ -744,7 +754,7 @@ final class RecordingViewModel: ObservableObject {
             }
         }
         
-        var topicSessions: [SpeechSession] = []
+        var topicSessions: [SlideAttempt] = []
         
         for (index, window) in windows.enumerated() {
             let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
@@ -774,13 +784,9 @@ final class RecordingViewModel: ObservableObject {
                 chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
             }
             
-            let topicSession = SpeechSession(
-                date: master.date,
-                title: "Slide \(window.slide)",
-                kind: "topic",
-                parentID: master.id,
-                topicIndex: index + 1,
+            let topicSession = SlideAttempt(
                 slideNumber: window.slide,
+                date: master.date,
                 duration: window.end - window.start,
                 transcript: chunkText,
                 fillerCount: chunkResult.fillerCount,

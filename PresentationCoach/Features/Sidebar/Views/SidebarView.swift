@@ -17,14 +17,12 @@ struct SidebarView: View {
     @State private var isPresentationListExpanded: Bool = true
     
     @Query(
-        filter: #Predicate<SpeechSession> { $0.kind == "master" },
-        sort: \SpeechSession.date, order: .reverse
-    ) private var masterSessions: [SpeechSession]
+        sort: \PresentationSession.createdAt, order: .reverse
+    ) private var masterSessions: [PresentationSession]
     
     @Query(
-        filter: #Predicate<SpeechSession> { $0.kind != "master" },
-        sort: \SpeechSession.slideNumber, order: .forward
-    ) private var slideSessions: [SpeechSession]
+        sort: \SlideAttempt.slideNumber, order: .forward
+    ) private var slideSessions: [SlideAttempt]
     
     private var safeSidebarSelection: Binding<SidebarItem?> {
         Binding(
@@ -229,17 +227,13 @@ struct SidebarView: View {
     }
 }
 
-// MARK: - [TEMPORARY DUMMY] SpeechSession's dummy data
-extension SpeechSession {
-    static var dummyError: SpeechSession {
-        let session = SpeechSession()
+// MARK: - [TEMPORARY DUMMY] FullAttempt's dummy data
+extension FullAttempt {
+    static var dummyError: FullAttempt {
+        let session = FullAttempt()
         
         session.id = UUID()
         session.date = Date()
-        session.title = "Pitching Client - Full Version"
-        session.kind = "master"
-        session.parentID = nil
-        session.topicIndex = nil
         session.duration = 192.0
         
         let dummySegments = [
@@ -286,15 +280,11 @@ extension SpeechSession {
         return session
     }
     
-    static var dummySuccess: SpeechSession {
-        let session = SpeechSession()
+    static var dummySuccess: FullAttempt {
+        let session = FullAttempt()
         
         session.id = UUID()
         session.date = Date()
-        session.title = "Pitching Client - Full Version"
-        session.kind = "master"
-        session.parentID = nil
-        session.topicIndex = nil
         session.duration = 192.0
         
         let dummySegments = [

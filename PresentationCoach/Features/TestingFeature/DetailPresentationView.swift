@@ -9,23 +9,23 @@ import SwiftUI
 import SwiftData
 
 struct DetailPresentationView: View {
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
-    @Query private var topicSessions: [SpeechSession]
+    @Query private var topicSessions: [SlideAttempt]
     @State private var audioPlayer = AudioPlayer()
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     @State private var errorMessage: String? = nil
     @State private var showErrorAlert: Bool = false
     
-    init(parentSession: SpeechSession) {
+    init(parentSession: PresentationSession) {
         self.parentSession = parentSession
         let parentID = parentSession.id
         _topicSessions = Query(
-            filter: #Predicate<SpeechSession> {
-                $0.kind == "topic" && $0.parentID == parentID
+            filter: #Predicate<SlideAttempt> {
+                $0.parentPresentation?.id == parentID
             },
-            sort: \SpeechSession.topicIndex
+            sort: \SlideAttempt.slideNumber
         )
     }
     
@@ -37,7 +37,14 @@ struct DetailPresentationView: View {
                         Button {
                             openPresentation(for: session)
                         } label: {
-                            PresentationRow(session: session)
+                            PresentationRow(
+                                title: "Slide \(session.slideNumber)",
+                                keynotePath: parentSession.keynotePath,
+                                slideNumber: session.slideNumber,
+                                date: session.date,
+                                duration: session.duration,
+                                fillerCount: session.fillerCount
+                            )
                         }
                     }
                 }
@@ -53,7 +60,7 @@ struct DetailPresentationView: View {
         })
     }
     
-    private func openPresentation(for session: SpeechSession) {
+    private func openPresentation(for session: SlideAttempt) {
         let keynotePath = parentSession.keynotePath
 
         guard !keynotePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -86,7 +93,7 @@ struct DetailPresentationView: View {
             return
         }
 
-        recordingVM.configureForPractice(slide: session.slideNumber ?? session.topicIndex ?? 0, keynotePath: keynotePath)
+        recordingVM.configureForPractice(slide: session.slideNumber, keynotePath: keynotePath)
         router.path.append(RecordingRoute.practice)
     }
 
@@ -98,6 +105,6 @@ struct DetailPresentationView: View {
 
 #Preview {
     DetailPresentationView(
-        parentSession: SpeechSession()
+        parentSession: PresentationSession()
     )
 }

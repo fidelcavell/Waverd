@@ -25,16 +25,16 @@ struct PresentationFolder: Identifiable, Hashable {
 final class SidebarViewModel: ObservableObject {
     @Published var presentations: [PresentationFolder] = []
     
-    func update(masters: [SpeechSession], slides: [SpeechSession]) {
+    func update(masters: [PresentationSession], slides: [SlideAttempt]) {
         var newPresentations: [PresentationFolder] = []
         
         for master in masters {
-            let masterSlides = slides.filter { $0.parentID == master.id }
+            let masterSlides = slides.filter { $0.parentPresentation?.id == master.id }
             
             let slideItems = masterSlides.map { slide in
                 SlideItem(
                     id: slide.id,
-                    name: slide.title.isEmpty ? "Slide \(slide.slideNumber ?? 1)" : slide.title,
+                    name: "Slide \(slide.slideNumber)",
                     iconName: Icon.document,
                     status: slide.fillerCount > 1 ? .needsPractice : .good
                 )

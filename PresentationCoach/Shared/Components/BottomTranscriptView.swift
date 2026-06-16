@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct BottomTranscriptView: View {
-    let session: SpeechSession
+    let session: TranscriptProvider
     let hasPracticeButton: Bool
     var onFillerSummaryTapped: (() -> Void)? = nil
     @EnvironmentObject var router: Router
@@ -27,7 +27,7 @@ struct BottomTranscriptView: View {
                 MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlaybackView(player: AudioPlayer(), session: session, topicSession: [])
+            AudioPlaybackView(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
             
             if hasPracticeButton {
                 Button {
@@ -89,7 +89,7 @@ struct MetricCard: View {
 
 #Preview {
     BottomTranscriptView(
-        session: SpeechSession.dummyError,
+        session: FullAttempt(),
         hasPracticeButton: true
     )
 }

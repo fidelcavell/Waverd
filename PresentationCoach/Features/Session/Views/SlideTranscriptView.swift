@@ -10,23 +10,23 @@ import SwiftUI
 import SwiftData
 
 struct SlideTranscriptView: View {
-    let parentSession: SpeechSession
-    let selectedSession: SpeechSession
+    let parentSession: PresentationSession
+    let selectedSession: SlideAttempt
     
     @EnvironmentObject var router: Router
-    @Query private var siblingSessions: [SpeechSession]
+    @Query private var siblingSessions: [SlideAttempt]
     
-    init(parentSession: SpeechSession, selectedSession: SpeechSession) {
+    init(parentSession: PresentationSession, selectedSession: SlideAttempt) {
         self.parentSession = parentSession
         self.selectedSession = selectedSession
         let parentID = parentSession.id
         self._siblingSessions = Query(
-            filter: #Predicate<SpeechSession> { $0.parentID == parentID && $0.kind != "master" },
-            sort: \SpeechSession.slideNumber
+            filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == parentID },
+            sort: \SlideAttempt.slideNumber
         )
     }
     
-    var nextSlideSession: SpeechSession? {
+    var nextSlideSession: SlideAttempt? {
         guard let currentIndex = siblingSessions.firstIndex(where: { $0.id == selectedSession.id }) else { return nil }
         let nextIndex = currentIndex + 1
         
@@ -57,11 +57,11 @@ struct SlideTranscriptView: View {
                     // MARK: - Custom Header
                     ZStack {
                         VStack(spacing: 8) {
-                            Text("\(parentSession.title)")
+                            Text(parentSession.title)
                                 .font(.bodyRegular)
                                 .foregroundColor(.primary)
                             
-                            Text("\(selectedSession.title)")
+                            Text("Slide \(selectedSession.slideNumber)")
                                 .font(.title3Bold)
                                 .foregroundColor(.primary)
                         }
@@ -163,7 +163,7 @@ struct SlideTranscriptView: View {
 
 // MARK: - Segment Components & Helpers
 extension SlideTranscriptView {
-    private func highlightedTranscript(for session: SpeechSession) -> AttributedString {
+    private func highlightedTranscript(for session: SlideAttempt) -> AttributedString {
         let segments = session.highlightedSegments
         guard !segments.isEmpty else { return AttributedString(session.transcript) }
         

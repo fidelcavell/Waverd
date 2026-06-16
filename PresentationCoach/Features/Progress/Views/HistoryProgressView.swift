@@ -33,36 +33,30 @@ struct SlideSectionData: Identifiable, Hashable {
 }
 
 struct FullPresentationProgressView: View {
-    let masterSession: SpeechSession
+    let masterSession: PresentationSession
     
-    @Query private var childSessions: [SpeechSession]
+    @Query private var fullAttempts: [FullAttempt]
+    @Query private var slideAttempts: [SlideAttempt]
     
-    init(masterSession: SpeechSession) {
+    init(masterSession: PresentationSession) {
         self.masterSession = masterSession
         let masterID = masterSession.id
-        self._childSessions = Query(filter: #Predicate<SpeechSession> { $0.parentID == masterID }, sort: \SpeechSession.date)
+        self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
+        self._slideAttempts = Query(filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == masterID }, sort: \SlideAttempt.date)
     }
     
     var currentSessions: [PracticeSession] {
-        let masterPractice = PracticeSession(
-            date: masterSession.date,
-            totalFillers: masterSession.fillerCount,
-            durationInMinutes: Int(max(1, masterSession.duration / 60))
-        )
-        
-        let fullPractices = childSessions.filter { $0.slideNumber == nil }
+        let fullPractices = fullAttempts
             .sorted { $0.date < $1.date }
             .map {
                 PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
             }
         
-        return [masterPractice] + fullPractices
+        return fullPractices
     }
     
-    // MARK: - Create each Slide's data section
     var slideDetails: [SlideSectionData] {
-        let slideSessions = childSessions.filter { $0.slideNumber != nil }
-        let grouped = Dictionary(grouping: slideSessions, by: { $0.slideNumber! })
+        let grouped = Dictionary(grouping: slideAttempts, by: { $0.slideNumber })
         
         return grouped.map { slideNumber, sessions in
             let sorted = sessions.sorted { $0.date < $1.date }
@@ -172,7 +166,7 @@ struct OverviewCardsSection: View {
 
 struct DetailsPerSectionView: View {
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     let slides: [SlideSectionData]
     let masterTitle: String
@@ -194,7 +188,7 @@ struct DetailsPerSectionView: View {
 
 struct SlideDetailCard: View {
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     let slide: SlideSectionData
     let masterTitle: String

@@ -9,27 +9,27 @@ import SwiftUI
 import SwiftData
 
 struct SessionView: View {
-    let session: SpeechSession
-    @Query private var topicSessions: [SpeechSession]
+    let session: FullAttempt
+    @Query private var topicSessions: [SlideAttempt]
     
     @State private var audioPlayer = AudioPlayer()
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
     // Tracks which slide is currently selected to display the side modal panel
-    @State private var selectedSession: SpeechSession? = nil
+    @State private var selectedSession: SlideAttempt? = nil
     
-    init(session: SpeechSession) {
+    init(session: FullAttempt) {
         self.session = session
         let parentID = session.id
         self._topicSessions = Query(
-            filter: #Predicate<SpeechSession> { $0.parentID == parentID && $0.kind != "master" },
-            sort: \SpeechSession.slideNumber
+            filter: #Predicate<SlideAttempt> { $0.parentFullAttempt?.id == parentID },
+            sort: \SlideAttempt.slideNumber
         )
     }
     
     // [TEMPORARY DUMMY] - Session List
-    private var dummySessions = [SpeechSession.dummyError, SpeechSession.dummySuccess, SpeechSession.dummyError]
+    private var dummySessions: [SlideAttempt] = []
     
     // Counting Filler Rate based on TotalWords and TotalFillers
     private var computedFillerRate: String {
@@ -108,7 +108,7 @@ struct SessionView: View {
                         .font(.title3Bold)
                     
                     if session.audioFileURL != nil {
-                        AudioPlaybackView(player: audioPlayer, session: session, topicSession: topicSessions)
+                        AudioPlaybackView(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: topicSessions)
                     }
                 }
                 
@@ -121,7 +121,9 @@ struct SessionView: View {
                     VStack(spacing: 12) {
                         ForEach(topicSessions) { slide in
                             Button(action: {
-                                router.navigate(to: .slideTranscript(session, slide))
+                                if let presentation = session.presentation {
+                                    router.navigate(to: .slideTranscript(presentation, slide))
+                                }
                             }) {
                                 SessionRow(session: slide)
                             }
@@ -134,7 +136,7 @@ struct SessionView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.Surface.background)
-        .navigationTitle(session.title)
+        .navigationTitle(session.presentation?.title ?? "")
         .onAppear {
             if let url = session.audioFileURL {
                 audioPlayer.load(url: url)

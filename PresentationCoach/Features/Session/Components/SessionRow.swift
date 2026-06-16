@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SessionRow: View {
-    let session: SpeechSession
+    let session: SlideAttempt
     @State private var slideAudioPlayer = AudioPlayer()
     @GestureState private var scrubFraction: CGFloat? = nil
     
@@ -34,7 +34,7 @@ struct SessionRow: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             
-            Text(session.title)
+            Text("Slide \(session.slideNumber)")
                 .font(.bodyBold)
             
             Spacer()
@@ -65,6 +65,6 @@ struct SessionRow: View {
 
 #Preview {
     SessionRow(
-        session: SpeechSession.dummyError
+        session: SlideAttempt(slideNumber: 1, date: Date(), duration: 10, transcript: "", fillerCount: 0, totalWords: 10, highlightedSegments: [], fillerEvents: [])
     )
 }

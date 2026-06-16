@@ -9,7 +9,7 @@ import Charts
 
 struct ProgressGraphSection: View {
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     let sessions: [PracticeSession]
     var title: String = "Progress Practice"
@@ -188,7 +188,11 @@ struct ProgressGraphSection: View {
                         VStack(spacing: 32) {
                             if let session = sessions.first {
                                 NavigationLink {
-                                    SessionView(session: parentSession)
+                                    if let firstAttempt = parentSession.fullAttempts.sorted(by: { $0.date < $1.date }).first {
+                                        SessionView(session: firstAttempt)
+                                    } else {
+                                        Text("No Session Details Available")
+                                    }
                                 } label: {
                                     SessionCardView(
                                         session: session,

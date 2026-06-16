@@ -57,7 +57,7 @@ struct SpecificPresentationProgressView: View {
     let slide: SlideSectionData
     
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel

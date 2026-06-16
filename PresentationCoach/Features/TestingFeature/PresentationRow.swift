@@ -8,7 +8,12 @@
 import SwiftUI
 
 struct PresentationRow: View {
-    let session: SpeechSession
+    let title: String
+    let keynotePath: String
+    let slideNumber: Int
+    let date: Date
+    let duration: TimeInterval
+    let fillerCount: Int
 
     var body: some View {
         HStack(spacing: 12) {
@@ -19,16 +24,16 @@ struct PresentationRow: View {
                 .background(.indigo, in: RoundedRectangle(cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(session.title) - Path: \(session.keynotePath)")
+                Text("\(title) - Path: \(keynotePath)")
                     .font(.headline)
                 
-                Text("Slide No: \(session.slideNumber ?? session.topicIndex ?? 0)")
+                Text("Slide No: \(slideNumber)")
                 
-                Text(session.date, format: .dateTime.month().day().hour().minute())
+                Text(date, format: .dateTime.month().day().hour().minute())
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 
-                Text("\(Int(session.duration)) sec - \(session.fillerCount) fillers")
+                Text("\(Int(duration)) sec - \(fillerCount) fillers")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -47,6 +52,11 @@ struct PresentationRow: View {
 
 #Preview {
     PresentationRow(
-        session: SpeechSession()
+        title: "Test",
+        keynotePath: "Path",
+        slideNumber: 1,
+        date: Date(),
+        duration: 100,
+        fillerCount: 5
     )
 }

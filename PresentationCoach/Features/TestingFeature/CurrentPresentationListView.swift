@@ -22,13 +22,12 @@ struct CurrentPresentationListView: View {
     }()
     
     @Query(
-        filter: #Predicate<SpeechSession> {
-            $0.kind == "master" &&
-            $0.date >= minDate
+        filter: #Predicate<PresentationSession> {
+            $0.createdAt >= minDate
         },
-        sort: \SpeechSession.date,
+        sort: \PresentationSession.createdAt,
         order: .reverse
-    ) private var sessions: [SpeechSession]
+    ) private var sessions: [PresentationSession]
     
     var body: some View {
         VStack {
@@ -37,7 +36,14 @@ struct CurrentPresentationListView: View {
                     NavigationLink {
                         DetailPresentationView(parentSession: session)
                     } label: {
-                        PresentationRow(session: session)
+                        PresentationRow(
+                            title: session.title,
+                            keynotePath: session.keynotePath,
+                            slideNumber: 0,
+                            date: session.createdAt,
+                            duration: session.latestFullAttempt?.duration ?? 0,
+                            fillerCount: session.latestFullAttempt?.fillerCount ?? 0
+                        )
                     }
                     .buttonStyle(.plain)
                 }

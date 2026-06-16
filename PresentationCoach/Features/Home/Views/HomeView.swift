@@ -11,10 +11,9 @@ enum DashboardState {
 struct HomeView: View {
     // MARK: - Data & Logic Anchors
     @Query(
-        filter: #Predicate<SpeechSession> { $0.kind == "master" },
-        sort: \SpeechSession.date,
+        sort: \PresentationSession.createdAt,
         order: .reverse
-    ) private var sessions: [SpeechSession]
+    ) private var sessions: [PresentationSession]
     
     @ObservedObject var recordingVM: RecordingViewModel
     
@@ -592,5 +591,5 @@ private struct PresentationTitlePrompt: View {
 
 #Preview {
     HomeView(recordingVM: RecordingViewModel())
-        .modelContainer(for: SpeechSession.self, inMemory: true)
+        .modelContainer(for: PresentationSession.self, inMemory: true)
 }

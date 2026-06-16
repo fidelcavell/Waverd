@@ -4,7 +4,7 @@ import SwiftUI
 /// Shared between `RecordingView` (post-processing state) and `SessionView`.
 struct TranscriptCard: View {
     /// The session whose transcript to render. Pass `nil` to show the placeholder.
-    let session: SpeechSession?
+    let session: TranscriptProvider?
     /// Text shown when `session` is nil or the transcript is empty.
     let placeholder: String
 
@@ -30,7 +30,7 @@ struct TranscriptCard: View {
 
     // MARK: - Highlighted text
 
-    private func highlightedTranscript(for session: SpeechSession) -> AttributedString {
+    private func highlightedTranscript(for session: TranscriptProvider) -> AttributedString {
         let segments = session.highlightedSegments
         guard !segments.isEmpty else { return AttributedString(session.transcript) }
 

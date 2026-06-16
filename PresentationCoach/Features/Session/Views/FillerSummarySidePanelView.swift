@@ -8,7 +8,7 @@ import SwiftUI
 
 struct FillerSummarySidePanelView: View {
     @Binding var isPresented: Bool
-    let session: SpeechSession
+    let session: TranscriptProvider
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ struct FillerSummarySidePanelView: View {
             
             // MARK: - Bottom Action Area
             VStack(spacing: 16) {
-                AudioPlaybackView(player: AudioPlayer(), session: session, topicSession: [])
+                AudioPlaybackView(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
                 Button(action: { print("Practice tapped") }) {
                     Text("Practice This Section Again")
