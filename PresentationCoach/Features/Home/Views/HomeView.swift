@@ -2,11 +2,7 @@ import SwiftData
 import SwiftUI
 import AppKit
 
-enum DashboardState {
-    case empty
-    case inProgress
-    case finished
-}
+
 
 struct HomeView: View {
     // MARK: - Data & Logic Anchors
@@ -15,9 +11,12 @@ struct HomeView: View {
         order: .reverse
     ) private var sessions: [PresentationSession]
     
-    @ObservedObject var recordingVM: RecordingViewModel
+    @Query(
+        sort: \SlideAttempt.date,
+        order: .reverse
+    ) private var slideAttempts: [SlideAttempt]
     
-    @State private var testingState: DashboardState = .inProgress
+    @ObservedObject var recordingVM: RecordingViewModel
     @State private var isShowingTitlePrompt = false
     @State private var draftPresentationTitle = ""
     @EnvironmentObject var router: Router
@@ -35,7 +34,7 @@ struct HomeView: View {
                         .font(.largeTitle)
                     Spacer()
                     
-                    if testingState != .empty {
+                    if !sessions.isEmpty {
                         Button(action: onAddNewRecording) {
                             Label("New Practice Session", systemImage: "plus")
                                 .font(.body.weight(.medium))
@@ -57,13 +56,24 @@ struct HomeView: View {
             
             // State Router
             Group {
-                switch testingState {
-                case .empty:
+                let completedSessions = sessions.filter { !$0.fullAttempts.isEmpty }
+                let ongoingSessions = sessions.filter { $0.fullAttempts.isEmpty }
+                
+                if sessions.isEmpty {
                     EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
-                case .inProgress:
-                    InProgressStateView(recordingVM: recordingVM)
-                case .finished:
-                    FinishedStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
+                } else if let ongoing = ongoingSessions.first {
+                    InProgressStateView(
+                        recordingVM: recordingVM,
+                        ongoingSession: ongoing,
+                        slideAttempts: slideAttempts.filter { $0.parentPresentation?.id == ongoing.id },
+                        completedSessions: completedSessions
+                    )
+                } else {
+                    FinishedStateView(
+                        recordingVM: recordingVM,
+                        completedSessions: completedSessions,
+                        onAddNewRecording: onAddNewRecording
+                    )
                 }
             }
         }
@@ -146,6 +156,18 @@ private struct InProgressStateView: View {
     @EnvironmentObject var sidebarVM: SidebarViewModel
     @ObservedObject var recordingVM: RecordingViewModel
     
+    let ongoingSession: PresentationSession
+    let slideAttempts: [SlideAttempt]
+    let completedSessions: [PresentationSession]
+    
+    private var uniqueSlideAttempts: [SlideAttempt] {
+        // Group by slideNumber and take the latest one
+        let grouped = Dictionary(grouping: slideAttempts, by: { $0.slideNumber })
+        return grouped.values.compactMap { attempts in
+            attempts.sorted(by: { $0.date > $1.date }).first
+        }.sorted(by: { $0.slideNumber < $1.slideNumber })
+    }
+    
     var body: some View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
@@ -159,10 +181,10 @@ private struct InProgressStateView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             // Card header
                             HStack {
-                                Text("Pitching Client")
+                                Text(ongoingSession.title.isEmpty ? "Untitled Presentation" : ongoingSession.title)
                                     .font(.titleBold)
                                 Spacer()
-                                Text("26 May 2026")
+                                Text(ongoingSession.createdAt, format: .dateTime.day().month().year())
                                     .font(.bodyRegular)
                                     .foregroundStyle(.secondary)
                             }
@@ -175,23 +197,22 @@ private struct InProgressStateView: View {
                             
                             // Per-slide rows
                             VStack(spacing: 0) {
-                                SlideRow(
-                                    slideName: "Slide 1",
-                                    status: .good,
-                                    fillerCount: 3
-                                )
-                                
-                                SlideRow(
-                                    slideName: "Slide 2",
-                                    status: .needsPractice,
-                                    fillerCount: 13
-                                )
-                                
-                                SlideRow(
-                                    slideName: "Slide 3",
-                                    status: .needsPractice,
-                                    fillerCount: 28
-                                )
+                                if uniqueSlideAttempts.isEmpty {
+                                    Text("No slides practiced yet.")
+                                        .font(.bodyRegular)
+                                        .foregroundStyle(.secondary)
+                                        .padding(.vertical, 16)
+                                } else {
+                                    ForEach(uniqueSlideAttempts) { attempt in
+                                        SlideRow(
+                                            slideName: "Slide \(attempt.slideNumber)",
+                                            status: attempt.fillerCount > 1 ? .needsPractice : .good,
+                                            fillerCount: attempt.fillerCount,
+                                            presentationID: ongoingSession.id,
+                                            slideID: attempt.id
+                                        )
+                                    }
+                                }
                             }
                             Divider()
                                 .padding(.horizontal, 24)
@@ -201,7 +222,12 @@ private struct InProgressStateView: View {
                                     .foregroundStyle(.secondary)
                                     .font(.system(size: 13))
                                 
-                                Text("This slide 2 and 3 has only been practiced once. Practicing it as many times will help you.")
+                                let slidesNeedingPractice = uniqueSlideAttempts.filter { $0.fillerCount > 1 }
+                                let hintText = slidesNeedingPractice.isEmpty 
+                                    ? "Great job! Your practiced slides are looking good." 
+                                    : "You have \(slidesNeedingPractice.count) slide(s) that need more practice to reduce fillers."
+                                
+                                Text(hintText)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -209,18 +235,25 @@ private struct InProgressStateView: View {
                                 Spacer()
                                 
                                 Button(action: {
-                                    if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
-                                       let slide = presentation.slides?.first {
-                                        router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
+                                    if let slide = uniqueSlideAttempts.first {
+                                        router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideID: slide.id)
                                         router.path.removeLast(router.path.count)
                                         
                                         Task {
-                                            try? await Task.sleep(nanoseconds: 350_000_000) // 0.35s delay for smooth transition
+                                            try? await Task.sleep(nanoseconds: 350_000_000)
+                                            router.path.append(RecordingRoute.active)
+                                        }
+                                    } else {
+                                        router.sidebarSelection = .presentation(ongoingSession.id)
+                                        router.path.removeLast(router.path.count)
+                                        
+                                        Task {
+                                            try? await Task.sleep(nanoseconds: 350_000_000)
                                             router.path.append(RecordingRoute.active)
                                         }
                                     }
                                 }) {
-                                    Text("Continue Practice Slide 2")
+                                    Text("Continue Practice")
                                         .font(.bodyMedium)
                                         .padding(.horizontal, 16)
                                         .padding(.vertical, 8)
@@ -253,9 +286,16 @@ private struct InProgressStateView: View {
                     
                     ScrollView {
                         VStack(spacing: 12) {
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 71, isImprovement: true,  initialFillers: 15, finalFillers: 5)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 89, isImprovement: true, initialFillers: 15, finalFillers: 9)
-                            CompletedSessionCard(title: "Biodesel Nuklir AB", date: "26 May 2026", progressValue: 97, isImprovement: true,  initialFillers: 15, finalFillers: 2)
+                            if completedSessions.isEmpty {
+                                Text("No completed practice sessions yet.")
+                                    .font(.bodyRegular)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.top, 16)
+                            } else {
+                                ForEach(completedSessions) { session in
+                                    CompletedSessionCardWrapper(session: session)
+                                }
+                            }
                         }
                         .padding(.horizontal, 32)
                         .padding(.bottom, 40)
@@ -271,6 +311,7 @@ private struct InProgressStateView: View {
 
 private struct FinishedStateView: View {
     @ObservedObject var recordingVM: RecordingViewModel
+    let completedSessions: [PresentationSession]
     let onAddNewRecording: () -> Void
     
     var body: some View {
@@ -344,15 +385,15 @@ private struct FinishedStateView: View {
                     
                     ScrollView {
                         VStack(spacing: 12) {
-                            ForEach(0..<12, id: \.self) { i in
-                                CompletedSessionCard(
-                                    title: "Biodesel Nuklir AB",
-                                    date: "26 May 2026",
-                                    progressValue: 71,
-                                    isImprovement: i % 2 == 0,
-                                    initialFillers: 15,
-                                    finalFillers: i % 2 == 0 ? 5 : 27
-                                )
+                            if completedSessions.isEmpty {
+                                Text("No completed practice sessions yet.")
+                                    .font(.bodyRegular)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.top, 16)
+                            } else {
+                                ForEach(completedSessions) { session in
+                                    CompletedSessionCardWrapper(session: session)
+                                }
                             }
                         }
                         .padding(.horizontal, 32)
@@ -365,50 +406,21 @@ private struct FinishedStateView: View {
     }
 }
 
-// MARK: - Slide Status
-
-enum SlideStatus {
-    case good
-    case needsPractice
-    
-    var label: String {
-        switch self {
-        case .good:          return "Doing Good"
-        case .needsPractice: return "Need Practice"
-        }
-    }
-    
-    var icon: String {
-        switch self {
-        case .good:          return "checkmark.circle"
-        case .needsPractice: return "exclamationmark.circle"
-        }
-    }
-    
-    var color: Color {
-        switch self {
-        case .good:          return .green
-        case .needsPractice: return .red
-        }
-    }
-}
-
 // MARK: - Slide Row (replaces OverviewRow)
 
 private struct SlideRow: View {
     let slideName: String
     let status: SlideStatus
     let fillerCount: Int
+    let presentationID: UUID
+    let slideID: UUID
+    
     @EnvironmentObject var router: Router
-    @EnvironmentObject var sidebarVM: SidebarViewModel
     
     var body: some View {
         Button {
-            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }),
-               let slide = presentation.slides?.first {
-                router.sidebarSelection = .slide(presentationID: presentation.id, slideID: slide.id)
-                router.path.removeLast(router.path.count)
-            }
+            router.sidebarSelection = .slide(presentationID: presentationID, slideID: slideID)
+            router.path.removeLast(router.path.count)
         } label: {
             HStack(spacing: 12) {
                 Text(slideName)
@@ -447,23 +459,21 @@ private struct SlideRow: View {
 private struct CompletedSessionCard: View {
     let title: String
     let date: String
-    let progressValue: Int   // e.g. 71
-    let isImprovement: Bool  // true = ↑ green, false = ↓ red
+    let progressValue: Int
+    let isImprovement: Bool
     let initialFillers: Int
     let finalFillers: Int
+    let presentationID: UUID
     
     @EnvironmentObject var router: Router
-    @EnvironmentObject var sidebarVM: SidebarViewModel
     
     private var progressColor: Color { isImprovement ? .green : .red }
     private var progressArrow: String { isImprovement ? "↑" : "↓" }
     
     var body: some View {
         Button {
-            if let presentation = sidebarVM.presentations.first(where: { $0.name == "Pitching Client" }) {
-                router.sidebarSelection = .presentation(presentation.id)
-                router.path.removeLast(router.path.count)
-            }
+            router.sidebarSelection = .presentation(presentationID)
+            router.path.removeLast(router.path.count)
         } label: {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -516,6 +526,39 @@ private struct CompletedSessionCard: View {
             .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Completed Session Card Wrapper
+
+private struct CompletedSessionCardWrapper: View {
+    let session: PresentationSession
+    
+    var body: some View {
+        let attempts = session.fullAttempts.sorted(by: { $0.date < $1.date })
+        let initialFillers = attempts.first?.fillerCount ?? 0
+        let finalFillers = attempts.last?.fillerCount ?? initialFillers
+        
+        let progress: Int
+        let isImprovement: Bool
+        if initialFillers == 0 {
+            progress = 0
+            isImprovement = true
+        } else {
+            let diff = initialFillers - finalFillers
+            progress = Int((Double(abs(diff)) / Double(initialFillers)) * 100)
+            isImprovement = diff >= 0
+        }
+        
+        return CompletedSessionCard(
+            title: session.title.isEmpty ? "Untitled Presentation" : session.title,
+            date: session.createdAt.formatted(.dateTime.day().month().year()),
+            progressValue: progress,
+            isImprovement: isImprovement,
+            initialFillers: initialFillers,
+            finalFillers: finalFillers,
+            presentationID: session.id
+        )
     }
 }
 
