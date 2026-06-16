@@ -28,8 +28,7 @@ struct SessionView: View {
         )
     }
     
-    // [TEMPORARY DUMMY] - Session List
-    private var dummySessions: [SlideAttempt] = []
+
     
     // Counting Filler Rate based on TotalWords and TotalFillers
     private var computedFillerRate: String {
