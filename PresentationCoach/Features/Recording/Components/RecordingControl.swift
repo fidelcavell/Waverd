@@ -39,12 +39,10 @@ struct RecordingControl: View {
                     .padding(.top, 4)
             }
 
-            if vm.activeKeynoteFilePath == nil {
-                Button("Open Keynote") {
-                    vm.openKeynoteFilePicker()
-                }
-                .buttonStyle(.borderedProminent)
+            Button("Open Keynote") {
+                vm.handleOpenKeynoteAction()
             }
+            .buttonStyle(.borderedProminent)
 
             Button("Cancel") {
                 vm.cancelWaiting()

@@ -191,30 +191,43 @@ final class RecordingViewModel: ObservableObject {
             return
         }
         
+        self.isWaitingForKeynote = true
+        AppState.shared.isRecordingActive = true
+        
+        if let path = keynotePath {
+            self.activeKeynoteFilePath = path
+        }
+        
+        self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+            guard let self = self else { return }
+            if self.isWaitingForKeynote && isPlaying {
+                let pollPath = self.keynoteMonitor.currentDocumentPath
+                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
+                print("[KeynoteTrack] Recording started.")
+                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
+                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
+                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                self.isWaitingForKeynote = false
+                Task { await self.startRecording() }
+            } else if !isPlaying && self.isRecording {
+                self.pauseRecording()
+            }
+        }
+        
+        self.keynoteMonitor.start()
+    }
+    
+    func handleOpenKeynoteAction() {
         if let path = keynotePath, let slide = expectedSlide {
             let url = URL(fileURLWithPath: path)
-            setupRecording(for: url, jumpToSlide: slide)
+            NSWorkspace.shared.open(url)
+            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        } else if let path = activeKeynoteFilePath {
+            let url = URL(fileURLWithPath: path)
+            self.keynoteMonitor.stopPresentation()
+            self.keynoteMonitor.openAndPresent(url: url)
         } else {
-            self.isWaitingForKeynote = true
-            AppState.shared.isRecordingActive = true
-            
-            self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
-                guard let self = self else { return }
-                if self.isWaitingForKeynote && isPlaying {
-                    let pollPath = self.keynoteMonitor.currentDocumentPath
-                    let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                    print("[KeynoteTrack] Recording started.")
-                    print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
-                    print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
-                    print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
-                    self.isWaitingForKeynote = false
-                    Task { await self.startRecording() }
-                } else if !isPlaying && self.isRecording {
-                    self.pauseRecording()
-                }
-            }
-            
-            self.keynoteMonitor.start()
+            openKeynoteFilePicker()
         }
     }
     
