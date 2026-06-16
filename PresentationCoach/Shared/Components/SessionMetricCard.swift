@@ -97,8 +97,7 @@ struct SessionMetricCard: View {
                 icon: "text.alignleft",
                 value: "240",
                 title: "Total words",
-                description: "Total number of words spoken during this presentation",
-                destination: .fullPresentationTranscript
+                description: "Total number of words spoken during this presentation"
             )
             
             SessionMetricCard(

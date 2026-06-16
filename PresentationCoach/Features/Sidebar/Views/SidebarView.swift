@@ -173,8 +173,8 @@ struct SidebarView: View {
                         switch route {
                         case .sessionDetail(let session):
                             SessionView(session: session)
-                        case .fullPresentationTranscript:
-                            FullPresentationTranscriptView()
+                        case .fullPresentationTranscript(let session):
+                            FullPresentationTranscriptView(session: session)
                         case .specificPresentationProgress(let title, let slide, let parentSession): // [TEMPORARY] -> "ParentSession"
                             SpecificPresentationProgressView(presentationTitle: title, slide: slide, parentSession: parentSession)
                         case .practiceHistory(let title, let sessions):

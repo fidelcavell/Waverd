@@ -4,7 +4,7 @@ import Combine
 
 enum AppRoute: Hashable {
     case sessionDetail(FullAttempt)
-    case fullPresentationTranscript
+    case fullPresentationTranscript(FullAttempt)
     case specificPresentationProgress(String, SlideSectionData, PresentationSession)
     case practiceHistory(String, [PracticeSession])
     case slideTranscript(PresentationSession, SlideAttempt)

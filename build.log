@@ -50,8 +50,8 @@ ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeD
 
 ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
 
-Build description signature: afcd53050b9d5405b91967a6cd2d8e21
-Build description path: /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/XCBuildData/afcd53050b9d5405b91967a6cd2d8e21.xcbuilddata
+Build description signature: 789d0faac0336b4d49ff36e3514d8607
+Build description path: /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/XCBuildData/789d0faac0336b4d49ff36e3514d8607.xcbuilddata
 ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk /Users/habil/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach.xcodeproj
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -o /Users/habil/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache
@@ -60,13 +60,13 @@ WriteAuxiliaryFile /Users/habil/Library/Developer/Xcode/DerivedData/Presentation
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     write-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftFileList
 
-WriteAuxiliaryFile /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftConstValuesFileList (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    write-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftConstValuesFileList
-
 WriteAuxiliaryFile /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.LinkFileList (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     write-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.LinkFileList
+
+WriteAuxiliaryFile /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftConstValuesFileList (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    write-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftConstValuesFileList
 
 Ld /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/ArgmaxCore.o normal (in target 'ArgmaxCore' from project 'argmax-oss-swift')
     cd /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/SourcePackages/checkouts/WhisperKit
@@ -84,8 +84,8 @@ CoreMLModelCompile /Users/habil/Library/Developer/Xcode/DerivedData/Presentation
 ExtractAppIntentsMetadata (in target 'ArgmaxCore' from project 'argmax-oss-swift')
     cd /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/SourcePackages/checkouts/WhisperKit
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name ArgmaxCore --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk --xcode-version 17F42 --platform-family macOS --deployment-target 13.0 --bundle-identifier whisperkit.ArgmaxCore --output /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/ArgmaxCore.appintents --target-triple arm64-apple-macos13.0 --binary-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/ArgmaxCore.o --dependency-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/Objects-normal/arm64/ArgmaxCore_dependency_info.dat --stringsdata-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/Objects-normal/arm64/ArgmaxCore.SwiftFileList --metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/ArgmaxCore.DependencyMetadataFileList --static-metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/ArgmaxCore.DependencyStaticMetadataFileList --swift-const-vals-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/ArgmaxCore.build/Objects-normal/arm64/ArgmaxCore.SwiftConstValuesFileList --force --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-06-17 00:14:22.887 appintentsmetadataprocessor[41744:9648252] Starting appintentsmetadataprocessor export
-2026-06-17 00:14:22.895 appintentsmetadataprocessor[41744:9648252] Extracted no relevant App Intents symbols, skipping writing output
+2026-06-17 00:42:14.096 appintentsmetadataprocessor[44070:9686608] Starting appintentsmetadataprocessor export
+2026-06-17 00:42:14.109 appintentsmetadataprocessor[44070:9686608] Extracted no relevant App Intents symbols, skipping writing output
 
 RegisterExecutionPolicyException /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/ArgmaxCore.o (in target 'ArgmaxCore' from project 'argmax-oss-swift')
     cd /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/SourcePackages/checkouts/WhisperKit
@@ -98,26 +98,20 @@ Ld /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxg
 ExtractAppIntentsMetadata (in target 'WhisperKit' from project 'argmax-oss-swift')
     cd /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/SourcePackages/checkouts/WhisperKit
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name WhisperKit --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk --xcode-version 17F42 --platform-family macOS --deployment-target 13.0 --bundle-identifier whisperkit.WhisperKit --output /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/WhisperKit.appintents --target-triple arm64-apple-macos13.0 --binary-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/WhisperKit.o --dependency-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/Objects-normal/arm64/WhisperKit_dependency_info.dat --stringsdata-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/Objects-normal/arm64/WhisperKit.SwiftFileList --metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/WhisperKit.DependencyMetadataFileList --static-metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/WhisperKit.DependencyStaticMetadataFileList --swift-const-vals-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/argmax-oss-swift.build/Debug/WhisperKit.build/Objects-normal/arm64/WhisperKit.SwiftConstValuesFileList --force --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-06-17 00:14:22.945 appintentsmetadataprocessor[41748:9648271] Starting appintentsmetadataprocessor export
-2026-06-17 00:14:22.952 appintentsmetadataprocessor[41748:9648271] Extracted no relevant App Intents symbols, skipping writing output
+2026-06-17 00:42:14.153 appintentsmetadataprocessor[44074:9686627] Starting appintentsmetadataprocessor export
+2026-06-17 00:42:14.160 appintentsmetadataprocessor[44074:9686627] Extracted no relevant App Intents symbols, skipping writing output
 
 RegisterExecutionPolicyException /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/WhisperKit.o (in target 'WhisperKit' from project 'argmax-oss-swift')
     cd /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/SourcePackages/checkouts/WhisperKit
     builtin-RegisterExecutionPolicyException /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/WhisperKit.o
 
-CpResource /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/Resources/silero-vad-unified-256ms-v6.0.0.mlmodelc /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Resources/silero/silero-vad-unified-256ms-v6.0.0.mlmodelc (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Resources/silero/silero-vad-unified-256ms-v6.0.0.mlmodelc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/Resources
-
 Ld /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/MacOS/__preview.dylib normal (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos26.0 -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -O0 -L/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -F/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -install_name @rpath/PresentationCoach.debug.dylib -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach_dependency_info.dat -Xlinker -no_adhoc_codesign -o /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/MacOS/__preview.dylib
 
-SwiftCompile normal arm64 Compiling\ SidebarView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Sidebar/Views/SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Sidebar/Views/SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+CpResource /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/Resources/silero-vad-unified-256ms-v6.0.0.mlmodelc /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Resources/silero/silero-vad-unified-256ms-v6.0.0.mlmodelc (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Resources/silero/silero-vad-unified-256ms-v6.0.0.mlmodelc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/Resources
 
 SwiftEmitModule normal arm64 Emitting\ module\ for\ PresentationCoach (in target 'PresentationCoach' from project 'PresentationCoach')
 
@@ -125,88 +119,40 @@ EmitSwiftModule normal arm64 (in target 'PresentationCoach' from project 'Presen
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftDriverJobDiscovery normal arm64 Emitting module for PresentationCoach (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftDriver\ Compilation\ Requirements PresentationCoach normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name PresentationCoach -Onone @/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftFileList -DDEBUG -default-isolation\=MainActor -enable-bare-slash-regex -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature GlobalActorIsolatedTypesUsability -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -target arm64-apple-macos26.0 -g -module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -emit-localized-strings -emit-localized-strings-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64 -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache -output-file-map /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach_const_extract_protocols.json -Xcc -iquote -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-generated-files.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-own-target-headers.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach-413ce07116fe9115f70a701c90351b8e-VFS/all-product-headers.yaml -Xcc -iquote -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-project-headers.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/include -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources-normal/arm64 -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources/arm64 -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach-Swift.h -working-directory /Users/habil/Coding/ADA\ 2026/PresentationCoach -experimental-emit-module-separately -disable-cmo
-
-Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftsourceinfo (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftsourceinfo /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
-
-Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.swiftmodule /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.swiftmodule
-
-Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.abi.json /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.abi.json (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.abi.json /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.abi.json
-
-SwiftDriverJobDiscovery normal arm64 Compiling SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 Compiling\ PresentationCoachApp.swift,\ Router.swift,\ HomeView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/App/PresentationCoachApp.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Core/Navigation/Router.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Home/Views/HomeView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/App/PresentationCoachApp.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Core/Navigation/Router.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Home/Views/HomeView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 Compiling\ SessionModel.swift,\ AudioPlaybackView.swift,\ AudioTrackView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioPlaybackView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioTrackView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioPlaybackView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioTrackView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 Compiling\ FullPresentationTranscriptView.swift,\ SessionView.swift,\ SlideTranscriptView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/FullPresentationTranscriptView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/SessionView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/SlideTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/FullPresentationTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
+SwiftCompile normal arm64 Compiling\ SessionView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/SessionView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
 SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/SessionView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/SlideTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ FullPresentationTranscriptView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/FullPresentationTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Views/FullPresentationTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ ApplicationWelcome.swift,\ FeaturesIntroduction.swift,\ OnboardingView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/ApplicationWelcome.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/FeaturesIntroduction.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Views/OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ SidebarView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Sidebar/Views/SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/ApplicationWelcome.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Sidebar/Views/SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/FeaturesIntroduction.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ SessionMetricCard.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/SessionMetricCard.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/SessionMetricCard.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Views/OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ Router.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Core/Navigation/Router.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Core/Navigation/Router.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ SectionDetailsView.swift,\ PausedRecordingModal.swift,\ PrivacyPermissionModal.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/SectionDetailsView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/PausedRecordingModal.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/PrivacyPermissionModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Compiling Router.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/SectionDetailsView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/PausedRecordingModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ FullPresentationProgressView.swift,\ PrivacyPermissionModal.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/FullPresentationProgressView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/PrivacyPermissionModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/FullPresentationProgressView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
@@ -214,17 +160,16 @@ SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/Presen
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ BottomTranscriptView.swift,\ PerformanceStatusView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/BottomTranscriptView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/PerformanceStatusView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/BottomTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ HomeView.swift,\ ApplicationWelcome.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Home/Views/HomeView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/ApplicationWelcome.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Home/Views/HomeView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/PerformanceStatusView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/ApplicationWelcome.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ RecordingOverlayView.swift,\ ProgressGraph.swift,\ HistoryProgressView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Overlay/RecordingOverlayView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Components/ProgressGraph.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/HistoryProgressView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ RecordingOverlayView.swift,\ ProgressGraph.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Overlay/RecordingOverlayView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Components/ProgressGraph.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
 SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Overlay/RecordingOverlayView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
@@ -234,177 +179,104 @@ SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/Presen
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Progress/Views/HistoryProgressView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ AudioTrack.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioTrack.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioTrack.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ RecordingControl.swift,\ RecordingHeader.swift,\ RecordSessionInfoModal.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordingControl.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordingHeader.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordSessionInfoModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ PerformanceStatus.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/PerformanceStatus.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordingControl.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/PerformanceStatus.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordingHeader.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ BottomTranscript.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/BottomTranscript.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/BottomTranscript.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordSessionInfoModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
+SwiftDriverJobDiscovery normal arm64 Compiling FullPresentationTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftCompile normal arm64 Compiling\ SessionMetricCard.swift,\ Waveform.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/SessionMetricCard.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/Waveform.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/SessionMetricCard.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
+SwiftCompile normal arm64 Compiling\ Waveform.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/Waveform.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
 SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/Waveform.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftCompile normal arm64 Compiling\ RecordingViewModel.swift,\ RecordingView.swift,\ SessionRow.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Views/RecordingView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Components/SessionRow.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Compiling SessionMetricCard.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:461:29: warning: result of call to 'stop()' is unused
-        audioFillerDetector.stop()
-                            ^   ~~
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:67: warning: non-Sendable type 'FullAttempt' cannot be sent into main actor-isolated context in call to property 'presentation'; this is an error in the Swift 6 language mode
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                  ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift:54:13: note: class 'FullAttempt' does not conform to the 'Sendable' protocol
-final class FullAttempt: TranscriptProvider {
-            ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:81: warning: non-Sendable type 'PresentationSession?' of property 'presentation' cannot exit main actor-isolated context; this is an error in the Swift 6 language mode
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                                ^
-Swift.Optional:1:21: note: generic enum 'Optional' does not conform to the 'Sendable' protocol
-@frozen public enum Optional<Wrapped> : ~Copyable, ~Escapable where Wrapped : ~Copyable, Wrapped : ~Escapable {
-                    ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:121: warning: non-Sendable type 'FullAttempt' cannot be sent into main actor-isolated context in call to property 'presentation'; this is an error in the Swift 6 language mode
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                                                                        ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift:54:13: note: class 'FullAttempt' does not conform to the 'Sendable' protocol
-final class FullAttempt: TranscriptProvider {
-            ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:135: warning: non-Sendable type 'PresentationSession?' of property 'presentation' cannot exit main actor-isolated context; this is an error in the Swift 6 language mode
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                                                                                      ^
-Swift.Optional:1:21: note: generic enum 'Optional' does not conform to the 'Sendable' protocol
-@frozen public enum Optional<Wrapped> : ~Copyable, ~Escapable where Wrapped : ~Copyable, Wrapped : ~Escapable {
-                    ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:536:35: warning: main actor-isolated property 'presentation' can not be mutated from a nonisolated context
-                    masterSession.presentation = presentation
-                                  ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:536:35: note: consider declaring an isolated method on 'MainActor' to perform the mutation
-                    masterSession.presentation = presentation
-                                  ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift:65:9: note: mutation of this property is only permitted within the actor
-    var presentation: PresentationSession?
-        ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:540:31: warning: main actor-isolated property 'parentFullAttempt' can not be mutated from a nonisolated context
-                        slide.parentFullAttempt = masterSession
-                              ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:540:31: note: consider declaring an isolated method on 'MainActor' to perform the mutation
-                        slide.parentFullAttempt = masterSession
-                              ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift:114:9: note: mutation of this property is only permitted within the actor
-    var parentFullAttempt: FullAttempt?
-        ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:541:31: warning: main actor-isolated property 'parentPresentation' can not be mutated from a nonisolated context
-                        slide.parentPresentation = presentation
-                              ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:541:31: note: consider declaring an isolated method on 'MainActor' to perform the mutation
-                        slide.parentPresentation = presentation
-                              ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Models/SessionModel.swift:115:9: note: mutation of this property is only permitted within the actor
-    var parentPresentation: PresentationSession?
-        ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:40: warning: expression is 'async' but is not marked with 'await'; this is an error in the Swift 6 language mode
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-                                       await 
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:67: note: property access is 'async'
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                  ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:533:121: note: property access is 'async'
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
-                                                                                                                        ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:716:24: warning: main actor-isolated property 'isRecording' can not be referenced from a Sendable closure
-            guard self.isRecording else { timer.invalidate(); return }
-                       ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:16:20: note: property declared here
-    @Published var isRecording = false
-                   ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:717:18: warning: main actor-isolated property 'isKeynoteActive' can not be mutated from a Sendable closure
-            self.isKeynoteActive = self.keynoteMonitor.isKeynoteActive
-                 ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:42:20: note: mutation of this property is only permitted within the actor
-    @Published var isKeynoteActive: Bool = false
-                   ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:717:56: warning: main actor-isolated property 'isKeynoteActive' can not be referenced from a Sendable closure
-            self.isKeynoteActive = self.keynoteMonitor.isKeynoteActive
-                                                       ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Core/Keynote/KeynoteSlideMonitor.swift:14:22: note: property declared here
-    private(set) var isKeynoteActive: Bool = false
-                     ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:718:18: warning: main actor-isolated property 'keynoteSlide' can not be mutated from a Sendable closure
-            self.keynoteSlide = self.keynoteMonitor.currentSlide
-                 ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:39:20: note: mutation of this property is only permitted within the actor
-    @Published var keynoteSlide: Int? = nil
-                   ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:718:53: warning: main actor-isolated property 'currentSlide' can not be referenced from a Sendable closure
-            self.keynoteSlide = self.keynoteMonitor.currentSlide
-                                                    ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Core/Keynote/KeynoteSlideMonitor.swift:11:22: note: property declared here
-    private(set) var currentSlide: Int? = nil
-                     ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:759:14: warning: immutable value 'index' was never used; consider replacing with '_' or removing it
-        for (index, window) in windows.enumerated() {
-             ^~~~~
-             _
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:811:18: warning: main actor-isolated property 'elapsedTime' can not be mutated from a Sendable closure
-            self.elapsedTime = Date().timeIntervalSince(startDate)
-                 ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:22:20: note: mutation of this property is only permitted within the actor
-    @Published var elapsedTime: TimeInterval = 0
-                   ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:821:18: warning: main actor-isolated property 'elapsedTime' can not be mutated from a Sendable closure
-            self.elapsedTime = base + Date().timeIntervalSince(resumeDate)
-                 ^
-/Users/habil/Coding/ADA 2026/PresentationCoach/PresentationCoach/Features/Recording/ViewModels/RecordingViewModel.swift:22:20: note: mutation of this property is only permitted within the actor
-    @Published var elapsedTime: TimeInterval = 0
-                   ^
-
-SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Views/RecordingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
-    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
-    
+SwiftCompile normal arm64 Compiling\ SessionRow.swift,\ AudioPlayback.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Components/SessionRow.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioPlayback.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
 SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Session/Components/SessionRow.swift (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     
 
-SwiftDriverJobDiscovery normal arm64 Compiling ApplicationWelcome.swift, FeaturesIntroduction.swift, OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Shared/Components/AudioPlayback.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    
 
-SwiftDriverJobDiscovery normal arm64 Compiling RecordingControl.swift, RecordingHeader.swift, RecordSessionInfoModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Compiling SessionView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftDriverJobDiscovery normal arm64 Compiling SessionMetricCard.swift, Waveform.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ RecordSessionInfoModal.swift,\ RecordingView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordSessionInfoModal.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Views/RecordingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Components/RecordSessionInfoModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    
 
-SwiftDriverJobDiscovery normal arm64 Compiling BottomTranscriptView.swift, PerformanceStatusView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Recording/Views/RecordingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    
 
-SwiftDriverJobDiscovery normal arm64 Compiling SectionDetailsView.swift, PausedRecordingModal.swift, PrivacyPermissionModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Compiling SidebarView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftDriverJobDiscovery normal arm64 Compiling SessionModel.swift, AudioPlaybackView.swift, AudioTrackView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 Compiling\ FeaturesIntroduction.swift,\ OnboardingView.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/FeaturesIntroduction.swift /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Views/OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftDriverJobDiscovery normal arm64 Compiling RecordingViewModel.swift, RecordingView.swift, SessionRow.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Components/FeaturesIntroduction.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    
 
-SwiftDriverJobDiscovery normal arm64 Compiling RecordingOverlayView.swift, ProgressGraph.swift, HistoryProgressView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftCompile normal arm64 /Users/habil/Coding/ADA\ 2026/PresentationCoach/PresentationCoach/Features/Onboarding/Views/OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    
 
-SwiftDriverJobDiscovery normal arm64 Compiling PresentationCoachApp.swift, Router.swift, HomeView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Compiling PerformanceStatus.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
-SwiftDriverJobDiscovery normal arm64 Compiling FullPresentationTranscriptView.swift, SessionView.swift, SlideTranscriptView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+SwiftDriverJobDiscovery normal arm64 Emitting module for PresentationCoach (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriver\ Compilation\ Requirements PresentationCoach normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name PresentationCoach -Onone @/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftFileList -DDEBUG -default-isolation\=MainActor -enable-bare-slash-regex -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature GlobalActorIsolatedTypesUsability -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -target arm64-apple-macos26.0 -g -module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PackageFrameworks -F /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug -emit-localized-strings -emit-localized-strings-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64 -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache -output-file-map /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/habil/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach_const_extract_protocols.json -Xcc -iquote -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-generated-files.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-own-target-headers.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach-413ce07116fe9115f70a701c90351b8e-VFS/all-product-headers.yaml -Xcc -iquote -Xcc /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach-project-headers.hmap -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/include -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources-normal/arm64 -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources/arm64 -Xcc -I/Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach-Swift.h -working-directory /Users/habil/Coding/ADA\ 2026/PresentationCoach -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.swiftmodule /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftmodule /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.abi.json /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.abi.json (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.abi.json /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/arm64-apple-macos.abi.json
+
+Copy /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftsourceinfo (in target 'PresentationCoach' from project 'PresentationCoach')
+    cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.swiftsourceinfo /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling AudioTrack.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling BottomTranscript.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SessionRow.swift, AudioPlayback.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Waveform.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling FullPresentationProgressView.swift, PrivacyPermissionModal.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RecordingOverlayView.swift, ProgressGraph.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling FeaturesIntroduction.swift, OnboardingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling HomeView.swift, ApplicationWelcome.swift (in target 'PresentationCoach' from project 'PresentationCoach')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RecordSessionInfoModal.swift, RecordingView.swift (in target 'PresentationCoach' from project 'PresentationCoach')
 
 SwiftDriver\ Compilation PresentationCoach normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
@@ -426,8 +298,8 @@ Ld /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxg
 ExtractAppIntentsMetadata (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name PresentationCoach --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk --xcode-version 17F42 --platform-family macOS --deployment-target 26.0 --bundle-identifier cfhkv.Wavrd --output /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/Resources --target-triple arm64-apple-macos26.0 --binary-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app/Contents/MacOS/PresentationCoach --dependency-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach_dependency_info.dat --stringsdata-file /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftFileList --metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach.DependencyMetadataFileList --static-metadata-file-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/PresentationCoach.DependencyStaticMetadataFileList --swift-const-vals-list /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Intermediates.noindex/PresentationCoach.build/Debug/PresentationCoach.build/Objects-normal/arm64/PresentationCoach.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-06-17 00:14:25.629 appintentsmetadataprocessor[41779:9648552] Starting appintentsmetadataprocessor export
-2026-06-17 00:14:25.630 appintentsmetadataprocessor[41779:9648552] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-06-17 00:42:16.264 appintentsmetadataprocessor[44113:9686781] Starting appintentsmetadataprocessor export
+2026-06-17 00:42:16.265 appintentsmetadataprocessor[44113:9686781] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
 
 CopySwiftLibs /Users/habil/Library/Developer/Xcode/DerivedData/PresentationCoach-bzwtrqqkxgoibmgxajpluuacteic/Build/Products/Debug/PresentationCoach.app (in target 'PresentationCoach' from project 'PresentationCoach')
     cd /Users/habil/Coding/ADA\ 2026/PresentationCoach

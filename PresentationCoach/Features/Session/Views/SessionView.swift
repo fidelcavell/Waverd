@@ -91,7 +91,7 @@ struct SessionView: View {
                         value: "\(session.totalWords)",
                         title: "Total words",
                         description: "Total number of words spoken during this presentation.",
-                        destination: .fullPresentationTranscript
+                        destination: .fullPresentationTranscript(session)
                     )
                     
                     SessionMetricCard(
