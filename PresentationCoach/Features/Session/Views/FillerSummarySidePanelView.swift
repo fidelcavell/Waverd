@@ -48,7 +48,12 @@ struct FillerSummarySidePanelView: View {
                             .padding(.vertical, 20)
                     } else {
                         ForEach(Array(fillerSummaries.enumerated()), id: \.offset) { index, item in
-                            FillerSummaryRow(timestamp: "[--:--]", text: item.context, fillerKeyword: item.keyword)
+                            FillerSummaryRow(timestamp: formatTime(item.start), text: item.context, fillerKeyword: item.keyword) {
+                                audioPlayer.seek(to: item.start)
+                                if !audioPlayer.isPlaying {
+                                    audioPlayer.playPause()
+                                }
+                            }
                             Divider()
                         }
                     }
@@ -85,9 +90,9 @@ struct FillerSummarySidePanelView: View {
     }
     
     // Dynamically build the context around each filler word
-    private var fillerSummaries: [(keyword: String, context: String)] {
+    private var fillerSummaries: [(keyword: String, context: String, start: TimeInterval)] {
         let segments = session.highlightedSegments
-        var results = [(String, String)]()
+        var results = [(String, String, TimeInterval)]()
         
         for (i, segment) in segments.enumerated() {
             if segment.isFiller {
@@ -95,10 +100,17 @@ struct FillerSummarySidePanelView: View {
                 let endIdx = min(segments.count - 1, i + 5)
                 let contextWords = segments[startIdx...endIdx].map { $0.word }
                 let context = contextWords.joined(separator: " ")
-                results.append((segment.word, context))
+                let start = segment.start ?? 0
+                results.append((segment.word, context, start))
             }
         }
         return results
+    }
+    
+    private func formatTime(_ time: TimeInterval) -> String {
+        let minutes = Int(time) / 60
+        let seconds = Int(time) % 60
+        return String(format: "[%02d:%02d]", minutes, seconds)
     }
 }
 
@@ -107,19 +119,23 @@ private struct FillerSummaryRow: View {
     let timestamp: String
     let text: String
     let fillerKeyword: String
+    let onPlayTapped: () -> Void
     
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             
             // Play Button & Timestamp
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                Text(timestamp)
-                    .font(.body.monospacedDigit())
-                    .foregroundColor(.secondary)
+            Button(action: onPlayTapped) {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .font(.body)
+                        .foregroundColor(Color.Brand.primary)
+                    Text(timestamp)
+                        .font(.body.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
             }
+            .buttonStyle(.plain)
             .padding(.top, 2)
             
             textWithHighlights(fullText: text, target: fillerKeyword)

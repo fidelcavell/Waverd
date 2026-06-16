@@ -4,6 +4,8 @@ import SwiftData
 struct HighlightedSegment: Codable {
     let word: String
     let isFiller: Bool
+    var start: TimeInterval?
+    var end: TimeInterval?
 }
 
 protocol TranscriptProvider {
