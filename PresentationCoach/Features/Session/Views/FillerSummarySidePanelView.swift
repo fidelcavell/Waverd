@@ -9,6 +9,7 @@ import SwiftUI
 struct FillerSummarySidePanelView: View {
     @Binding var isPresented: Bool
     let session: TranscriptProvider
+    @State private var audioPlayer = AudioPlayer()
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,12 +41,17 @@ struct FillerSummarySidePanelView: View {
             // MARK: - Transcript List
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    FillerSummaryRow(timestamp: "[00:00]", text: "Selamat pagi semuanya, umm... terima kasih sudah hadir. Hari ini saya akan membahas mengenai pentingnya komunikasi yang efektif dalam lingkungan kerja.", fillerKeyword: "umm")
-                    Divider()
-                    FillerSummaryRow(timestamp: "[00:43]", text: "Jadi, ehm, komunikasi itu sebenarnya bukan hanya tentang berbicara, tetapi juga tentang bagaimana kita mendengarkan dan memahami orang lain.", fillerKeyword: "ehm")
-                    Divider()
-                    FillerSummaryRow(timestamp: "[02:17]", text: "Kemudian, saya ingin membahas beberapa tantangan yang sering dihadapi. Misalnya, kurangnya komunikasi, perbedaan persepsi, atau penggunaan media komunikasi yang tidak tepat. Nah, aaa... tantangan-tantangan ini perlu diatasi agar proses kerja dapat berjalan lebih lancar.", fillerKeyword: "aaa...")
-                    Divider()
+                    if fillerSummaries.isEmpty {
+                        Text("No fillers detected in this session. Great job!")
+                            .font(.bodyRegular)
+                            .foregroundColor(.secondary)
+                            .padding(.vertical, 20)
+                    } else {
+                        ForEach(Array(fillerSummaries.enumerated()), id: \.offset) { index, item in
+                            FillerSummaryRow(timestamp: "[--:--]", text: item.context, fillerKeyword: item.keyword)
+                            Divider()
+                        }
+                    }
                 }
             }
             
@@ -53,7 +59,7 @@ struct FillerSummarySidePanelView: View {
             
             // MARK: - Bottom Action Area
             VStack(spacing: 16) {
-                AudioPlayback(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+                AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
                 Button(action: { print("Practice tapped") }) {
                     Text("Practice This Section Again")
@@ -69,6 +75,30 @@ struct FillerSummarySidePanelView: View {
         }
         .frame(width: 450)
         .floatingCard(padding: 32)
+        .onAppear {
+            if let full = session as? FullAttempt, let url = full.audioFileURL {
+                audioPlayer.load(url: url)
+            } else if let slide = session as? SlideAttempt, let url = slide.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+    }
+    
+    // Dynamically build the context around each filler word
+    private var fillerSummaries: [(keyword: String, context: String)] {
+        let segments = session.highlightedSegments
+        var results = [(String, String)]()
+        
+        for (i, segment) in segments.enumerated() {
+            if segment.isFiller {
+                let startIdx = max(0, i - 5)
+                let endIdx = min(segments.count - 1, i + 5)
+                let contextWords = segments[startIdx...endIdx].map { $0.word }
+                let context = contextWords.joined(separator: " ")
+                results.append((segment.word, context))
+            }
+        }
+        return results
     }
 }
 

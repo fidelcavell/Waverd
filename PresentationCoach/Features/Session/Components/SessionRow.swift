@@ -22,7 +22,7 @@ struct SessionRow: View {
             Button(action: {
                 slideAudioPlayer.playPause()
             }) {
-                Image(systemName: "play.fill")
+                Image(systemName: slideAudioPlayer.isPlaying ? "pause.fill" : "play.fill")
                     .font(.bodyRegular)
                     .padding(12)
                     .background(Color(.lightGray).opacity(0.15))
@@ -30,7 +30,7 @@ struct SessionRow: View {
             }
             .buttonStyle(.plain)
             
-            Text(formatDuration(slideAudioPlayer.duration))
+            Text(formatDuration(session.duration))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             
@@ -60,6 +60,11 @@ struct SessionRow: View {
         .padding()
         .background(Color(.controlBackgroundColor))
         .cornerRadius(12)
+        .onAppear {
+            if let url = session.audioFileURL {
+                slideAudioPlayer.load(url: url)
+            }
+        }
     }
 }
 
