@@ -192,17 +192,47 @@ final class RecordingViewModel: ObservableObject {
             let url = URL(fileURLWithPath: path)
             setupRecording(for: url, jumpToSlide: slide)
         } else {
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [UTType.presentation]
-            panel.allowsMultipleSelection = false
-            panel.canChooseDirectories = false
-            panel.canCreateDirectories = false
-            panel.title = "Select a Keynote Presentation"
+            self.isWaitingForKeynote = true
+            AppState.shared.isRecordingActive = true
             
-            panel.begin { [weak self] response in
-                guard response == .OK, let url = panel.url, let self = self else { return }
-                self.setupRecording(for: url, jumpToSlide: 1)
+            self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
+                guard let self = self else { return }
+                if self.isWaitingForKeynote && isPlaying {
+                    let pollPath = self.keynoteMonitor.currentDocumentPath
+                    let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
+                    print("[KeynoteTrack] Recording started.")
+                    print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
+                    print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
+                    print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                    self.isWaitingForKeynote = false
+                    Task { await self.startRecording() }
+                } else if !isPlaying && self.isRecording {
+                    self.pauseRecording()
+                }
             }
+            
+            self.keynoteMonitor.start()
+        }
+    }
+    
+    func openKeynoteFilePicker() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType.presentation]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canCreateDirectories = false
+        panel.title = "Select a Keynote Presentation"
+        
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url, let self = self else { return }
+            
+            var selectedPath = url.path
+            if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
+            self.activeKeynoteFilePath = selectedPath
+            
+            // Force stop any currently active presentation before opening the new file
+            self.keynoteMonitor.stopPresentation()
+            self.keynoteMonitor.openAndPresent(url: url)
         }
     }
     

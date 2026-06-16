@@ -27,7 +27,7 @@ struct RecordingControl: View {
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("Opening Keynote and starting presentation...\nRecording will start automatically once slideshow begins.")
+                    Text("Waiting for keynote...\nRecording will start automatically once slideshow begins.")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                 }
@@ -37,6 +37,13 @@ struct RecordingControl: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
+            }
+
+            if vm.activeKeynoteFilePath == nil {
+                Button("Open Keynote") {
+                    vm.openKeynoteFilePicker()
+                }
+                .buttonStyle(.borderedProminent)
             }
 
             Button("Cancel") {
