@@ -35,6 +35,14 @@ struct SlideSectionData: Identifiable, Hashable {
 struct FullPresentationProgressView: View {
     let masterSession: PresentationSession
     
+    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject var sidebarVM: SidebarViewModel
+    @EnvironmentObject var router: Router
+    
+    @State private var presentationToDelete: PresentationSession?
+    @State private var presentationToRename: PresentationSession?
+    @State private var newPresentationName: String = ""
+    
     @Query private var fullAttempts: [FullAttempt]
     @Query private var slideAttempts: [SlideAttempt]
     
@@ -105,9 +113,40 @@ struct FullPresentationProgressView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
-                    .font(.largeTitleBold)
-                    .padding(.bottom, 40)
+                HStack(spacing: 16) {
+                    Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                        .font(.largeTitleBold)
+                    
+                    Spacer()
+                    
+                    HStack(spacing: 12) {
+                        Button {
+                            togglePin()
+                        } label: {
+                            Image(systemName: masterSession.isPinned ? "pin.slash" : "pin")
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button {
+                            prepareRename()
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button {
+                            prepareDelete()
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color(.controlBackgroundColor), in: Capsule())
+                }
+                .padding(.bottom, 40)
                 
                 OverviewCard(sessions: currentSessions)
                     .padding(.bottom, 32)
@@ -124,6 +163,80 @@ struct FullPresentationProgressView: View {
             .padding(.horizontal, 24)
         }
         .background(Color(NSColor.windowBackgroundColor))
+        .alert("Delete Presentation", isPresented: Binding(
+            get: { presentationToDelete != nil },
+            set: { if !$0 { presentationToDelete = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                deletePresentation()
+            }
+        } message: {
+            Text("Are you sure you want to delete this presentation? This action cannot be undone.")
+        }
+        .sheet(isPresented: Binding(
+            get: { presentationToRename != nil },
+            set: { if !$0 { presentationToRename = nil } }
+        )) {
+            RenamePresentationPrompt(
+                title: $newPresentationName,
+                onCancel: {
+                    presentationToRename = nil
+                    newPresentationName = ""
+                },
+                onSave: { title in
+                    performRename(title: title)
+                }
+            )
+        }
+    }
+    
+    // MARK: - Actions
+    
+    private func togglePin() {
+        masterSession.isPinned.toggle()
+        try? modelContext.save()
+        updateSidebarLocally()
+    }
+    
+    private func prepareRename() {
+        newPresentationName = masterSession.title
+        presentationToRename = masterSession
+    }
+    
+    private func performRename(title: String) {
+        masterSession.title = title
+        try? modelContext.save()
+        updateSidebarLocally()
+        
+        presentationToRename = nil
+        newPresentationName = ""
+    }
+    
+    private func prepareDelete() {
+        presentationToDelete = masterSession
+    }
+    
+    private func deletePresentation() {
+        router.sidebarSelection = .home
+        modelContext.delete(masterSession)
+        try? modelContext.save()
+        
+        if let index = sidebarVM.presentations.firstIndex(where: { $0.id == masterSession.id }) {
+            sidebarVM.presentations.remove(at: index)
+        }
+    }
+    
+    private func updateSidebarLocally() {
+        if let index = sidebarVM.presentations.firstIndex(where: { $0.id == masterSession.id }) {
+            sidebarVM.presentations[index].isPinned = masterSession.isPinned
+            sidebarVM.presentations[index].name = masterSession.title.isEmpty ? "Untitled Presentation" : masterSession.title
+            
+            // Re-sort
+            let pinned = sidebarVM.presentations.filter { $0.isPinned }
+            let unpinned = sidebarVM.presentations.filter { !$0.isPinned }
+            sidebarVM.presentations = pinned + unpinned
+        }
     }
 }
 

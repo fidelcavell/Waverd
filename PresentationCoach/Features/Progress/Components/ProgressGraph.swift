@@ -205,9 +205,9 @@ struct ProgressGraph: View {
                             }
                             
                             VStack(spacing: 8) {
-                                Text("Mulai latihanmu")
+                                Text("Start your practice")
                                     .font(.title2)
-                                Text("Rekam presentasi dan lihat bagaimana filler words,\njeda, dan penyampaianmu berkembang di setiap sesi")
+                                Text("Record presentations and see how your filler words, pauses and delivery develop with each session")
                                     .font(.bodyRegular)
                                     .foregroundColor(.secondary)
                                     .multilineTextAlignment(.center)

@@ -202,18 +202,18 @@ struct SidebarView: View {
         .environmentObject(router)
         .environmentObject(recordingVM)
         .environmentObject(viewModel)
-        .alert("Hapus Presentasi", isPresented: Binding(
+        .alert("Delete Presentation", isPresented: Binding(
             get: { presentationToDelete != nil },
             set: { if !$0 { presentationToDelete = nil } }
         )) {
-            Button("Batal", role: .cancel) { }
-            Button("Hapus", role: .destructive) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
                 if let session = presentationToDelete {
                     deletePresentation(session)
                 }
             }
         } message: {
-            Text("Apakah Anda yakin ingin menghapus presentasi ini? Tindakan ini tidak dapat dibatalkan.")
+            Text("Are you sure you want to delete this presentation? This action cannot be undone.")
         }
         .sheet(isPresented: Binding(
             get: { presentationToRename != nil },
@@ -245,7 +245,7 @@ struct SidebarView: View {
                         .frame(width: 150)
                         .tint(Color.Brand.primary)
                     
-                    Text("Processing AI: \(Int(recordingVM.transcriptionProgress * 100))%")
+                    Text("Processing Audio: \(Int(recordingVM.transcriptionProgress * 100))%")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -334,17 +334,17 @@ private struct PresentationRowView: View {
     @ViewBuilder
     private var contextMenuItems: some View {
         Button(action: onPin) {
-            Label(presentation.isPinned ? "Unpin Presentasi" : "Pin Presentasi", systemImage: presentation.isPinned ? "pin.slash" : "pin")
+            Label(presentation.isPinned ? "Unpin Presentation" : "Pin Presentation", systemImage: presentation.isPinned ? "pin.slash" : "pin")
         }
         
         Button(action: onRename) {
-            Label("Ubah Nama Presentasi", systemImage: "pencil")
+            Label("Change Presentation Name", systemImage: "pencil")
         }
         
         Divider()
         
         Button(role: .destructive, action: onDelete) {
-            Label("Hapus \"\(presentation.name)\"", systemImage: "trash")
+            Label("Delete \"\(presentation.name)\"", systemImage: "trash")
                 .foregroundStyle(Color.red)
         }
     }
@@ -352,7 +352,7 @@ private struct PresentationRowView: View {
 
 // MARK: - Rename Prompt
 
-private struct RenamePresentationPrompt: View {
+struct RenamePresentationPrompt: View {
     @Binding var title: String
     let onCancel: () -> Void
     let onSave: (String) -> Void
@@ -365,13 +365,13 @@ private struct RenamePresentationPrompt: View {
     
     var body: some View {
         VStack(spacing: 22) {
-            Text("Ubah nama presentasi")
+            Text("Change Presentation Name")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color.Text.onDefault)
                 .frame(maxWidth: 320)
             
-            TextField("Nama Presentasi", text: $title)
+            TextField("Presentation Name", text: $title)
                 .textFieldStyle(.roundedBorder)
                 .font(.title3)
                 .focused($isTitleFieldFocused)
@@ -380,7 +380,7 @@ private struct RenamePresentationPrompt: View {
             
             HStack(spacing: 16) {
                 Button(action: onCancel) {
-                    Text("Batal")
+                    Text("Cancel")
                         .font(.headline)
                         .frame(width: 118, height: 22)
                 }
@@ -388,7 +388,7 @@ private struct RenamePresentationPrompt: View {
                 .controlSize(.large)
                 
                 Button(action: saveTitle) {
-                    Text("Simpan")
+                    Text("Save")
                         .font(.headline)
                         .frame(width: 118, height: 22)
                 }
