@@ -16,6 +16,11 @@ struct SidebarView: View {
     @State private var expandedPresentations: Set<UUID> = []
     @State private var isPresentationListExpanded: Bool = true
     
+    @Environment(\.modelContext) private var modelContext
+    @State private var presentationToDelete: PresentationSession?
+    @State private var presentationToRename: PresentationSession?
+    @State private var newPresentationName: String = ""
+    
     @Query(
         sort: \PresentationSession.createdAt, order: .reverse
     ) private var masterSessions: [PresentationSession]
@@ -102,24 +107,22 @@ struct SidebarView: View {
                                             }
                                         } label: {
                                             NavigationLink(value: SidebarItem.presentation(presentation.id)) {
-                                                HStack(spacing: 8) {
-                                                    Image(systemName: presentation.iconName)
-                                                        .font(.title3Regular)
-                                                    Text(presentation.name)
-                                                        .font(.bodyRegular)
-                                                }
-                                                .padding(.vertical, 4)
+                                                PresentationRowView(
+                                                    presentation: presentation,
+                                                    onPin: { togglePin(presentationID: presentation.id) },
+                                                    onRename: { prepareRename(for: presentation.id) },
+                                                    onDelete: { prepareDelete(for: presentation.id) }
+                                                )
                                             }
                                         }
                                     } else {
                                         NavigationLink(value: SidebarItem.presentation(presentation.id)) {
-                                            HStack(spacing: 8) {
-                                                Image(systemName: presentation.iconName)
-                                                    .font(.title3Regular)
-                                                Text(presentation.name)
-                                                    .font(.bodyRegular)
-                                            }
-                                            .padding(.vertical, 4)
+                                            PresentationRowView(
+                                                presentation: presentation,
+                                                onPin: { togglePin(presentationID: presentation.id) },
+                                                onRename: { prepareRename(for: presentation.id) },
+                                                onDelete: { prepareDelete(for: presentation.id) }
+                                            )
                                         }
                                     }
                                 }
@@ -197,8 +200,42 @@ struct SidebarView: View {
             }
         }
         .environmentObject(router)
-        .environmentObject(viewModel)
         .environmentObject(recordingVM)
+        .environmentObject(viewModel)
+        .alert("Hapus Presentasi", isPresented: Binding(
+            get: { presentationToDelete != nil },
+            set: { if !$0 { presentationToDelete = nil } }
+        )) {
+            Button("Batal", role: .cancel) { }
+            Button("Hapus", role: .destructive) {
+                if let session = presentationToDelete {
+                    deletePresentation(session)
+                }
+            }
+        } message: {
+            Text("Apakah Anda yakin ingin menghapus presentasi ini? Tindakan ini tidak dapat dibatalkan.")
+        }
+        .sheet(isPresented: Binding(
+            get: { presentationToRename != nil },
+            set: { if !$0 { presentationToRename = nil } }
+        )) {
+            RenamePresentationPrompt(
+                title: $newPresentationName,
+                onCancel: {
+                    presentationToRename = nil
+                    newPresentationName = ""
+                },
+                onSave: { title in
+                    if let session = presentationToRename {
+                        session.title = title
+                        try? modelContext.save()
+                        viewModel.update(masters: masterSessions, slides: slideSessions)
+                    }
+                    presentationToRename = nil
+                    newPresentationName = ""
+                }
+            )
+        }
         .frame(minWidth: 1000, minHeight: 650)
         .overlay(alignment: .topTrailing) {
             if recordingVM.isBackgroundProcessing {
@@ -233,9 +270,146 @@ struct SidebarView: View {
             RecordingOverlayWindowController.shared.bind(to: recordingVM)
         }
     }
+    
+    private func prepareRename(for presentationID: UUID) {
+        if let session = masterSessions.first(where: { $0.id == presentationID }) {
+            newPresentationName = session.title
+            presentationToRename = session
+        }
+    }
+    
+    private func prepareDelete(for presentationID: UUID) {
+        if let session = masterSessions.first(where: { $0.id == presentationID }) {
+            presentationToDelete = session
+        }
+    }
+    
+    private func togglePin(presentationID: UUID) {
+        if let session = masterSessions.first(where: { $0.id == presentationID }) {
+            session.isPinned.toggle()
+            try? modelContext.save()
+            viewModel.update(masters: masterSessions, slides: slideSessions)
+        }
+    }
+    
+    private func deletePresentation(_ session: PresentationSession) {
+        if case .presentation(let id) = router.sidebarSelection, id == session.id {
+            router.sidebarSelection = .home
+        }
+        modelContext.delete(session)
+        try? modelContext.save()
+        viewModel.update(masters: masterSessions, slides: slideSessions)
+    }
 }
 
+// MARK: - Row View
 
+private struct PresentationRowView: View {
+    let presentation: PresentationFolder
+    let onPin: () -> Void
+    let onRename: () -> Void
+    let onDelete: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: presentation.iconName)
+                .font(.title3Regular)
+            Text(presentation.name)
+                .font(.bodyRegular)
+                .lineLimit(1)
+            Spacer()
+            
+            if presentation.isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .contextMenu {
+            contextMenuItems
+        }
+    }
+    
+    @ViewBuilder
+    private var contextMenuItems: some View {
+        Button(action: onPin) {
+            Label(presentation.isPinned ? "Unpin Presentasi" : "Pin Presentasi", systemImage: presentation.isPinned ? "pin.slash" : "pin")
+        }
+        
+        Button(action: onRename) {
+            Label("Ubah Nama Presentasi", systemImage: "pencil")
+        }
+        
+        Divider()
+        
+        Button(role: .destructive, action: onDelete) {
+            Label("Hapus \"\(presentation.name)\"", systemImage: "trash")
+                .foregroundStyle(Color.red)
+        }
+    }
+}
+
+// MARK: - Rename Prompt
+
+private struct RenamePresentationPrompt: View {
+    @Binding var title: String
+    let onCancel: () -> Void
+    let onSave: (String) -> Void
+    
+    @FocusState private var isTitleFieldFocused: Bool
+    
+    private var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    var body: some View {
+        VStack(spacing: 22) {
+            Text("Ubah nama presentasi")
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.Text.onDefault)
+                .frame(maxWidth: 320)
+            
+            TextField("Nama Presentasi", text: $title)
+                .textFieldStyle(.roundedBorder)
+                .font(.title3)
+                .focused($isTitleFieldFocused)
+                .onSubmit(saveTitle)
+                .frame(width: 320)
+            
+            HStack(spacing: 16) {
+                Button(action: onCancel) {
+                    Text("Batal")
+                        .font(.headline)
+                        .frame(width: 118, height: 22)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                
+                Button(action: saveTitle) {
+                    Text("Simpan")
+                        .font(.headline)
+                        .frame(width: 118, height: 22)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(Color.Brand.primary)
+                .disabled(trimmedTitle.isEmpty)
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 30)
+        .padding(.vertical, 28)
+        .frame(width: 380)
+        .onAppear { isTitleFieldFocused = true }
+    }
+    
+    private func saveTitle() {
+        guard !trimmedTitle.isEmpty else { return }
+        onSave(trimmedTitle)
+    }
+}
 
 // MARK: - Preview Block
 #Preview {

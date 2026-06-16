@@ -26,6 +26,7 @@ final class PresentationSession {
     var keynotePath: String = ""
     var firstSlide: Int = 1
     var lastSlide: Int = 1
+    var isPinned: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \FullAttempt.presentation)
     var fullAttempts: [FullAttempt] = []
