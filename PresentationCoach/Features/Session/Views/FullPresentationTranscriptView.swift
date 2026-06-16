@@ -12,6 +12,7 @@ struct FullPresentationTranscriptView: View {
     @EnvironmentObject var recordingVM: RecordingViewModel
     
     let session: FullAttempt
+    @State private var audioPlayer = AudioPlayer()
     
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +49,12 @@ struct FullPresentationTranscriptView: View {
                                 .fontWeight(.bold)
                                 .foregroundColor(.primary)
                             
-                            Button(action: {}) {
+                            Button(action: {
+                                audioPlayer.seek(to: 0)
+                                if !audioPlayer.isPlaying {
+                                    audioPlayer.playPause()
+                                }
+                            }) {
                                 HStack(spacing: 4) {
                                     Image(systemName: "play.fill")
                                         .font(.bodyRegular)
@@ -79,11 +85,16 @@ struct FullPresentationTranscriptView: View {
                 .padding(.vertical, 20)
             }
             
-            BottomTranscript(session: session, hasPracticeButton: false)
+            BottomTranscript(session: session, hasPracticeButton: false, audioPlayer: audioPlayer)
                 .padding(.horizontal, 42)
                 .padding(.vertical, 12)
         }
         .navigationTitle("Full Transcript")
+        .onAppear {
+            if let url = session.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
     }
 }
 

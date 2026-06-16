@@ -43,6 +43,7 @@ struct SlideTranscriptView: View {
     }
     
     @State private var showFillerSidebar = false
+    @State private var audioPlayer = AudioPlayer()
     private var formattedDisplayDate: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "dd MMM yyyy HH:mm 'WIB'"
@@ -131,7 +132,8 @@ struct SlideTranscriptView: View {
                                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                                         showFillerSidebar = true
                                     }
-                                }
+                                },
+                                audioPlayer: audioPlayer
                             )
                         }
                         .floatingCard(padding: 0)
@@ -156,6 +158,16 @@ struct SlideTranscriptView: View {
                 FillerSummarySidePanelView(isPresented: $showFillerSidebar, session: selectedSession)
                     .transition(.move(edge: .trailing))
                     .zIndex(2)
+            }
+        }
+        .onAppear {
+            if let url = selectedSession.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+        .onChange(of: selectedSession.id) { _, _ in
+            if let url = selectedSession.audioFileURL {
+                audioPlayer.load(url: url)
             }
         }
     }

@@ -11,6 +11,8 @@ struct BottomTranscript: View {
     let session: TranscriptProvider
     let hasPracticeButton: Bool
     var onFillerSummaryTapped: (() -> Void)? = nil
+    let audioPlayer: AudioPlayer
+    
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
@@ -27,7 +29,7 @@ struct BottomTranscript: View {
                 MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlayback(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+            AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
             
             if hasPracticeButton {
                 Button {
@@ -90,6 +92,7 @@ private struct MetricCard: View {
 #Preview {
     BottomTranscript(
         session: FullAttempt(),
-        hasPracticeButton: true
+        hasPracticeButton: true,
+        audioPlayer: AudioPlayer()
     )
 }
