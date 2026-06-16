@@ -134,13 +134,39 @@ private struct OverviewCard: View {
         sessions.reduce(0) { $0 + $1.durationInMinutes }
     }
     
+    var improvementData: (text: String, arrow: String, color: Color) {
+        guard sessions.count > 1, let first = sessions.first, let last = sessions.last else {
+            return ("No Data", "-", .gray)
+        }
+        let initialFillers = first.totalFillers
+        let latestFillers = last.totalFillers
+        
+        if initialFillers > 0 {
+            let diff = initialFillers - latestFillers
+            let percentage = Int((Double(diff) / Double(initialFillers)) * 100)
+            
+            if diff > 0 {
+                return ("\(abs(percentage))%", "↑", .green)
+            } else if diff < 0 {
+                return ("\(abs(percentage))%", "↓", .red)
+            } else {
+                return ("0%", "-", .gray)
+            }
+        } else if initialFillers == 0 && latestFillers > 0 {
+            return ("-100%", "↓", .red)
+        } else {
+            return ("0%", "-", .gray)
+        }
+    }
+    
     var body: some View {
         HStack(spacing: 16) {
             // Card 1: Improvement
             if sessions.count > 1 {
+                let data = improvementData
                 StatCard(title: "Improvement", segments: [
-                    (text: "↑", color: .green),
-                    (text: " 32%", color: .primary)
+                    (text: data.arrow, color: data.color),
+                    (text: " \(data.text)", color: .primary)
                 ])
             } else {
                 StatCard(title: "Improvement", primaryValue: "No Data", valueColor: .gray)

@@ -147,8 +147,8 @@ private struct HistoryRowCardView: View {
                 Text(title)
                     .font(.title2Semibold)
                 
-                // Dummy time
-                Text("10:42 PM")
+                // Real time
+                Text(session.date.formatted(date: .omitted, time: .shortened))
                     .font(.title2)
                     .foregroundColor(.secondary)
             }
@@ -180,7 +180,17 @@ private struct HistoryRowCardView: View {
                         Image(systemName: Icon.min).foregroundColor(.secondary)
                     }
                     
-                    Text("\(abs(session.totalFillers - firstSessionFillers))%") // 👈 Added % back
+                    let percentage: Int = {
+                        if firstSessionFillers > 0 {
+                            let diff = firstSessionFillers - session.totalFillers
+                            return Int((Double(diff) / Double(firstSessionFillers)) * 100)
+                        } else if firstSessionFillers == 0 && session.totalFillers > 0 {
+                            return -100
+                        }
+                        return 0
+                    }()
+                    
+                    Text("\(abs(percentage))%")
                         .font(.titleSemibold)
                 }
                 Text("Improved")
