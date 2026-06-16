@@ -60,40 +60,58 @@ struct SidebarView: View {
                         
                         // Dynamic Presentation List
                         Section(isExpanded: $isPresentationListExpanded) {
-                            ForEach(viewModel.presentations) { presentation in
-                                if let slides = presentation.slides, !slides.isEmpty {
-                                    DisclosureGroup(
-                                        isExpanded: Binding(
-                                            get: { expandedPresentations.contains(presentation.id) },
-                                            set: { isExpanded in
-                                                if isExpanded {
-                                                    expandedPresentations.insert(presentation.id)
-                                                } else {
-                                                    expandedPresentations.remove(presentation.id)
+                            if viewModel.presentations.isEmpty {
+                                Text("No presentations yet")
+                                    .font(.bodyRegular)
+                                    .foregroundColor(.secondary)
+                                    .padding(.vertical, 4)
+                                    .padding(.horizontal, 4)
+                            } else {
+                                ForEach(viewModel.presentations) { presentation in
+                                    if let slides = presentation.slides, !slides.isEmpty {
+                                        DisclosureGroup(
+                                            isExpanded: Binding(
+                                                get: { expandedPresentations.contains(presentation.id) },
+                                                set: { isExpanded in
+                                                    if isExpanded {
+                                                        expandedPresentations.insert(presentation.id)
+                                                    } else {
+                                                        expandedPresentations.remove(presentation.id)
+                                                    }
+                                                }
+                                            )
+                                        ) {
+                                            ForEach(slides) { slide in
+                                                NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
+                                                    HStack(alignment: .center, spacing: 8) {
+                                                        Image(systemName: slide.iconName)
+                                                            .font(.title3Regular)
+                                                        Text(slide.name)
+                                                            .font(.bodyRegular)
+                                                        
+                                                        Text(slide.status.label)
+                                                            .font(.caption)
+                                                            .foregroundStyle(slide.status.color)
+                                                            .padding(.vertical, 6)
+                                                            .padding(.horizontal, 8)
+                                                            .background(slide.status.color.opacity(0.15), in: Capsule())
+                                                    }
+                                                    .padding(.vertical, 4)
+                                                    .padding(.leading, 8)
                                                 }
                                             }
-                                        )
-                                    ) {
-                                        ForEach(slides) { slide in
-                                            NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
-                                                HStack(alignment: .center, spacing: 8) {
-                                                    Image(systemName: slide.iconName)
+                                        } label: {
+                                            NavigationLink(value: SidebarItem.presentation(presentation.id)) {
+                                                HStack(spacing: 8) {
+                                                    Image(systemName: presentation.iconName)
                                                         .font(.title3Regular)
-                                                    Text(slide.name)
+                                                    Text(presentation.name)
                                                         .font(.bodyRegular)
-                                                    
-                                                    Text(slide.status.label)
-                                                        .font(.caption)
-                                                        .foregroundStyle(slide.status.color)
-                                                        .padding(.vertical, 6)
-                                                        .padding(.horizontal, 8)
-                                                        .background(slide.status.color.opacity(0.15), in: Capsule())
                                                 }
                                                 .padding(.vertical, 4)
-                                                .padding(.leading, 8)
                                             }
                                         }
-                                    } label: {
+                                    } else {
                                         NavigationLink(value: SidebarItem.presentation(presentation.id)) {
                                             HStack(spacing: 8) {
                                                 Image(systemName: presentation.iconName)
@@ -103,16 +121,6 @@ struct SidebarView: View {
                                             }
                                             .padding(.vertical, 4)
                                         }
-                                    }
-                                } else {
-                                    NavigationLink(value: SidebarItem.presentation(presentation.id)) {
-                                        HStack(spacing: 8) {
-                                            Image(systemName: presentation.iconName)
-                                                .font(.title3Regular)
-                                            Text(presentation.name)
-                                                .font(.bodyRegular)
-                                        }
-                                        .padding(.vertical, 4)
                                     }
                                 }
                             }
@@ -227,103 +235,7 @@ struct SidebarView: View {
     }
 }
 
-// MARK: - [TEMPORARY DUMMY] FullAttempt's dummy data
-extension FullAttempt {
-    static var dummyError: FullAttempt {
-        let session = FullAttempt()
-        
-        session.id = UUID()
-        session.date = Date()
-        session.duration = 192.0
-        
-        let dummySegments = [
-            HighlightedSegment(word: "Good", isFiller: false),
-            HighlightedSegment(word: "morning", isFiller: false),
-            HighlightedSegment(word: "everyone.", isFiller: false),
-            HighlightedSegment(word: "uh", isFiller: true),
-            HighlightedSegment(word: "Today", isFiller: false),
-            HighlightedSegment(word: "we", isFiller: false),
-            HighlightedSegment(word: "are", isFiller: false),
-            HighlightedSegment(word: "um", isFiller: true),
-            HighlightedSegment(word: "pitching", isFiller: false),
-            HighlightedSegment(word: "our", isFiller: false),
-            HighlightedSegment(word: "new", isFiller: false),
-            HighlightedSegment(word: "strategy.", isFiller: false),
-            HighlightedSegment(word: "like", isFiller: true)
-        ]
-        
-        let dummyFillers = [
-            FillerEvent(start: 12.2, end: 12.8, type: .pause, confidence: 0.94),
-            FillerEvent(start: 15.0, end: 15.6, type: .shortSilence, confidence: 0.89),
-            FillerEvent(start: 32.1, end: 32.9, type: .pause, confidence: 0.76),
-            FillerEvent(start: 45.4, end: 46.0, type: .shortSilence, confidence: 0.91),
-            FillerEvent(start: 75.1, end: 75.8, type: .pause, confidence: 0.98),
-            FillerEvent(start: 82.3, end: 82.7, type: .pause, confidence: 0.85),
-            FillerEvent(start: 110.0, end: 110.6, type: .shortSilence, confidence: 0.72),
-            FillerEvent(start: 140.1, end: 140.8, type: .pause, confidence: 0.95)
-        ]
-        
-        session.totalWords = dummySegments.count
-        session.fillerCount = dummyFillers.count
-        session.transcript = dummySegments.map { $0.word }.joined(separator: " ")
-        session.audioFileURL = URL(string: "file:///dummy/path/master_recording.m4a")
-        
-        let encoder = JSONEncoder()
-        if let encodedSegments = try? encoder.encode(dummySegments) {
-            session.highlightedSegmentsData = encodedSegments
-        }
-        
-        if let encodedFillers = try? encoder.encode(dummyFillers) {
-            session.fillerEventsData = encodedFillers
-        }
-        
-        return session
-    }
-    
-    static var dummySuccess: FullAttempt {
-        let session = FullAttempt()
-        
-        session.id = UUID()
-        session.date = Date()
-        session.duration = 192.0
-        
-        let dummySegments = [
-            HighlightedSegment(word: "Good", isFiller: false),
-            HighlightedSegment(word: "morning", isFiller: false),
-            HighlightedSegment(word: "everyone.", isFiller: false),
-            HighlightedSegment(word: "uh", isFiller: true),
-            HighlightedSegment(word: "Today", isFiller: false),
-            HighlightedSegment(word: "we", isFiller: false),
-            HighlightedSegment(word: "are", isFiller: false),
-            HighlightedSegment(word: "um", isFiller: true),
-            HighlightedSegment(word: "pitching", isFiller: false),
-            HighlightedSegment(word: "our", isFiller: false),
-            HighlightedSegment(word: "new", isFiller: false),
-            HighlightedSegment(word: "strategy.", isFiller: false),
-            HighlightedSegment(word: "like", isFiller: true)
-        ]
-        
-        let dummyFillers = [
-            FillerEvent(start: 12.2, end: 12.8, type: .pause, confidence: 0.94)
-        ]
-        
-        session.totalWords = dummySegments.count
-        session.fillerCount = dummyFillers.count
-        session.transcript = dummySegments.map { $0.word }.joined(separator: " ")
-        session.audioFileURL = URL(string: "file:///dummy/path/master_recording.m4a")
-        
-        let encoder = JSONEncoder()
-        if let encodedSegments = try? encoder.encode(dummySegments) {
-            session.highlightedSegmentsData = encodedSegments
-        }
-        
-        if let encodedFillers = try? encoder.encode(dummyFillers) {
-            session.fillerEventsData = encodedFillers
-        }
-        
-        return session
-    }
-}
+
 
 // MARK: - Preview Block
 #Preview {
