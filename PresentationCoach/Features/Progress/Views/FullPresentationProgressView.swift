@@ -109,14 +109,14 @@ struct FullPresentationProgressView: View {
                     .font(.largeTitleBold)
                     .padding(.bottom, 40)
                 
-                OverviewCardsSection(sessions: currentSessions)
+                OverviewCard(sessions: currentSessions)
                     .padding(.bottom, 32)
     
-                ProgressGraphSection(parentSession: masterSession, sessions: currentSessions)
+                ProgressGraph(parentSession: masterSession, sessions: currentSessions)
                     .padding(.bottom, 52)
                 
                 if !slideDetails.isEmpty {
-                    DetailsPerSectionView(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                    DetailPerSection(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
                         .padding(.bottom, 40)
                 }
             }
@@ -127,7 +127,7 @@ struct FullPresentationProgressView: View {
     }
 }
 
-struct OverviewCardsSection: View {
+private struct OverviewCard: View {
     let sessions: [PracticeSession]
     
     var totalTime: Int {
@@ -164,7 +164,7 @@ struct OverviewCardsSection: View {
     }
 }
 
-struct DetailsPerSectionView: View {
+private struct DetailPerSection: View {
     // [TEMPORARY]
     let parentSession: PresentationSession
     
@@ -186,7 +186,7 @@ struct DetailsPerSectionView: View {
     }
 }
 
-struct SlideDetailCard: View {
+private struct SlideDetailCard: View {
     // [TEMPORARY]
     let parentSession: PresentationSession
     

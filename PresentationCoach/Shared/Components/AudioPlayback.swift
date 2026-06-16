@@ -6,7 +6,7 @@
 //
 import SwiftUI
 
-struct AudioPlaybackView: View {
+struct AudioPlayback: View {
     let player: AudioPlayer
     let fillerEvents: [FillerEvent]
     let slideAttempts: [SlideAttempt]
@@ -25,7 +25,7 @@ struct AudioPlaybackView: View {
             .buttonStyle(.plain)
             
             // Audio wave indicator
-            AudioTrackView(
+            AudioTrack(
                 fillerEvents: fillerEvents,
                 currentTime: player.currentTime,
                 duration: player.duration,
@@ -41,7 +41,7 @@ struct AudioPlaybackView: View {
 }
 
 #Preview {
-    AudioPlaybackView(
+    AudioPlayback(
         player: AudioPlayer(),
         fillerEvents: [],
         slideAttempts: []

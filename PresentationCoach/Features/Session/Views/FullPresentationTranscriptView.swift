@@ -131,7 +131,7 @@ struct FullPresentationTranscriptView: View {
                 .padding(.vertical, 20)
             }
             
-            BottomTranscriptView(session: FullAttempt(), hasPracticeButton: false)
+            BottomTranscript(session: FullAttempt(), hasPracticeButton: false)
                 .padding(.horizontal, 42)
                 .padding(.vertical, 12)
         }

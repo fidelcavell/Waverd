@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// A segmented presentation timeline scrubber that sizes segments based on slide timestamps and displays filler word events.
-struct AudioTrackView: View {
+struct AudioTrack: View {
     /// Array of filler word events decoded from your session data model.
     let fillerEvents: [FillerEvent]
     
@@ -193,7 +193,7 @@ private extension View {
 
 // MARK: - Complete Canvas Xcode Previews
 #Preview("Proportional Timeline Layout") {
-    AudioTrackView(
+    AudioTrack(
         fillerEvents: [
             FillerEvent(start: 5.0, end: 5.5, type: .pause, confidence: 0.95),
             FillerEvent(start: 25.0, end: 26.0, type: .shortSilence, confidence: 0.88),

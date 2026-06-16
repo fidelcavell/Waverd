@@ -7,7 +7,7 @@ import Foundation
 import SwiftUI
 import Charts
 
-struct ProgressGraphSection: View {
+struct ProgressGraph: View {
     // [TEMPORARY]
     let parentSession: PresentationSession
     
@@ -142,7 +142,7 @@ struct ProgressGraphSection: View {
                             let firstSessionID = sessions.first?.id
                             
                             ForEach(sessions.reversed()) { session in
-                                SessionCardView(
+                                SessionCard(
                                     session: session,
                                     firstSessionFillers: firstSessionFillers,
                                     isFirstSession: session.id == firstSessionID,
@@ -194,7 +194,7 @@ struct ProgressGraphSection: View {
                                         Text("No Session Details Available")
                                     }
                                 } label: {
-                                    SessionCardView(
+                                    SessionCard(
                                         session: session,
                                         firstSessionFillers: session.totalFillers,
                                         isFirstSession: true,
@@ -251,7 +251,7 @@ struct ProgressGraphSection: View {
 }
 
 // MARK: - New Sub-Component: Session Card
-struct SessionCardView: View {
+private struct SessionCard: View {
     let session: PracticeSession
     let firstSessionFillers: Int
     let isFirstSession: Bool

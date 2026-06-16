@@ -53,7 +53,7 @@ struct FillerSummarySidePanelView: View {
             
             // MARK: - Bottom Action Area
             VStack(spacing: 16) {
-                AudioPlaybackView(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+                AudioPlayback(player: AudioPlayer(), fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
                 Button(action: { print("Practice tapped") }) {
                     Text("Practice This Section Again")

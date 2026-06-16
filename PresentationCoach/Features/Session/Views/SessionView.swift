@@ -108,7 +108,7 @@ struct SessionView: View {
                         .font(.title3Bold)
                     
                     if session.audioFileURL != nil {
-                        AudioPlaybackView(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: topicSessions)
+                        AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: topicSessions)
                     }
                 }
                 

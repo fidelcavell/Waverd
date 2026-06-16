@@ -7,7 +7,65 @@
 
 import SwiftUI
 
-struct SpecificOverviewCardsSection: View {
+struct SpecificPresentationProgressView: View {
+    let presentationTitle: String
+    let slide: SlideSectionData
+    
+    // [TEMPORARY]
+    let parentSession: PresentationSession
+    
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
+    
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                // MARK: - Custom Header
+                HStack {
+                    Text("\(presentationTitle) - Slide \(slide.slideNumber)")
+                        .font(.largeTitleBold)
+                        .padding(.leading, 16)
+                    
+                    Spacer()
+                    
+                    // Top Right Action Button
+                    Button{
+                        router.path.append(RecordingRoute.active)
+                    } label: {
+                        Text("Practice Again")
+                            .font(.bodyBold)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 12)
+                            .background(Color.Brand.primary)
+                            .foregroundColor(.white)
+                            .cornerRadius(Radius.largeCornerSize)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 16)
+                    .disabled(recordingVM.isBackgroundProcessing)
+                }
+                .padding(.bottom, 40)
+                
+                // MARK: - LEVEL 1: Overview Cards
+                SpecificOverviewCard(slide: slide)
+                    .padding(.bottom, 32)
+                
+                // MARK: - LEVEL 2: Graph & Session History
+                ProgressGraph(
+                    parentSession: parentSession,
+                    sessions: slide.sessions,
+                    title: "Progress Practice (Slide \(slide.slideNumber))"
+                )
+                .padding(.bottom, 52)
+            }
+            .padding(.top, 40)
+            .padding(.horizontal, 24)
+        }
+        .background(Color(NSColor.windowBackgroundColor))
+    }
+}
+
+private struct SpecificOverviewCard: View {
     let slide: SlideSectionData
     
     // We still calculate total time dynamically from the slide's specific sessions
@@ -49,63 +107,5 @@ struct SpecificOverviewCardsSection: View {
 
 
         }
-    }
-}
-
-struct SpecificPresentationProgressView: View {
-    let presentationTitle: String
-    let slide: SlideSectionData
-    
-    // [TEMPORARY]
-    let parentSession: PresentationSession
-    
-    @EnvironmentObject var router: Router
-    @EnvironmentObject var recordingVM: RecordingViewModel
-    
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // MARK: - Custom Header
-                HStack {
-                    Text("\(presentationTitle) - Slide \(slide.slideNumber)")
-                        .font(.largeTitleBold)
-                        .padding(.leading, 16)
-                    
-                    Spacer()
-                    
-                    // Top Right Action Button
-                    Button{
-                        router.path.append(RecordingRoute.active)
-                    } label: {
-                        Text("Practice Again")
-                            .font(.bodyBold)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 12)
-                            .background(Color.Brand.primary)
-                            .foregroundColor(.white)
-                            .cornerRadius(Radius.largeCornerSize)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 16)
-                    .disabled(recordingVM.isBackgroundProcessing)
-                }
-                .padding(.bottom, 40)
-                
-                // MARK: - LEVEL 1: Overview Cards
-                SpecificOverviewCardsSection(slide: slide)
-                    .padding(.bottom, 32)
-                
-                // MARK: - LEVEL 2: Graph & Session History
-                ProgressGraphSection(
-                    parentSession: parentSession,
-                    sessions: slide.sessions,
-                    title: "Progress Practice (Slide \(slide.slideNumber))"
-                )
-                .padding(.bottom, 52)
-            }
-            .padding(.top, 40)
-            .padding(.horizontal, 24)
-        }
-        .background(Color(NSColor.windowBackgroundColor))
     }
 }

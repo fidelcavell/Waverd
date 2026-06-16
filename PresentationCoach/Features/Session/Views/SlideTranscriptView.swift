@@ -124,7 +124,7 @@ struct SlideTranscriptView: View {
                             }
                             .padding(32)
                             
-                            BottomTranscriptView(
+                            BottomTranscript(
                                 session: selectedSession,
                                 hasPracticeButton: true,
                                 onFillerSummaryTapped: {

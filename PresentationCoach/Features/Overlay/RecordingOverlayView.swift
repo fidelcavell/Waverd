@@ -81,7 +81,7 @@ struct RecordingOverlayView: View {
 
 /// A pulsing red circle that mimics the Lottie Recording.json animation
 /// without requiring the Lottie framework dependency.
-struct RecordingDotView: View {
+private struct RecordingDotView: View {
     @State private var isPulsing = false
     
     var body: some View {

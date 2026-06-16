@@ -123,7 +123,7 @@ struct PracticeHistoryView: View {
 }
 
 // MARK: - Real Data Row Component
-struct HistoryRowCardView: View {
+private struct HistoryRowCardView: View {
     let session: PracticeSession
     let title: String
     let firstSessionFillers: Int
