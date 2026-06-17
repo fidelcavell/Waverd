@@ -30,7 +30,8 @@ struct SpecificPresentationProgressView: View {
                     
                     // Top Right Action Button
                     Button{
-                        router.path.append(RecordingRoute.active)
+                        recordingVM.configureForPractice(slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath)
+                        router.path.append(RecordingRoute.practice)
                     } label: {
                         Text("Practice Again")
                             .font(.bodyBold)

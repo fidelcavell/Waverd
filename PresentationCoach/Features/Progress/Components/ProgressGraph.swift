@@ -323,7 +323,12 @@ struct ProgressGraph: View {
     @ViewBuilder
     func PracticeAgainButton() -> some View {
         Button {
-            router.path.append(RecordingRoute.active)
+            recordingVM.configureForPractice(slide: showFullPresentation ? nil : filterBySlideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath)
+            if showFullPresentation {
+                router.path.append(RecordingRoute.active)
+            } else {
+                router.path.append(RecordingRoute.practice)
+            }
         } label: {
             Text("Practice Again")
                 .font(.headline)

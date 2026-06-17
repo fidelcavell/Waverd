@@ -38,6 +38,7 @@ struct FullPresentationProgressView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var sidebarVM: SidebarViewModel
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     @State private var presentationToDelete: PresentationSession?
     @State private var presentationToRename: PresentationSession?
@@ -323,7 +324,6 @@ private struct DetailPerSection: View {
         .floatingCard(padding: 32)
     }
 }
-
 private struct SlideDetailCard: View {
     // [TEMPORARY]
     let parentSession: PresentationSession
@@ -438,7 +438,8 @@ private struct SlideDetailCard: View {
                 Spacer()
                 
                 Button{
-                    router.path.append(RecordingRoute.active)
+                    recordingVM.configureForPractice(slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath)
+                    router.path.append(RecordingRoute.practice)
                 } label: {
                     Text("Practice this Slide")
                         .padding(.horizontal, 16)

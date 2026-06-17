@@ -137,8 +137,12 @@ final class RecordingViewModel: ObservableObject {
         self.keynotePath = nil
     }
     
-    func configureForPractice(slide: Int, keynotePath: String) {
-        setPresentationTitle("Practice Slide \(slide)")
+    func configureForPractice(slide: Int?, keynotePath: String?) {
+        if let s = slide {
+            setPresentationTitle("Practice Slide \(s)")
+        } else {
+            setPresentationTitle("Full Presentation Practice")
+        }
         self.expectedSlide = slide
         self.keynotePath = keynotePath
     }
@@ -196,6 +200,7 @@ final class RecordingViewModel: ObservableObject {
         
         if let path = keynotePath {
             self.activeKeynoteFilePath = path
+            handleOpenKeynoteAction()
         }
         
         self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
