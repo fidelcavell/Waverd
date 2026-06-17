@@ -51,7 +51,7 @@ struct ProgressGraph: View {
         if showFullPresentation {
             let fulls = fullAttempts.map {
                 ChartDataPoint(
-                    id: UUID(),
+                    id: $0.id,
                     date: $0.date,
                     totalFillers: $0.fillerCount,
                     durationInMinutes: Int(max(1, $0.duration / 60)),
@@ -70,7 +70,7 @@ struct ProgressGraph: View {
         
         let slidePoints = slides.map {
             ChartDataPoint(
-                id: UUID(),
+                id: $0.id,
                 date: $0.date,
                 totalFillers: $0.fillerCount,
                 durationInMinutes: Int(max(1, $0.duration / 60)),
@@ -234,9 +234,24 @@ struct ProgressGraph: View {
                                     isFirstSession: isFirst,
                                     isSelected: isSelected
                                 )
-                                .onTapGesture {
+                                .onHover { isHovered in
                                     withAnimation(.easeInOut(duration: 0.2)) {
-                                        selectedSessionID = dataPoint.originalSessionID
+                                        if isHovered {
+                                            selectedSessionID = dataPoint.originalSessionID
+                                        } else if selectedSessionID == dataPoint.originalSessionID {
+                                            selectedSessionID = nil
+                                        }
+                                    }
+                                }
+                                .onTapGesture {
+                                    if dataPoint.isFullPresentation {
+                                        if let attempt = fullAttempts.first(where: { $0.id == dataPoint.originalSessionID }) {
+                                            router.navigate(to: .sessionDetail(attempt))
+                                        }
+                                    } else {
+                                        if let attempt = slideAttempts.first(where: { $0.id == dataPoint.originalSessionID }) {
+                                            router.navigate(to: .slideTranscript(parentSession, attempt))
+                                        }
                                     }
                                 }
                             }
@@ -299,9 +314,7 @@ struct ProgressGraph: View {
             .floatingCard(padding: 32)
         }
         .onAppear {
-            if let last = allData.first {
-                selectedSessionID = last.originalSessionID
-            }
+            // No default hover state
         }
     }
     
@@ -337,10 +350,10 @@ private struct MultiSessionCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(dataPoint.date.formatted(.dateTime.day().month()))
                     .font(.headline)
-                    .foregroundColor(isSelected ? .white : .primary)
+                    .foregroundColor(.primary)
                 Text(dataPoint.sectionType)
                     .font(.subheadline)
-                    .foregroundColor(isSelected ? .white.opacity(0.8) : .secondary)
+                    .foregroundColor(.secondary)
             }
             
             Spacer()
@@ -349,36 +362,40 @@ private struct MultiSessionCard: View {
                 HStack(spacing: 4) {
                     if isFirstSession {
                         Image(systemName: "minus")
-                            .foregroundColor(isSelected ? .white.opacity(0.8) : .secondary)
+                            .foregroundColor(.secondary)
                             .font(.caption)
                     } else if dataPoint.totalFillers > firstSessionFillers {
                         Image(systemName: "arrow.up")
-                            .foregroundColor(isSelected ? .white : .red)
+                            .foregroundColor(.red)
                             .font(.caption)
                     } else if dataPoint.totalFillers < firstSessionFillers {
                         Image(systemName: "arrow.down")
-                            .foregroundColor(isSelected ? .white : .green)
+                            .foregroundColor(.green)
                             .font(.caption)
                     } else {
                         Image(systemName: "minus")
-                            .foregroundColor(isSelected ? .white.opacity(0.8) : .secondary)
+                            .foregroundColor(.secondary)
                             .font(.caption)
                     }
                     
                     Text("\(dataPoint.totalFillers)")
                         .font(.title2.weight(.semibold))
-                        .foregroundColor(isSelected ? .white : .primary)
+                        .foregroundColor(.primary)
                 }
                 
                 Text("Filler")
                     .font(.caption)
-                    .foregroundColor(isSelected ? .white.opacity(0.8) : .secondary)
+                    .foregroundColor(.secondary)
             }
         }
         .padding(16)
         .frame(width: 200)
-        .background(isSelected ? Color.Brand.primary : Color(NSColor.controlBackgroundColor))
+        .background(isSelected ? Color.Brand.primary.opacity(0.1) : Color(NSColor.controlBackgroundColor))
         .cornerRadius(16)
-        .shadow(color: Color.black.opacity(isSelected ? 0.2 : 0.05), radius: isSelected ? 8 : 4, y: 2)
+        .shadow(color: Color.black.opacity(isSelected ? 0.08 : 0.05), radius: isSelected ? 6 : 4, y: 2)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(isSelected ? Color.Brand.primary.opacity(0.3) : Color.clear, lineWidth: 1)
+        )
     }
 }
