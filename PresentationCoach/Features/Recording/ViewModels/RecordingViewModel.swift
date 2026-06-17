@@ -254,9 +254,8 @@ final class RecordingViewModel: ObservableObject {
         panel.canCreateDirectories = false
         panel.title = "Select a Keynote Presentation"
         
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url, let self = self else { return }
-            
+        let response = panel.runModal()
+        if response == .OK, let url = panel.url {
             var selectedPath = url.path
             if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
             self.activeKeynoteFilePath = selectedPath
