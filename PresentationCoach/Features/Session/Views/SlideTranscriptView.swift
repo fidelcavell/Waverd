@@ -11,14 +11,17 @@ import SwiftData
 
 struct SlideTranscriptView: View {
     let parentSession: PresentationSession
-    let selectedSession: SlideAttempt
+    let initialSession: SlideAttempt
+    
+    @State private var selectedSession: SlideAttempt
     
     @EnvironmentObject var router: Router
     @Query private var siblingSessions: [SlideAttempt]
     
     init(parentSession: PresentationSession, selectedSession: SlideAttempt) {
         self.parentSession = parentSession
-        self.selectedSession = selectedSession
+        self.initialSession = selectedSession
+        self._selectedSession = State(initialValue: selectedSession)
         let parentID = parentSession.id
         self._siblingSessions = Query(
             filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == parentID },
@@ -72,7 +75,11 @@ struct SlideTranscriptView: View {
                             
                             if let nextSlide = nextSlideSession {
                                 Button(action: {
-                                    router.sidebarSelection = .slide(presentationID: parentSession.id, slideNumber: nextSlide.slideNumber)
+                                    if let nextSlide = nextSlideSession {
+                                        withAnimation(.easeInOut(duration: 0.3)) {
+                                            selectedSession = nextSlide
+                                        }
+                                    }
                                 }) {
                                     Text(isLastSlide ? "Back to First" : "Next Slide")
                                         .font(.bodyMedium)
@@ -169,6 +176,9 @@ struct SlideTranscriptView: View {
             if let url = selectedSession.audioFileURL {
                 audioPlayer.load(url: url)
             }
+        }
+        .onChange(of: initialSession.id) { _, _ in
+            selectedSession = initialSession
         }
     }
 }

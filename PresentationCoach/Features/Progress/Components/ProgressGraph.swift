@@ -124,7 +124,8 @@ struct ProgressGraph: View {
                 Spacer()
                 
                 Button {
-                    router.navigate(to: .practiceHistory(parentSession))
+                    let sectionArg = showFullPresentation ? nil : "Slide \(filterBySlideNumber ?? 0)"
+                    router.navigate(to: .practiceHistory(parentSession, sectionArg))
                 } label: {
                     Text("View All >")
                         .font(.bodyMedium)

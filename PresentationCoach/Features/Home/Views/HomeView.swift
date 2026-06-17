@@ -325,47 +325,49 @@ private struct FinishedStateView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 32)
                     
-                    ScrollView {
-                        VStack(spacing: 24) {
-                            Image(systemName: "folder.badge.questionmark")
-                                .font(.system(size: 48, weight: .regular))
-                                .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(Color.Brand.primary)
-                                .frame(width: 120, height: 120)
-                                .background(Color.white)
-                                .clipShape(Circle())
-                                .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
-                            
-                            VStack(spacing: 8) {
-                                Text("No practice session\nin progress")
-                                    .font(.titleRegular)
-                                    .multilineTextAlignment(.center)
-                                Text("Record your presentation practice now\nand get clear feedback")
-                                    .font(.bodyRegular)
-                                    .multilineTextAlignment(.center)
-                            }
-                            
-                            Button(action: onAddNewRecording) {
-                                Label("Start New Practice Session", systemImage: "plus")
-                                    .font(.bodyMedium)
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 4)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Color.Brand.primary)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.large)
-                            .disabled(recordingVM.isBackgroundProcessing)
+                    VStack(spacing: 24) {
+                        Spacer()
+                        
+                        Image(systemName: "folder.badge.questionmark")
+                            .font(.system(size: 48, weight: .regular))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(Color.Brand.primary)
+                            .frame(width: 120, height: 120)
+                            .background(Color.white)
+                            .clipShape(Circle())
+                            .shadow(color: Color.black.opacity(0.15), radius: 12, x: 0, y: 4)
+                        
+                        VStack(spacing: 8) {
+                            Text("No practice session\nin progress")
+                                .font(.titleRegular)
+                                .multilineTextAlignment(.center)
+                            Text("Record your presentation practice now\nand get clear feedback")
+                                .font(.bodyRegular)
+                                .multilineTextAlignment(.center)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(40)
-                        .background(Color(NSColor.controlBackgroundColor),
-                                    in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
-                        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 40)
-                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
+                        
+                        Button(action: onAddNewRecording) {
+                            Label("Start New Practice Session", systemImage: "plus")
+                                .font(.bodyMedium)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.Brand.primary)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .disabled(recordingVM.isBackgroundProcessing)
+                        
+                        Spacer()
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(40)
+                    .background(Color(NSColor.controlBackgroundColor),
+                                in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
+                    .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
                 }
                 .frame(width: geo.size.width * 0.6)
                 

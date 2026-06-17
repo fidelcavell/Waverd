@@ -24,14 +24,18 @@ struct PracticeHistoryView: View {
     
     // MARK: - Dropdown State
     @State private var selectedTimeframe = "Last 30 Days"
-    @State private var selectedSection = "All Sections"
+    @State private var selectedSection: String
+    private let isSpecificSection: Bool
     let timeframes = ["Last 7 Days", "Last 30 Days", "All Time"]
     
-    init(masterSession: PresentationSession) {
+    init(masterSession: PresentationSession, initialSection: String? = nil) {
         self.masterSession = masterSession
         let masterID = masterSession.id
         self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
         self._slideAttempts = Query(filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == masterID }, sort: \SlideAttempt.date)
+        
+        self._selectedSection = State(initialValue: initialSection ?? "All Sections")
+        self.isSpecificSection = initialSection != nil
     }
     
     private var presentationTitle: String {
@@ -122,7 +126,8 @@ struct PracticeHistoryView: View {
                 
                 // MARK: - Header
                 HStack(alignment: .center) {
-                    Text("\(presentationTitle) - Progress Practice History")
+                    let suffixTitle = isSpecificSection ? "\(selectedSection) Practice History" : "Progress Practice History"
+                    Text("\(presentationTitle) - \(suffixTitle)")
                         .font(.largeTitleBold)
                         .padding(.leading, 16)
                     
@@ -135,10 +140,12 @@ struct PracticeHistoryView: View {
                         }
                         .pickerStyle(.menu)
                         
-                        Picker("", selection: $selectedSection) {
-                            ForEach(sections, id: \.self) { Text($0) }
+                        if !isSpecificSection {
+                            Picker("", selection: $selectedSection) {
+                                ForEach(sections, id: \.self) { Text($0) }
+                            }
+                            .pickerStyle(.menu)
                         }
-                        .pickerStyle(.menu)
                     }
                 }
                 

@@ -6,7 +6,7 @@ enum AppRoute: Hashable {
     case sessionDetail(FullAttempt)
     case fullPresentationTranscript(FullAttempt)
     case specificPresentationProgress(String, SlideSectionData, PresentationSession)
-    case practiceHistory(PresentationSession)
+    case practiceHistory(PresentationSession, String? = nil)
     case slideTranscript(PresentationSession, SlideAttempt)
 }
 
