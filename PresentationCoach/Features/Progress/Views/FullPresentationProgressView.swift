@@ -142,8 +142,7 @@ struct FullPresentationProgressView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .floatingCard(padding: 8)
                     .background(Color(.controlBackgroundColor), in: Capsule())
                 }
                 .padding(.bottom, 40)
@@ -455,4 +454,3 @@ private struct SlideDetailCard: View {
         .floatingCard(padding: 32)
     }
 }
-
