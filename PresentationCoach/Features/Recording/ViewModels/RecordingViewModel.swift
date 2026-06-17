@@ -207,7 +207,6 @@ final class RecordingViewModel: ObservableObject {
         
         if let path = keynotePath {
             self.activeKeynoteFilePath = path
-            handleOpenKeynoteAction()
         }
         
         self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
