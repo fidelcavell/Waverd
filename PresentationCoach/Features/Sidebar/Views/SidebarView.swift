@@ -87,19 +87,12 @@ struct SidebarView: View {
                                             )
                                         ) {
                                             ForEach(slides) { slide in
-                                                NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideID: slide.id)) {
+                                                NavigationLink(value: SidebarItem.slide(presentationID: presentation.id, slideNumber: slide.slideNumber)) {
                                                     HStack(alignment: .center, spacing: 8) {
                                                         Image(systemName: slide.iconName)
                                                             .font(.title3Regular)
                                                         Text(slide.name)
                                                             .font(.bodyRegular)
-                                                        
-                                                        Text(slide.status.label)
-                                                            .font(.caption)
-                                                            .foregroundStyle(slide.status.color)
-                                                            .padding(.vertical, 6)
-                                                            .padding(.horizontal, 8)
-                                                            .background(slide.status.color.opacity(0.15), in: Capsule())
                                                     }
                                                     .padding(.vertical, 4)
                                                     .padding(.leading, 8)
@@ -158,14 +151,13 @@ struct SidebarView: View {
                                     Text("Presentation not found")
                                         .foregroundColor(.secondary)
                                 }
-                            case .slide(let presentationID, let slideID):
-                                if let session = slideSessions.first(where: { $0.id == slideID }),
-                                   let parent = masterSessions.first(where: { $0.id == presentationID }) {
-                                    SlideTranscriptView(parentSession: parent, selectedSession: session)
-                                } else {
-                                    Text("Session not found")
-                                        .foregroundColor(.secondary)
-                                }
+                            case .slide(let presentationID, let slideNumber):
+                                SidebarSlideDetailView(
+                                    presentationID: presentationID,
+                                    slideNumber: slideNumber,
+                                    masterSessions: masterSessions,
+                                    slideSessions: slideSessions
+                                )
                             case .none:
                                 Text("Select an item")
                                     .foregroundColor(.secondary)
@@ -414,4 +406,64 @@ struct RenamePresentationPrompt: View {
 // MARK: - Preview Block
 #Preview {
     SidebarView()
+}
+
+// MARK: - Sidebar Slide Detail Wrapper
+private struct SidebarSlideDetailView: View {
+    let presentationID: UUID
+    let slideNumber: Int
+    let masterSessions: [PresentationSession]
+    let slideSessions: [SlideAttempt]
+    
+    var body: some View {
+        if let parent = masterSessions.first(where: { $0.id == presentationID }) {
+            if let slideData = buildSlideData(for: parent) {
+                SpecificPresentationProgressView(
+                    presentationTitle: parent.title.isEmpty ? "Presentation" : parent.title,
+                    slide: slideData,
+                    parentSession: parent
+                )
+            } else {
+                Text("Session not found")
+                    .foregroundColor(.secondary)
+            }
+        } else {
+            Text("Presentation not found")
+                .foregroundColor(.secondary)
+        }
+    }
+    
+    private func buildSlideData(for parent: PresentationSession) -> SlideSectionData? {
+        let attempts = slideSessions
+            .filter { $0.parentPresentation?.id == parent.id && $0.slideNumber == slideNumber }
+            .sorted { $0.date < $1.date }
+        
+        guard !attempts.isEmpty else { return nil }
+        
+        let practiceCount = attempts.count
+        let initialFillers = practiceCount > 1 ? attempts.first!.fillerCount : nil
+        let latestFillers = attempts.last!.fillerCount
+        
+        var progressPercentage: Int? = nil
+        if let initial = initialFillers, initial > 0 {
+            progressPercentage = Int((Double(initial - latestFillers) / Double(initial)) * 100)
+        } else if let initial = initialFillers, initial == 0, latestFillers > 0 {
+            progressPercentage = -100
+        }
+        
+        let sessions = attempts.map {
+            PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
+        }
+        
+        return SlideSectionData(
+            slideNumber: slideNumber,
+            practiceCount: practiceCount,
+            initialFillers: initialFillers,
+            latestFillers: latestFillers,
+            progressPercentage: progressPercentage,
+            status: (latestFillers <= 5 && (progressPercentage ?? 0) >= 0) ? .doingGood : .needPractice,
+            feedbackText: "",
+            sessions: sessions
+        )
+    }
 }

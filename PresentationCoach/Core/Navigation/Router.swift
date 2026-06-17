@@ -18,7 +18,7 @@ enum RecordingRoute: Hashable {
 enum SidebarItem: Hashable {
     case home
     case presentation(UUID)
-    case slide(presentationID: UUID, slideID: UUID)
+    case slide(presentationID: UUID, slideNumber: Int)
 }
 
 @MainActor

@@ -210,7 +210,7 @@ private struct InProgressStateView: View {
                                             status: attempt.fillerCount > 1 ? .needsPractice : .good,
                                             fillerCount: attempt.fillerCount,
                                             presentationID: ongoingSession.id,
-                                            slideID: attempt.id
+                                            slideNumber: attempt.slideNumber
                                         )
                                     }
                                 }
@@ -237,7 +237,7 @@ private struct InProgressStateView: View {
                                 
                                 Button{
                                     if let slide = uniqueSlideAttempts.first {
-                                        router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideID: slide.id)
+                                        router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideNumber: slide.slideNumber)
                                         router.path.removeLast(router.path.count)
                                         
                                         Task {
@@ -416,13 +416,13 @@ private struct SlideRow: View {
     let status: SlideStatus
     let fillerCount: Int
     let presentationID: UUID
-    let slideID: UUID
+    let slideNumber: Int
     
     @EnvironmentObject var router: Router
     
     var body: some View {
         Button {
-            router.sidebarSelection = .slide(presentationID: presentationID, slideID: slideID)
+            router.sidebarSelection = .slide(presentationID: presentationID, slideNumber: slideNumber)
             router.path.removeLast(router.path.count)
         } label: {
             HStack(spacing: 12) {

@@ -72,7 +72,7 @@ struct SlideTranscriptView: View {
                             
                             if let nextSlide = nextSlideSession {
                                 Button(action: {
-                                    router.sidebarSelection = .slide(presentationID: parentSession.id, slideID: nextSlide.id)
+                                    router.sidebarSelection = .slide(presentationID: parentSession.id, slideNumber: nextSlide.slideNumber)
                                 }) {
                                     Text(isLastSlide ? "Back to First" : "Next Slide")
                                         .font(.bodyMedium)

@@ -8,7 +8,9 @@ import Combine
 import SwiftUI
 
 struct SlideItem: Identifiable, Hashable {
-    let id: UUID
+    var id: String { "\(presentationID)-\(slideNumber)" }
+    let presentationID: UUID
+    let slideNumber: Int
     var name: String
     var iconName: String
     var status: SlideStatus
@@ -32,14 +34,19 @@ final class SidebarViewModel: ObservableObject {
         for master in masters {
             let masterSlides = slides.filter { $0.parentPresentation?.id == master.id }
             
-            let slideItems = masterSlides.map { slide in
-                SlideItem(
-                    id: slide.id,
-                    name: "Slide \(slide.slideNumber)",
+            let grouped = Dictionary(grouping: masterSlides, by: { $0.slideNumber })
+            
+            let slideItems = grouped.map { slideNumber, attempts -> SlideItem in
+                let sorted = attempts.sorted { $0.date < $1.date }
+                let latest = sorted.last!
+                return SlideItem(
+                    presentationID: master.id,
+                    slideNumber: slideNumber,
+                    name: "Slide \(slideNumber)",
                     iconName: Icon.document,
-                    status: slide.fillerCount > 1 ? .needsPractice : .good
+                    status: latest.fillerCount > 1 ? .needsPractice : .good
                 )
-            }
+            }.sorted { $0.slideNumber < $1.slideNumber }
             
             newPresentations.append(PresentationFolder(
                 id: master.id,
