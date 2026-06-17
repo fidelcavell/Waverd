@@ -749,6 +749,15 @@ final class RecordingViewModel: ObservableObject {
                 return
             }
             
+            if let first = self.expectedFirstSlide, slide < first {
+                print("DEBUG: Triggering early stop because slide (\(slide)) < expectedFirstSlide (\(first))")
+                // Went before the first slide of the full presentation
+                self.keynoteSlide = first
+                self.pauseRecording()
+                self.keynoteMonitor.stopPresenting()
+                return
+            }
+            
             let elapsed = self.elapsedTime
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide
