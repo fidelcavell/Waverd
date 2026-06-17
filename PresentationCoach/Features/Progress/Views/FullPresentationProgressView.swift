@@ -150,7 +150,7 @@ struct FullPresentationProgressView: View {
                 OverviewCard(sessions: currentSessions)
                     .padding(.bottom, 32)
     
-                ProgressGraph(parentSession: masterSession, sessions: currentSessions)
+                ProgressGraph(parentSession: masterSession)
                     .padding(.bottom, 52)
                 
                 if !slideDetails.isEmpty {

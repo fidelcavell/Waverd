@@ -53,8 +53,9 @@ struct SpecificPresentationProgressView: View {
                 // MARK: - LEVEL 2: Graph & Session History
                 ProgressGraph(
                     parentSession: parentSession,
-                    sessions: slide.sessions,
-                    title: "Progress Practice (Slide \(slide.slideNumber))"
+                    title: "Progress Practice (Slide \(slide.slideNumber))",
+                    showFullPresentation: false,
+                    filterBySlideNumber: slide.slideNumber
                 )
                 .padding(.bottom, 52)
             }
