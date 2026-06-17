@@ -235,7 +235,7 @@ private struct InProgressStateView: View {
                                 
                                 Spacer()
                                 
-                                Button(action: {
+                                Button{
                                     if let slide = uniqueSlideAttempts.first {
                                         router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideID: slide.id)
                                         router.path.removeLast(router.path.count)
@@ -253,7 +253,7 @@ private struct InProgressStateView: View {
                                             router.path.append(RecordingRoute.active)
                                         }
                                     }
-                                }) {
+                                } label: {
                                     Text("Continue Practice")
                                         .font(.bodyMedium)
                                         .padding(.horizontal, 16)

@@ -5,39 +5,115 @@
 //  Created by Ferdynand Kee on 15/06/26.
 //
 
+import SwiftData
 import SwiftUI
 
+struct ExtendedPracticeSession: Identifiable, Hashable {
+    let id: UUID
+    let date: Date
+    let totalFillers: Int
+    let durationInMinutes: Int
+    let sectionType: String
+}
+
 struct PracticeHistoryView: View {
-    let presentationTitle: String
-    let sessions: [PracticeSession]
+    let masterSession: PresentationSession
+    
+    @Query private var fullAttempts: [FullAttempt]
+    @Query private var slideAttempts: [SlideAttempt]
     
     // MARK: - Dropdown State
     @State private var selectedTimeframe = "Last 30 Days"
     @State private var selectedSection = "All Sections"
     let timeframes = ["Last 7 Days", "Last 30 Days", "All Time"]
-    let sections = ["All Sections", "Full Presentation", "Slide 1", "Slide 2", "Slide 3"]
+    
+    init(masterSession: PresentationSession) {
+        self.masterSession = masterSession
+        let masterID = masterSession.id
+        self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
+        self._slideAttempts = Query(filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == masterID }, sort: \SlideAttempt.date)
+    }
+    
+    private var presentationTitle: String {
+        masterSession.title.isEmpty ? "Presentation" : masterSession.title
+    }
     
     // MARK: - Dynamic Data Calculators
-    var totalTime: Int {
-        sessions.reduce(0) { $0 + $1.durationInMinutes }
+    
+    private var rawSessions: [ExtendedPracticeSession] {
+        let fulls = fullAttempts.map {
+            ExtendedPracticeSession(
+                id: $0.id,
+                date: $0.date,
+                totalFillers: $0.fillerCount,
+                durationInMinutes: Int(max(1, $0.duration / 60)),
+                sectionType: "Full Presentation"
+            )
+        }
+        
+        let slides = slideAttempts.map {
+            ExtendedPracticeSession(
+                id: $0.id,
+                date: $0.date,
+                totalFillers: $0.fillerCount,
+                durationInMinutes: Int(max(1, $0.duration / 60)),
+                sectionType: "Slide \($0.slideNumber)"
+            )
+        }
+        
+        return (fulls + slides).sorted { $0.date > $1.date }
     }
     
-    var firstSessionFillers: Int {
-        sessions.first?.totalFillers ?? 0
+    private var sections: [String] {
+        let slideNumbers = Set(slideAttempts.map { $0.slideNumber }).sorted()
+        var list = ["All Sections", "Full Presentation"]
+        for num in slideNumbers {
+            list.append("Slide \(num)")
+        }
+        return list
     }
     
-    // Automatically groups sessions by their Date string (e.g. "17 May")
-    var groupedDates: [String] {
+    private var filteredSessions: [ExtendedPracticeSession] {
+        rawSessions.filter { session in
+            // Filter timeframe
+            var withinTimeframe = true
+            let now = Date()
+            if selectedTimeframe == "Last 7 Days", let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: now) {
+                withinTimeframe = session.date >= cutoff
+            } else if selectedTimeframe == "Last 30 Days", let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: now) {
+                withinTimeframe = session.date >= cutoff
+            }
+            
+            // Filter section
+            var matchesSection = true
+            if selectedSection != "All Sections" {
+                matchesSection = session.sectionType == selectedSection
+            }
+            
+            return withinTimeframe && matchesSection
+        }
+    }
+    
+    private var totalTime: Int {
+        filteredSessions.reduce(0) { $0 + $1.durationInMinutes }
+    }
+    
+    private var groupedDates: [String] {
         var dates = [String]()
-        for session in sessions.reversed() { // Reversed so newest is on top
+        for session in filteredSessions {
             let d = session.date.formatted(.dateTime.day().month())
             if !dates.contains(d) { dates.append(d) }
         }
         return dates
     }
     
-    func sessionsFor(date: String) -> [PracticeSession] {
-        sessions.reversed().filter { $0.date.formatted(.dateTime.day().month()) == date }
+    private func sessionsFor(date: String) -> [ExtendedPracticeSession] {
+        filteredSessions.filter { $0.date.formatted(.dateTime.day().month()) == date }
+    }
+    
+    private func firstFillers(for session: ExtendedPracticeSession) -> Int {
+        let allOfSameType = rawSessions.filter { $0.sectionType == session.sectionType }
+        return allOfSameType.last?.totalFillers ?? 0
     }
     
     var body: some View {
@@ -46,7 +122,7 @@ struct PracticeHistoryView: View {
                 
                 // MARK: - Header
                 HStack(alignment: .center) {
-                    Text("Pitching Client - Progress Practice History")
+                    Text("\(presentationTitle) - Progress Practice History")
                         .font(.largeTitleBold)
                         .padding(.leading, 16)
                     
@@ -70,7 +146,7 @@ struct PracticeHistoryView: View {
                 HStack(spacing: 24) {
                     StatCard(
                         title: "Practice sessions",
-                        primaryValue: "\(sessions.count)"
+                        primaryValue: "\(filteredSessions.count)"
                     )
                     
                     StatCard(
@@ -84,29 +160,37 @@ struct PracticeHistoryView: View {
                 
                 // MARK: - Grouped Dynamic List
                 VStack(spacing: 32) {
-                    ForEach(groupedDates, id: \.self) { dateString in
-                        let dateSessions = sessionsFor(date: dateString)
-                        
-                        VStack(alignment: .leading, spacing: 16) {
-                            // Group Header
-                            HStack {
-                                Text(dateString)
-                                    .font(.titleBold)
-                                Spacer()
-                                Text("\(dateSessions.count) \(dateSessions.count == 1 ? "Session" : "Sessions")")
-                                    .font(.title3Regular)
-                                    .foregroundColor(.secondary)
-                            }
+                    if filteredSessions.isEmpty {
+                        Text("No sessions found for the selected filters.")
+                            .font(.body)
+                            .foregroundColor(.secondary)
+                            .padding(.top, 40)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        ForEach(groupedDates, id: \.self) { dateString in
+                            let dateSessions = sessionsFor(date: dateString)
                             
-                            // Rows
-                            VStack(spacing: 12) {
-                                ForEach(dateSessions) { session in
-                                    HistoryRowCardView(
-                                        session: session,
-                                        title: presentationTitle,
-                                        firstSessionFillers: firstSessionFillers,
-                                        isFirstSession: session.id == sessions.first?.id
-                                    )
+                            VStack(alignment: .leading, spacing: 16) {
+                                // Group Header
+                                HStack {
+                                    Text(dateString)
+                                        .font(.titleBold)
+                                    Spacer()
+                                    Text("\(dateSessions.count) \(dateSessions.count == 1 ? "Session" : "Sessions")")
+                                        .font(.title3Regular)
+                                        .foregroundColor(.secondary)
+                                }
+                                
+                                // Rows
+                                VStack(spacing: 12) {
+                                    ForEach(dateSessions) { session in
+                                        let firstFillersVal = firstFillers(for: session)
+                                        HistoryRowCardView(
+                                            session: session,
+                                            firstSessionFillers: firstFillersVal,
+                                            isFirstSession: session.id == rawSessions.filter { $0.sectionType == session.sectionType }.last?.id
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -119,13 +203,22 @@ struct PracticeHistoryView: View {
             .padding(.bottom, 40)
         }
         .background(Color(NSColor.windowBackgroundColor))
+        .onAppear {
+            if !sections.contains(selectedSection) {
+                selectedSection = "All Sections"
+            }
+        }
+        .onChange(of: sections) { _, newSections in
+            if !newSections.contains(selectedSection) {
+                selectedSection = "All Sections"
+            }
+        }
     }
 }
 
 // MARK: - Real Data Row Component
 private struct HistoryRowCardView: View {
-    let session: PracticeSession
-    let title: String
+    let session: ExtendedPracticeSession
     let firstSessionFillers: Int
     let isFirstSession: Bool
     
@@ -137,14 +230,14 @@ private struct HistoryRowCardView: View {
                 .fill(Color.Brand.tertiary)
                 .frame(width: 48, height: 48)
                 .overlay(
-                    Image(systemName: Icon.document)
+                    Image(systemName: session.sectionType == "Full Presentation" ? Icon.document : "square")
                         .foregroundColor(Color.Brand.primary)
                         .font(.titleRegular)
                 )
             
             // 2. Title & Time
             VStack(alignment: .leading, spacing: 8) {
-                Text(title)
+                Text(session.sectionType)
                     .font(.title2Semibold)
                 
                 // Real time
@@ -153,6 +246,7 @@ private struct HistoryRowCardView: View {
                     .foregroundColor(.secondary)
             }
             .padding(.leading, -24)
+            .frame(width: 150, alignment: .leading)
             
             Divider().frame(height: 48)
             
@@ -164,6 +258,7 @@ private struct HistoryRowCardView: View {
                     .font(.title3Regular)
                     .foregroundColor(.secondary)
             }
+            .frame(width: 60)
             
             Divider().frame(height: 48)
             
@@ -197,11 +292,12 @@ private struct HistoryRowCardView: View {
                     .font(.title3Regular)
                     .foregroundColor(.secondary)
             }
+            .frame(width: 100)
             
             Spacer()
             
             // 5. Action Button
-            Button(action: { print("View Detail tapped") }) {
+            Button(action: { print("View Detail tapped for \(session.sectionType)") }) {
                 Text("View Detail")
                     .font(.bodyMedium)
                     .padding(.horizontal, 16)

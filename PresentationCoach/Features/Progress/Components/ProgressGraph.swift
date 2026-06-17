@@ -43,7 +43,7 @@ struct ProgressGraph: View {
                 Spacer()
                 
                 Button(action: {
-                    router.navigate(to: .practiceHistory(title, sessions))
+                    router.navigate(to: .practiceHistory(parentSession))
                 }) {
                     Text("View All >")
                         .font(.bodyMedium)

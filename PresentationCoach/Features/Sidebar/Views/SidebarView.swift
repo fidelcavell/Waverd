@@ -180,8 +180,8 @@ struct SidebarView: View {
                             FullPresentationTranscriptView(session: session)
                         case .specificPresentationProgress(let title, let slide, let parentSession): // [TEMPORARY] -> "ParentSession"
                             SpecificPresentationProgressView(presentationTitle: title, slide: slide, parentSession: parentSession)
-                        case .practiceHistory(let title, let sessions):
-                            PracticeHistoryView(presentationTitle: title, sessions: sessions)
+                        case .practiceHistory(let session):
+                            PracticeHistoryView(masterSession: session)
                         case .slideTranscript(let parent, let selected):
                             SlideTranscriptView(parentSession: parent, selectedSession: selected)
                         }
