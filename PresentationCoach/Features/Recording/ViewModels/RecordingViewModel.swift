@@ -278,6 +278,8 @@ final class RecordingViewModel: ObservableObject {
         // Go back to the paused state so the session isn't lost.
         if pendingAudioURL != nil {
             isPaused = true
+        } else {
+            AppState.shared.isRecordingActive = false
         }
     }
     
