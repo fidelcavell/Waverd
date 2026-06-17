@@ -323,7 +323,7 @@ struct ProgressGraph: View {
     @ViewBuilder
     func PracticeAgainButton() -> some View {
         Button {
-            recordingVM.configureForPractice(slide: showFullPresentation ? nil : filterBySlideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath)
+            recordingVM.configureForPractice(slide: showFullPresentation ? nil : filterBySlideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath, firstSlide: parentSession.firstSlide, lastSlide: parentSession.lastSlide)
             if showFullPresentation {
                 router.path.append(RecordingRoute.active)
             } else {

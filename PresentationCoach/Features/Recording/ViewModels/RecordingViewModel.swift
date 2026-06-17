@@ -79,6 +79,8 @@ final class RecordingViewModel: ObservableObject {
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
     
+    var expectedFirstSlide: Int? = nil
+    var expectedLastSlide: Int? = nil
     var expectedSlide: Int? = nil
     var keynotePath: String? = nil
     
@@ -134,16 +136,21 @@ final class RecordingViewModel: ObservableObject {
     func configureForMasterSession(title: String) {
         setPresentationTitle(title)
         self.expectedSlide = nil
+        self.expectedFirstSlide = nil
+        self.expectedLastSlide = nil
         self.keynotePath = nil
     }
     
-    func configureForPractice(slide: Int?, keynotePath: String?) {
+    func configureForPractice(slide: Int?, keynotePath: String?, firstSlide: Int? = nil, lastSlide: Int? = nil) {
+        print("DEBUG: configureForPractice called with slide=\(String(describing: slide)), firstSlide=\(String(describing: firstSlide)), lastSlide=\(String(describing: lastSlide))")
         if let s = slide {
             setPresentationTitle("Practice Slide \(s)")
         } else {
             setPresentationTitle("Full Presentation Practice")
         }
         self.expectedSlide = slide
+        self.expectedFirstSlide = firstSlide
+        self.expectedLastSlide = lastSlide
         self.keynotePath = keynotePath
     }
     
@@ -227,6 +234,10 @@ final class RecordingViewModel: ObservableObject {
             let url = URL(fileURLWithPath: path)
             NSWorkspace.shared.open(url)
             self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        } else if let path = keynotePath, let firstSlide = expectedFirstSlide {
+            let url = URL(fileURLWithPath: path)
+            NSWorkspace.shared.open(url)
+            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: firstSlide)
         } else if let path = activeKeynoteFilePath {
             let url = URL(fileURLWithPath: path)
             self.keynoteMonitor.stopPresentation()
@@ -535,7 +546,16 @@ final class RecordingViewModel: ObservableObject {
             if let (masterSession, slideSessions) = await stopRecordingInternal() {
                 Task.detached {
                     let bgContext = ModelContext(modelContainer)
-                    let presentation = PresentationSession(title: masterSession.presentation?.title ?? "", keynotePath: masterSession.presentation?.keynotePath ?? "")
+                    let first = masterSession.presentation?.firstSlide ?? 1
+                    let last = masterSession.presentation?.lastSlide ?? 1
+                    print("DEBUG: processInBackground creating final PresentationSession with firstSlide: \(first), lastSlide: \(last)")
+                    
+                    let presentation = PresentationSession(
+                        title: masterSession.presentation?.title ?? "",
+                        keynotePath: masterSession.presentation?.keynotePath ?? "",
+                        firstSlide: first,
+                        lastSlide: last
+                    )
                     bgContext.insert(presentation)
                     
                     masterSession.presentation = presentation
@@ -656,6 +676,13 @@ final class RecordingViewModel: ObservableObject {
             audioFileURL: recordingURL
         )
         let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: keynotePath)
+        let initialSlide = chunkBoundaries.first?.slide ?? keynoteSlide ?? 1
+        let finalSlide = chunkBoundaries.last?.slide ?? keynoteSlide ?? 1
+        print("DEBUG: stopRecordingInternal boundaries -> initialSlide: \(initialSlide), finalSlide: \(finalSlide)")
+        
+        tempPresentation.firstSlide = expectedFirstSlide ?? initialSlide
+        tempPresentation.lastSlide = expectedLastSlide ?? finalSlide
+        print("DEBUG: tempPresentation set to firstSlide: \(tempPresentation.firstSlide), lastSlide: \(tempPresentation.lastSlide)")
         masterSession.presentation = tempPresentation
         
         guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return nil }
@@ -701,9 +728,22 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onSlideChange = { [weak self] slide in
             guard let self else { return }
             
+            print("DEBUG: onSlideChange triggered with slide: \(slide)")
+            print("DEBUG: Current limits -> expectedSlide: \(String(describing: self.expectedSlide)), expectedLastSlide: \(String(describing: self.expectedLastSlide))")
+            
             if let expected = self.expectedSlide, slide != expected {
+                print("DEBUG: Triggering early stop because slide (\(slide)) != expectedSlide (\(expected))")
                 // The user changed the slide when they were only supposed to practice one slide.
                 self.keynoteSlide = expected
+                self.pauseRecording()
+                self.keynoteMonitor.stopPresenting()
+                return
+            }
+            
+            if let last = self.expectedLastSlide, slide > last {
+                print("DEBUG: Triggering early stop because slide (\(slide)) > expectedLastSlide (\(last))")
+                // Exceeded the last slide of the full presentation
+                self.keynoteSlide = last
                 self.pauseRecording()
                 self.keynoteMonitor.stopPresenting()
                 return
@@ -713,7 +753,19 @@ final class RecordingViewModel: ObservableObject {
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide
         }
+        keynoteMonitor.onFirstSlideDetected = { [weak self] slide in
+            guard let self else { return }
+            print("DEBUG: onFirstSlideDetected triggered with slide: \(slide)")
+            if self.chunkBoundaries.isEmpty {
+                self.chunkBoundaries.append((slide: slide, elapsed: self.elapsedTime))
+            }
+        }
         keynoteMonitor.start()
+        
+        if let initial = keynoteMonitor.currentSlide, self.chunkBoundaries.isEmpty {
+            print("DEBUG: Capturing initial slide \(initial) immediately after Keynote monitor start.")
+            self.chunkBoundaries.append((slide: initial, elapsed: self.elapsedTime))
+        }
         
         // Reflect Keynote active state in the UI via a polling observation
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in

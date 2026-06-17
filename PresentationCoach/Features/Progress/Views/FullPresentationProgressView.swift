@@ -438,7 +438,7 @@ private struct SlideDetailCard: View {
                 Spacer()
                 
                 Button{
-                    recordingVM.configureForPractice(slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath)
+                    recordingVM.configureForPractice(slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath, firstSlide: parentSession.firstSlide, lastSlide: parentSession.lastSlide)
                     router.path.append(RecordingRoute.practice)
                 } label: {
                     Text("Practice this Slide")

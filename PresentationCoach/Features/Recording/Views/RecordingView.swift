@@ -37,7 +37,7 @@ struct RecordingView: View {
                     vm: vm,
                     isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
                     slideCoveredText: slideCoveredText,
-                    message: isSlideRecording ? "You changed the slide. This session is restricted to practicing slide \(vm.keynoteSlide ?? 0) only." : "Your session has been temporary halted. Take a breath and resume whenever you're ready.",
+                    message: isSlideRecording ? "You changed the slide. This session is restricted to practicing slide \(vm.keynoteSlide ?? 0) only." : (vm.expectedLastSlide != nil && (vm.keynoteSlide ?? 0) < vm.expectedLastSlide!) ? "You haven't reached the end of your presentation. Are you sure you want to stop?" : "Your session has been temporary halted. Take a breath and resume whenever you're ready.",
                     onResume: {
                         isShowingDeleteConfirmation = false
                         if isSlideRecording {
