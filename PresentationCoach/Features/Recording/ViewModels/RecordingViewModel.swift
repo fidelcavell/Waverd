@@ -202,6 +202,11 @@ final class RecordingViewModel: ObservableObject {
             return
         }
         
+        // Force stop any background or zombie presentations
+        // This ensures we don't instantly start recording if Keynote
+        // was stuck in a playing state from a previous session.
+        self.keynoteMonitor.stopPresentation()
+        
         self.isWaitingForKeynote = true
         AppState.shared.isRecordingActive = true
         
@@ -214,10 +219,33 @@ final class RecordingViewModel: ObservableObject {
             if self.isWaitingForKeynote && isPlaying {
                 let pollPath = self.keynoteMonitor.currentDocumentPath
                 let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                print("[KeynoteTrack] Recording started.")
+                
+                print("[KeynoteTrack] isPlaying fired.")
                 print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
                 print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                
+                // For a new presentation, we must wait until the user selects a file 
+                // and activeKeynoteFilePath is set.
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED - activeKeynoteFilePath is nil (No file selected yet).")
+                    return
+                }
+                
+                // If Keynote provides a path, make sure it matches the active one.
+                if let currentRaw = pollPath ?? fallbackPath {
+                    var current = currentRaw
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    guard current == act else {
+                        print("[KeynoteTrack]   BLOCKED - path mismatch. active: \(act), current: \(current)")
+                        return
+                    }
+                }
+                
+                print("[KeynoteTrack] ALLOWED - path matches or no path provided by Keynote. Starting recording.")
                 self.isWaitingForKeynote = false
                 Task { await self.startRecording() }
             } else if !isPlaying && self.isRecording {
