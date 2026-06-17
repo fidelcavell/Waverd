@@ -10,6 +10,7 @@ struct RecordingView: View {
     @State private var isShowingPermissions = false
     @State private var shouldStartRecordingAfterInformation = false
     @State private var isShowingDeleteConfirmation = false
+    @State private var isShowingPrematureFinishAlert = false
     @ObservedObject var vm: RecordingViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var router: Router
@@ -49,7 +50,11 @@ struct RecordingView: View {
                         savedSessions = []
                     },
                     onSaveAndFinish: {
-                        finishAndSaveRecording()
+                        if !isSlideRecording, let expected = vm.expectedLastSlide, (vm.keynoteSlide ?? 0) < expected {
+                            isShowingPrematureFinishAlert = true
+                        } else {
+                            finishAndSaveRecording()
+                        }
                     }
                 )
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -165,6 +170,14 @@ struct RecordingView: View {
                 vm.deniedPermission = nil
                 isShowingPermissions = true
             }
+        }
+        .alert("Early Finish", isPresented: $isShowingPrematureFinishAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Finish Anyway", role: .destructive) {
+                finishAndSaveRecording()
+            }
+        } message: {
+            Text("You haven't reached the end of your presentation. Are you sure you want to stop recording?")
         }
     }
     

@@ -348,9 +348,11 @@ final class RecordingViewModel: ObservableObject {
                 
                 var current = resolvedPath
                 if current.hasSuffix("/") { current.removeLast() }
+                var act = active
+                if act.hasSuffix("/") { act.removeLast() }
                 
-                guard current == active else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(active), current: \(current)")
+                guard current == act else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(act), current: \(current)")
                     return
                 }
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
@@ -388,10 +390,19 @@ final class RecordingViewModel: ObservableObject {
                 // Nil-safe: if we never captured a path, block resume entirely.
                 // If we did capture one, only allow the same file.
                 guard let active = self.activeKeynoteFilePath,
-                      let current = currentPath,
-                      current == active else {
+                      let currentPath = currentPath else {
                     print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
                     // Wrong or unknown file — keep waiting
+                    return
+                }
+                
+                var current = currentPath
+                if current.hasSuffix("/") { current.removeLast() }
+                var act = active
+                if act.hasSuffix("/") { act.removeLast() }
+                
+                guard current == act else {
+                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(act), current: \(current)")
                     return
                 }
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
