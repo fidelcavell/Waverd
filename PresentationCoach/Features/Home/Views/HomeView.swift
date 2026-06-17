@@ -224,9 +224,17 @@ private struct InProgressStateView: View {
                                     .font(.system(size: 13))
                                 
                                 let slidesNeedingPractice = uniqueSlideAttempts.filter { $0.fillerCount > 1 }
+                                let slideNumbersStr: String = {
+                                    let nums = slidesNeedingPractice.map { String($0.slideNumber) }
+                                    if nums.isEmpty { return "" }
+                                    if nums.count == 1 { return nums[0] }
+                                    if nums.count == 2 { return nums.joined(separator: " and ") }
+                                    return nums.dropLast().joined(separator: ", ") + ", and " + nums.last!
+                                }()
+                                
                                 let hintText = slidesNeedingPractice.isEmpty 
                                     ? "Great job! Your practiced slides are looking good." 
-                                    : "You have \(slidesNeedingPractice.count) slide(s) that need more practice to reduce fillers."
+                                    : "This slide \(slideNumbersStr) needs more practice. Practicing it as many times will help you."
                                 
                                 Text(hintText)
                                     .font(.caption)
@@ -235,8 +243,16 @@ private struct InProgressStateView: View {
                                 
                                 Spacer()
                                 
-                                Button{
-                                    if let slide = uniqueSlideAttempts.first {
+                                Button {
+                                    let targetSlide = slidesNeedingPractice.first ?? uniqueSlideAttempts.first
+                                    
+                                    if let slide = targetSlide {
+                                        recordingVM.configureForPractice(
+                                            slide: slide.slideNumber,
+                                            keynotePath: ongoingSession.keynotePath.isEmpty ? nil : ongoingSession.keynotePath,
+                                            firstSlide: ongoingSession.firstSlide,
+                                            lastSlide: ongoingSession.lastSlide
+                                        )
                                         router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideNumber: slide.slideNumber)
                                         router.path.removeLast(router.path.count)
                                         
@@ -245,6 +261,12 @@ private struct InProgressStateView: View {
                                             router.path.append(RecordingRoute.active)
                                         }
                                     } else {
+                                        recordingVM.configureForPractice(
+                                            slide: nil,
+                                            keynotePath: ongoingSession.keynotePath.isEmpty ? nil : ongoingSession.keynotePath,
+                                            firstSlide: ongoingSession.firstSlide,
+                                            lastSlide: ongoingSession.lastSlide
+                                        )
                                         router.sidebarSelection = .presentation(ongoingSession.id)
                                         router.path.removeLast(router.path.count)
                                         
@@ -254,11 +276,15 @@ private struct InProgressStateView: View {
                                         }
                                     }
                                 } label: {
-                                    Text("Continue Practice")
-                                        .font(.bodyMedium)
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 8)
+                                    if let target = slidesNeedingPractice.first {
+                                        Text("Continue Practice Slide \(target.slideNumber)")
+                                    } else {
+                                        Text("Continue Practice")
+                                    }
                                 }
+                                .font(.bodyMedium)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
                                 .buttonStyle(.plain)
                                 .background(Color.Brand.primary, in: Capsule())
                                 .foregroundStyle(.white)

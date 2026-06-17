@@ -11,6 +11,8 @@ struct FillerSummarySidePanelView: View {
     let session: TranscriptProvider
     @State private var audioPlayer = AudioPlayer()
     
+    @EnvironmentObject var router: Router
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             
@@ -66,7 +68,9 @@ struct FillerSummarySidePanelView: View {
             VStack(spacing: 16) {
                 AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
-                Button(action: { print("Practice tapped") }) {
+                Button{
+                    router.path.append(RecordingRoute.practice)
+                } label: {
                     Text("Practice This Section Again")
                         .foregroundStyle(.white)
                         .font(.bodyBold)
