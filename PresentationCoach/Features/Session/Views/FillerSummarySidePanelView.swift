@@ -12,6 +12,7 @@ struct FillerSummarySidePanelView: View {
     @State private var audioPlayer = AudioPlayer()
     
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -68,10 +69,30 @@ struct FillerSummarySidePanelView: View {
             VStack(spacing: 16) {
                 AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
-                Button{
-                    router.path.append(RecordingRoute.practice)
+                Button {
+                    if let slideAttempt = session as? SlideAttempt,
+                       let parent = slideAttempt.parentPresentation {
+                        recordingVM.configureForPractice(
+                            slide: slideAttempt.slideNumber,
+                            keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
+                            firstSlide: parent.firstSlide,
+                            lastSlide: parent.lastSlide
+                        )
+                        
+                        router.path.append(RecordingRoute.practice)
+                    } else if let fullAttempt = session as? FullAttempt,
+                              let presentation = fullAttempt.presentation {
+                        recordingVM.configureForPractice(
+                            slide: nil,
+                            keynotePath: presentation.keynotePath.isEmpty ? nil : presentation.keynotePath,
+                            firstSlide: presentation.firstSlide,
+                            lastSlide: presentation.lastSlide
+                        )
+                        
+                        router.path.append(RecordingRoute.active)
+                    }
                 } label: {
-                    Text("Practice This Section Again")
+                    Text(session is FullAttempt ? "Practice Full Presentation Again" : "Practice This Section Again")
                         .foregroundStyle(.white)
                         .font(.bodyBold)
                         .frame(maxWidth: .infinity)
@@ -79,6 +100,7 @@ struct FillerSummarySidePanelView: View {
                         .background(RoundedRectangle(cornerRadius: Radius.mediumCornerSize).fill(Color.Brand.primary))
                 }
                 .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
             }
             .floatingCard(padding: 24)
         }
