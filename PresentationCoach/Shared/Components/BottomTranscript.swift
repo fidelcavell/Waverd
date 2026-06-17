@@ -33,7 +33,16 @@ struct BottomTranscript: View {
             
             if hasPracticeButton {
                 Button {
-                    router.path.append(RecordingRoute.active)
+                    if let slideAttempt = session as? SlideAttempt,
+                       let parent = slideAttempt.parentPresentation {
+                        recordingVM.configureForPractice(
+                            slide: slideAttempt.slideNumber,
+                            keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
+                            firstSlide: parent.firstSlide,
+                            lastSlide: parent.lastSlide
+                        )
+                    }
+                    router.path.append(RecordingRoute.practice)
                 } label: {
                     Text("Practice This Section Again")
                         .foregroundStyle(.white)

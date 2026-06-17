@@ -59,6 +59,14 @@ struct SessionView: View {
                     Spacer()
                     
                     Button {
+                        if let presentation = session.presentation {
+                            recordingVM.configureForPractice(
+                                slide: nil,
+                                keynotePath: presentation.keynotePath.isEmpty ? nil : presentation.keynotePath,
+                                firstSlide: presentation.firstSlide,
+                                lastSlide: presentation.lastSlide
+                            )
+                        }
                         router.path.append(RecordingRoute.active)
                     } label: {
                         Text("Practice this section again")
