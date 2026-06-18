@@ -336,10 +336,32 @@ private struct SlideDetailCard: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 24) {
-                // Thumbnail Placeholder
-                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                    .fill(Color.Brand.primary)
+                // Thumbnail Image
+                if let url = KeynoteThumbnailExtractor.shared.getThumbnailURL(for: parentSession.id, slideNumber: slide.slideNumber) {
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .empty:
+                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                .fill(Color.Brand.primary)
+                        case .success(let image):
+                            image
+                                .resizable()
+                                .aspectRatio(16/9, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: Radius.smallCornerSize))
+                        case .failure:
+                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                .fill(Color.Brand.primary)
+                        @unknown default:
+                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                .fill(Color.Brand.primary)
+                        }
+                    }
                     .frame(width: 160, height: 90)
+                } else {
+                    RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                        .fill(Color.Brand.primary)
+                        .frame(width: 160, height: 90)
+                }
                 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {

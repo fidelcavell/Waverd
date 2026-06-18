@@ -668,6 +668,11 @@ final class RecordingViewModel: ObservableObject {
                         print("DEBUG: Failed to save background sessions: \(error)")
                     }
                     
+                    // Trigger Thumbnail Extraction
+                    if !presentation.keynotePath.isEmpty {
+                        await KeynoteThumbnailExtractor.shared.extractThumbnails(for: presentation.id, keynotePath: presentation.keynotePath)
+                    }
+                    
                     await MainActor.run {
                         self.isBackgroundProcessing = false
                     }
