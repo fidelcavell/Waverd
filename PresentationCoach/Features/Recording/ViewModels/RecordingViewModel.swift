@@ -710,14 +710,14 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
-        let keynotePath = keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
+        let finalKeynotePath = self.keynotePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
         
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
         print("╚══════════════════════════════════════════════════════╝")
         print("[RecordingVM] 📝 Title           : \(finishedTitle)")
-        print("[RecordingVM] 📅 Keynote Path       : \(keynotePath)")
+        print("[RecordingVM] 📅 Keynote Path       : \(finalKeynotePath)")
         print("[RecordingVM] ⏱  Duration         : \(String(format: "%.1f", finishedDuration))s")
         print("[RecordingVM] 📖 Word Segments    : \(wordSegments.count)")
         print("[RecordingVM] 🤫 Audio Fillers    : \(detectedFillerEvents.count)")
@@ -745,7 +745,7 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
-        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: keynotePath ?? "")
+        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: finalKeynotePath)
         // Calculate the range of slides covered during this master session
         let initialSlide = chunkBoundaries.map { $0.slide }.min() ?? keynoteSlide ?? 1
         let maxSlideReached = chunkBoundaries.map { $0.slide }.max() ?? keynoteSlide ?? 1

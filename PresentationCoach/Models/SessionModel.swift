@@ -48,6 +48,23 @@ final class PresentationSession {
         self.keynotePath = keynotePath
         self.firstSlide = firstSlide
         self.lastSlide = lastSlide
+        print("[\(Date())] [SessionModel] 🆕 Created PresentationSession -> ID: \(self.id), Title: '\(title)', Path: '\(keynotePath)'")
+    }
+    
+    // MARK: - Debug Helper
+    @MainActor
+    static func debugLogAllSessions(in context: ModelContext, label: String) {
+        let descriptor = FetchDescriptor<PresentationSession>(sortBy: [SortDescriptor(\.createdAt, order: .forward)])
+        let sessions = (try? context.fetch(descriptor)) ?? []
+        print("\n==================================================")
+        print("🗄 [DEBUG DB: \(label)]")
+        print("Total Presentations in DB: \(sessions.count)")
+        for (index, s) in sessions.enumerated() {
+            print("  [\(index + 1)] ID: \(s.id)")
+            print("      Title: \(s.title)")
+            print("      Path : \(s.keynotePath)")
+        }
+        print("==================================================\n")
     }
 }
 
@@ -96,6 +113,8 @@ final class FullAttempt: TranscriptProvider {
         self.highlightedSegmentsData = (try? JSONEncoder().encode(highlightedSegments)) ?? Data()
         self.fillerEventsData = (try? JSONEncoder().encode(fillerEvents)) ?? Data()
         self.audioFileURL = audioFileURL
+        
+        print("[\(Date())] [SessionModel] 🆕 Created FullAttempt -> ID: \(self.id)")
     }
 }
 
@@ -145,5 +164,7 @@ final class SlideAttempt: TranscriptProvider {
         self.highlightedSegmentsData = (try? JSONEncoder().encode(highlightedSegments)) ?? Data()
         self.fillerEventsData = (try? JSONEncoder().encode(fillerEvents)) ?? Data()
         self.audioFileURL = audioFileURL
+        
+        print("[\(Date())] [SessionModel] 🆕 Created SlideAttempt -> ID: \(self.id), Slide: \(slideNumber)")
     }
 }
