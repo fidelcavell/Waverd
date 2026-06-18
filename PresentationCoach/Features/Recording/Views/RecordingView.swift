@@ -281,10 +281,31 @@ struct RecordingView: View {
     private func finishAndSaveRecording() {
         isShowingDeleteConfirmation = false
         
+        if let presentationID = vm.activePresentationID {
+            let descriptor = FetchDescriptor<PresentationSession>(predicate: #Predicate { $0.id == presentationID })
+            if let _ = try? modelContext.fetch(descriptor).first {
+                // Already exists
+            } else {
+                let presentation = PresentationSession(
+                    id: presentationID,
+                    title: vm.presentationTitle,
+                    keynotePath: vm.keynotePath ?? "",
+                    firstSlide: vm.expectedFirstSlide ?? 1,
+                    lastSlide: vm.expectedLastSlide ?? 1
+                )
+                modelContext.insert(presentation)
+                try? modelContext.save()
+            }
+        }
+        
         let container = modelContext.container
         vm.processInBackground(modelContainer: container)
         
-        router.sidebarSelection = .home
+        if let presentationID = vm.activePresentationID {
+            router.sidebarSelection = .presentation(presentationID)
+        } else {
+            router.sidebarSelection = .home
+        }
         router.path.removeLast(router.path.count)
     }
     

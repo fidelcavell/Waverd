@@ -141,7 +141,7 @@ final class RecordingViewModel: ObservableObject {
         self.expectedFirstSlide = nil
         self.expectedLastSlide = nil
         self.keynotePath = nil
-        self.activePresentationID = nil
+        self.activePresentationID = UUID() // Generate immediately so navigation works
     }
     
     func configureForPractice(presentationID: UUID?, slide: Int?, keynotePath: String?, firstSlide: Int? = nil, lastSlide: Int? = nil) {
@@ -613,6 +613,7 @@ final class RecordingViewModel: ObservableObject {
                             let first = masterSession.presentation?.firstSlide ?? 1
                             let last = masterSession.presentation?.lastSlide ?? 1
                             presentation = PresentationSession(
+                                id: id,
                                 title: masterSession.presentation?.title ?? "",
                                 keynotePath: masterSession.presentation?.keynotePath ?? "",
                                 firstSlide: first,

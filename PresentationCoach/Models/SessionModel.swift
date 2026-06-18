@@ -39,11 +39,13 @@ final class PresentationSession {
     }
 
     init(
+        id: UUID = UUID(),
         title: String = "",
         keynotePath: String = "",
         firstSlide: Int = 1,
         lastSlide: Int = 1
     ) {
+        self.id = id
         self.title = title
         self.keynotePath = keynotePath
         self.firstSlide = firstSlide
