@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import SwiftData
+import QuickLook
 
 // MARK: - Data Models
 struct PracticeSession: Identifiable, Hashable {
@@ -332,31 +333,38 @@ private struct SlideDetailCard: View {
     let masterTitle: String
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
+    @State private var previewURL: URL?
     
     var body: some View {
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 24) {
                 // Thumbnail Image
                 if let url = KeynoteThumbnailExtractor.shared.getThumbnailURL(for: parentSession.id, slideNumber: slide.slideNumber) {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .empty:
-                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                                .fill(Color.Brand.primary)
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(16/9, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: Radius.smallCornerSize))
-                        case .failure:
-                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                                .fill(Color.Brand.primary)
-                        @unknown default:
-                            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                                .fill(Color.Brand.primary)
+                    Button {
+                        previewURL = url
+                    } label: {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .empty:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .aspectRatio(16/9, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: Radius.smallCornerSize))
+                            case .failure:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            @unknown default:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            }
                         }
+                        .frame(width: 160, height: 90)
                     }
-                    .frame(width: 160, height: 90)
+                    .buttonStyle(.plain)
+                    .quickLookPreview($previewURL)
                 } else {
                     RoundedRectangle(cornerRadius: Radius.smallCornerSize)
                         .fill(Color.Brand.primary)
