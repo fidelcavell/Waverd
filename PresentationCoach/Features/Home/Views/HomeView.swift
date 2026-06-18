@@ -248,6 +248,7 @@ private struct InProgressStateView: View {
                                     
                                     if let slide = targetSlide {
                                         recordingVM.configureForPractice(
+                                            presentationID: ongoingSession.id,
                                             slide: slide.slideNumber,
                                             keynotePath: ongoingSession.keynotePath.isEmpty ? nil : ongoingSession.keynotePath,
                                             firstSlide: ongoingSession.firstSlide,
@@ -262,6 +263,7 @@ private struct InProgressStateView: View {
                                         }
                                     } else {
                                         recordingVM.configureForPractice(
+                                            presentationID: ongoingSession.id,
                                             slide: nil,
                                             keynotePath: ongoingSession.keynotePath.isEmpty ? nil : ongoingSession.keynotePath,
                                             firstSlide: ongoingSession.firstSlide,

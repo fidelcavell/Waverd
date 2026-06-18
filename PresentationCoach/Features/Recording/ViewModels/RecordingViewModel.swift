@@ -78,10 +78,11 @@ final class RecordingViewModel: ObservableObject {
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
+    @Published var expectedSlide: Int?
+    @Published var expectedFirstSlide: Int?
+    @Published var expectedLastSlide: Int?
     
-    var expectedFirstSlide: Int? = nil
-    var expectedLastSlide: Int? = nil
-    var expectedSlide: Int? = nil
+    @Published var activePresentationID: UUID? = nil
     var keynotePath: String? = nil
     
     init() {
@@ -139,15 +140,17 @@ final class RecordingViewModel: ObservableObject {
         self.expectedFirstSlide = nil
         self.expectedLastSlide = nil
         self.keynotePath = nil
+        self.activePresentationID = nil
     }
     
-    func configureForPractice(slide: Int?, keynotePath: String?, firstSlide: Int? = nil, lastSlide: Int? = nil) {
-        print("DEBUG: configureForPractice called with slide=\(String(describing: slide)), firstSlide=\(String(describing: firstSlide)), lastSlide=\(String(describing: lastSlide))")
+    func configureForPractice(presentationID: UUID?, slide: Int?, keynotePath: String?, firstSlide: Int? = nil, lastSlide: Int? = nil) {
+        print("DEBUG: configureForPractice called with presentationID=\(String(describing: presentationID)), slide=\(String(describing: slide)), firstSlide=\(String(describing: firstSlide)), lastSlide=\(String(describing: lastSlide))")
         if let s = slide {
             setPresentationTitle("Practice Slide \(s)")
         } else {
             setPresentationTitle("Full Presentation Practice")
         }
+        self.activePresentationID = presentationID
         self.expectedSlide = slide
         self.expectedFirstSlide = firstSlide
         self.expectedLastSlide = lastSlide
@@ -583,19 +586,47 @@ final class RecordingViewModel: ObservableObject {
         
         Task {
             if let (masterSession, slideSessions) = await stopRecordingInternal() {
+                let targetID = self.activePresentationID
+                print("DEBUG: processInBackground started. targetID: \(String(describing: targetID))")
+                
                 Task.detached {
                     let bgContext = ModelContext(modelContainer)
-                    let first = masterSession.presentation?.firstSlide ?? 1
-                    let last = masterSession.presentation?.lastSlide ?? 1
-                    print("DEBUG: processInBackground creating final PresentationSession with firstSlide: \(first), lastSlide: \(last)")
                     
-                    let presentation = PresentationSession(
-                        title: masterSession.presentation?.title ?? "",
-                        keynotePath: masterSession.presentation?.keynotePath ?? "",
-                        firstSlide: first,
-                        lastSlide: last
-                    )
-                    bgContext.insert(presentation)
+                    var presentation: PresentationSession
+                    
+                    if let id = targetID {
+                        print("DEBUG: Searching for existing PresentationSession with ID: \(id)")
+                        // Attempt to fetch existing PresentationSession
+                        let descriptor = FetchDescriptor<PresentationSession>(predicate: #Predicate { $0.id == id })
+                        if let existing = try? bgContext.fetch(descriptor).first {
+                            print("DEBUG: Found existing PresentationSession! Title: \(existing.title)")
+                            presentation = existing
+                        } else {
+                            print("DEBUG: Warning - Existing PresentationSession NOT found. Falling back to creating a new one.")
+                            // Fallback if not found for some reason
+                            let first = masterSession.presentation?.firstSlide ?? 1
+                            let last = masterSession.presentation?.lastSlide ?? 1
+                            presentation = PresentationSession(
+                                title: masterSession.presentation?.title ?? "",
+                                keynotePath: masterSession.presentation?.keynotePath ?? "",
+                                firstSlide: first,
+                                lastSlide: last
+                            )
+                            bgContext.insert(presentation)
+                        }
+                    } else {
+                        print("DEBUG: No targetID. Creating a NEW PresentationSession.")
+                        // Create NEW PresentationSession
+                        let first = masterSession.presentation?.firstSlide ?? 1
+                        let last = masterSession.presentation?.lastSlide ?? 1
+                        presentation = PresentationSession(
+                            title: masterSession.presentation?.title ?? "",
+                            keynotePath: masterSession.presentation?.keynotePath ?? "",
+                            firstSlide: first,
+                            lastSlide: last
+                        )
+                        bgContext.insert(presentation)
+                    }
                     
                     masterSession.presentation = presentation
                     bgContext.insert(masterSession)

@@ -36,6 +36,7 @@ struct BottomTranscript: View {
                     if let slideAttempt = session as? SlideAttempt,
                        let parent = slideAttempt.parentPresentation {
                         recordingVM.configureForPractice(
+                            presentationID: parent.id,
                             slide: slideAttempt.slideNumber,
                             keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
                             firstSlide: parent.firstSlide,

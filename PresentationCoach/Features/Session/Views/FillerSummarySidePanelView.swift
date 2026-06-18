@@ -73,6 +73,7 @@ struct FillerSummarySidePanelView: View {
                     if let slideAttempt = session as? SlideAttempt,
                        let parent = slideAttempt.parentPresentation {
                         recordingVM.configureForPractice(
+                            presentationID: parent.id,
                             slide: slideAttempt.slideNumber,
                             keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
                             firstSlide: parent.firstSlide,
@@ -83,6 +84,7 @@ struct FillerSummarySidePanelView: View {
                     } else if let fullAttempt = session as? FullAttempt,
                               let presentation = fullAttempt.presentation {
                         recordingVM.configureForPractice(
+                            presentationID: presentation.id,
                             slide: nil,
                             keynotePath: presentation.keynotePath.isEmpty ? nil : presentation.keynotePath,
                             firstSlide: presentation.firstSlide,

@@ -61,6 +61,7 @@ struct SessionView: View {
                     Button {
                         if let presentation = session.presentation {
                             recordingVM.configureForPractice(
+                                presentationID: presentation.id,
                                 slide: nil,
                                 keynotePath: presentation.keynotePath.isEmpty ? nil : presentation.keynotePath,
                                 firstSlide: presentation.firstSlide,
