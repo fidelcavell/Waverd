@@ -19,7 +19,7 @@ final class SileroAudioFillerDetector: AudioFillerDetecting {
     
     // Heuristic State
     private let pauseMinimumDuration: TimeInterval = 1.0
-    private let mergeGap: TimeInterval = 0.05
+    private let mergeGap: TimeInterval = 0.25
     private let speechThreshold: Float = 0.5
     
     private var isRunning = false
@@ -226,16 +226,16 @@ final class SileroAudioFillerDetector: AudioFillerDetecting {
 
     private func appendEvent(_ event: FillerEvent) {
         guard let last = events.last,
-              last.type == event.type,
               event.start - last.end <= mergeGap else {
             events.append(event)
             return
         }
 
+        let newType: FillerType = (last.type == .pause || event.type == .pause) ? .pause : .shortSilence
         events[events.count - 1] = FillerEvent(
             start: last.start,
             end: max(last.end, event.end),
-            type: last.type,
+            type: newType,
             confidence: max(last.confidence, event.confidence)
         )
     }

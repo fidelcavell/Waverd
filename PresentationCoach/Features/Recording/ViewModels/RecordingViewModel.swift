@@ -835,8 +835,10 @@ final class RecordingViewModel: ObservableObject {
                 self.keynoteMonitor.stopPresenting()
                 return
             }
-            
-            let elapsed = self.elapsedTime
+            // Compensate for Keynote AppleScript polling delay (0.5s interval)
+            // The user presses "Next Slide", but AppleScript detects it ~0.4s later.
+            let rawElapsed = self.elapsedTime
+            let elapsed = max(0, rawElapsed - 0.4)
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide
         }
@@ -901,7 +903,10 @@ final class RecordingViewModel: ObservableObject {
         var topicSessions: [SlideAttempt] = []
         
         for (index, window) in windows.enumerated() {
-            let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
+            // Shift words relative to the chunk's local start
+            let chunkWords = words
+                .filter { $0.start >= window.start && $0.start < window.end }
+                .map { $0.shifted(by: window.start) }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
             
             // Filter filler events that fall in this window, then shift timestamps
@@ -928,17 +933,30 @@ final class RecordingViewModel: ObservableObject {
                 chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
             }
             
+            let chunkInjectedFillerCount = chunkSegments.filter { $0.word == "[filler]" }.count
+            let chunkInjectedPauseCount = chunkSegments.filter { $0.word == "[pause]" }.count
+            
             let topicSession = SlideAttempt(
                 slideNumber: window.slide,
                 date: master.date,
                 duration: window.end - window.start,
                 transcript: chunkText,
-                fillerCount: chunkResult.fillerCount,
+                fillerCount: chunkResult.fillerCount + chunkInjectedFillerCount,
                 totalWords: chunkResult.totalWords,
                 highlightedSegments: chunkSegments,
                 fillerEvents: chunkFillers,
                 audioFileURL: chunkAudioURL
             )
+            
+            // Debug Logs for per-slide filler tracking
+            print("┌─────────────────────────────────────────────────────┐")
+            print("│   [Slide \(window.slide)] FILLER DETECTION DEBUG")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ NLP Text Fillers    : \(chunkResult.fillerCount)")
+            print("│ Audio VAD Fillers   : \(chunkInjectedFillerCount)")
+            print("│ Audio VAD Pauses    : \(chunkInjectedPauseCount)")
+            print("│ Total Recorded      : \(chunkResult.fillerCount + chunkInjectedFillerCount)")
+            print("└─────────────────────────────────────────────────────┘")
             
             topicSessions.append(topicSession)
         }

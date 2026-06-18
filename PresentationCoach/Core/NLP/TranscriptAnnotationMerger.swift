@@ -92,11 +92,13 @@ struct TranscriptAnnotationMerger {
                 let prevWord = alignedWords[i - 1]
                 let compressedGap = word.start - prevWord.end
                 let wordDuration = word.end - word.start
-                let letterCount = Double(max(1, word.segment.word.filter { $0.isLetter }.count))
+                let letters = word.segment.word.filter { $0.isLetter }.count
+                let letterCount = Double(max(1, letters))
                 let wordRatio = wordDuration / letterCount
                 if prevWord.segment.isFiller
                     && !prevWord.segment.word.hasSuffix("...")
                     && compressedGap <= 0.15
+                    && letters > 1
                     && wordRatio > absorbedFillerRatioThreshold
                 {
                     print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-NLP-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
@@ -158,8 +160,9 @@ struct TranscriptAnnotationMerger {
 
             // Check if the last word itself was a massive stretch that likely absorbed the trailing filler.
             let lastWordDuration = lastAligned.end - lastAligned.start
-            let lastWordChars = Double(max(1, lastAligned.segment.word.filter { $0.isLetter }.count))
-            let isLastWordAbsorbedStretch = (lastWordDuration / lastWordChars) > absorbedFillerRatioThreshold
+            let letterCount = lastAligned.segment.word.filter { $0.isLetter }.count
+            let lastWordChars = Double(max(1, letterCount))
+            let isLastWordAbsorbedStretch = letterCount > 1 && (lastWordDuration / lastWordChars) > absorbedFillerRatioThreshold
 
             if (trailingGap > 0.3 && !isGapCoveredBySilence(start: lastEnd, end: recordingEnd, audioEvents: audioEvents)) || isLastWordAbsorbedStretch {
                 print("DEBUG TranscriptAnnotationMerger: Trailing sound or absorbed stretch detected → injecting trailing [filler]")
