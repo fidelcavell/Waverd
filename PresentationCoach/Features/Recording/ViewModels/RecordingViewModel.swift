@@ -745,13 +745,14 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
-        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: keynotePath)
-        let initialSlide = chunkBoundaries.first?.slide ?? keynoteSlide ?? 1
-        let finalSlide = chunkBoundaries.last?.slide ?? keynoteSlide ?? 1
-        print("DEBUG: stopRecordingInternal boundaries -> initialSlide: \(initialSlide), finalSlide: \(finalSlide)")
+        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: keynotePath ?? "")
+        // Calculate the range of slides covered during this master session
+        let initialSlide = chunkBoundaries.map { $0.slide }.min() ?? keynoteSlide ?? 1
+        let maxSlideReached = chunkBoundaries.map { $0.slide }.max() ?? keynoteSlide ?? 1
+        print("DEBUG: stopRecordingInternal boundaries -> initialSlide: \(initialSlide), maxSlideReached: \(maxSlideReached)")
         
         tempPresentation.firstSlide = expectedFirstSlide ?? initialSlide
-        tempPresentation.lastSlide = expectedLastSlide ?? finalSlide
+        tempPresentation.lastSlide = expectedLastSlide ?? maxSlideReached
         print("DEBUG: tempPresentation set to firstSlide: \(tempPresentation.firstSlide), lastSlide: \(tempPresentation.lastSlide)")
         masterSession.presentation = tempPresentation
         
