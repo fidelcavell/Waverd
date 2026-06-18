@@ -903,29 +903,45 @@ final class RecordingViewModel: ObservableObject {
         var topicSessions: [SlideAttempt] = []
         
         for (index, window) in windows.enumerated() {
-            // Shift words relative to the chunk's local start
+            // Use midpoint of the word to determine which chunk it belongs to.
+            // This fixes Whisper's tendency to stretch timestamps backward across silences.
             let chunkWords = words
-                .filter { $0.start >= window.start && $0.start < window.end }
+                .filter { 
+                    let mid = ($0.start + $0.end) / 2
+                    return mid >= window.start && mid < window.end 
+                }
                 .map { $0.shifted(by: window.start) }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
             
-            // Filter filler events that fall in this window, then shift timestamps
-            // to be relative to the chunk's local start (so they align with chunkWords).
+            // Filter filler events using midpoint
             let chunkFillers = fillerEvents
-                .filter { $0.start >= window.start && $0.start < window.end }
+                .filter { 
+                    let mid = ($0.start + $0.end) / 2
+                    return mid >= window.start && mid < window.end 
+                }
                 .map { $0.shifted(by: window.start) }
             
-            // Run NLP on the chunk
+            // Run NLP on the chunk (for text-based filler count and total words)
             let chunkResult = textFillerDetector.analyze(
                 chunkText,
                 wordSegments: chunkWords,
                 audioEvents: chunkFillers
             )
-            let chunkSegments = transcriptAnnotationMerger.merge(
-                textResult: chunkResult,
-                wordSegments: chunkWords,
-                audioEvents: chunkFillers
-            )
+            
+            // Extract segments directly from the master session to guarantee 100% consistency
+            let chunkSegmentsRaw = master.highlightedSegments.filter { seg in
+                let s = seg.start ?? window.start
+                let e = seg.end ?? s
+                let mid = (s + e) / 2
+                return mid >= window.start && mid < window.end
+            }
+            
+            let chunkSegments = chunkSegmentsRaw.map { seg -> HighlightedSegment in
+                var newSeg = seg
+                if let s = seg.start { newSeg.start = max(0, s - window.start) }
+                if let e = seg.end { newSeg.end = max(0, e - window.start) }
+                return newSeg
+            }
             
             // Trim audio for this topic chunk
             var chunkAudioURL: URL? = nil
