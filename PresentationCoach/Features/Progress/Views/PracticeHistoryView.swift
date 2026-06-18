@@ -22,6 +22,8 @@ struct PracticeHistoryView: View {
     @Query private var fullAttempts: [FullAttempt]
     @Query private var slideAttempts: [SlideAttempt]
     
+    @EnvironmentObject var router: Router
+    
     // MARK: - Dropdown State
     @State private var selectedTimeframe = "Last 30 Days"
     @State private var selectedSection: String
@@ -195,7 +197,18 @@ struct PracticeHistoryView: View {
                                         HistoryRowCardView(
                                             session: session,
                                             firstSessionFillers: firstFillersVal,
-                                            isFirstSession: session.id == rawSessions.filter { $0.sectionType == session.sectionType }.last?.id
+                                            isFirstSession: session.id == rawSessions.filter { $0.sectionType == session.sectionType }.last?.id,
+                                            onTap: {
+                                                if session.sectionType == "Full Presentation" {
+                                                    if let attempt = fullAttempts.first(where: { $0.id == session.id }) {
+                                                        router.navigate(to: .sessionDetail(attempt))
+                                                    }
+                                                } else {
+                                                    if let attempt = slideAttempts.first(where: { $0.id == session.id }) {
+                                                        router.navigate(to: .slideTranscript(masterSession, attempt))
+                                                    }
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -228,6 +241,7 @@ private struct HistoryRowCardView: View {
     let session: ExtendedPracticeSession
     let firstSessionFillers: Int
     let isFirstSession: Bool
+    var onTap: () -> Void
     
     var body: some View {
         HStack(spacing: 48) {
@@ -304,7 +318,7 @@ private struct HistoryRowCardView: View {
             Spacer()
             
             // 5. Action Button
-            Button(action: { print("View Detail tapped for \(session.sectionType)") }) {
+            Button(action: onTap) {
                 Text("View Detail")
                     .font(.bodyMedium)
                     .padding(.horizontal, 16)
