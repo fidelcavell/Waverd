@@ -607,6 +607,24 @@ final class RecordingViewModel: ObservableObject {
                         if let existing = try? bgContext.fetch(descriptor).first {
                             print("DEBUG: Found existing PresentationSession! Title: \(existing.title)")
                             presentation = existing
+                            
+                            // Update existing presentation's path if it was previously empty
+                            if presentation.keynotePath.isEmpty, let finalPath = masterSession.presentation?.keynotePath, !finalPath.isEmpty {
+                                presentation.keynotePath = finalPath
+                            }
+                            
+                            // Update existing presentation's title if needed
+                            if let finalTitle = masterSession.presentation?.title, !finalTitle.isEmpty, presentation.title.isEmpty || presentation.title == "New Presentation" {
+                                presentation.title = finalTitle
+                            }
+                            
+                            // Update slide bounds if they are uninitialized or we explored further
+                            if let newFirst = masterSession.presentation?.firstSlide, presentation.firstSlide == 1 || newFirst < presentation.firstSlide {
+                                presentation.firstSlide = newFirst
+                            }
+                            if let newLast = masterSession.presentation?.lastSlide, presentation.lastSlide == 1 || newLast > presentation.lastSlide {
+                                presentation.lastSlide = newLast
+                            }
                         } else {
                             print("DEBUG: Warning - Existing PresentationSession NOT found. Falling back to creating a new one.")
                             // Fallback if not found for some reason
@@ -717,8 +735,7 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
-        let finalKeynotePath = self.keynotePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
-        
+        let finalKeynotePath = self.keynotePath ?? self.activeKeynoteFilePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""        
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
