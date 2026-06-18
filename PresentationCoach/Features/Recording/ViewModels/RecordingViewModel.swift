@@ -17,6 +17,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var isStarting = false
     @Published var isWaitingForKeynote = false
+    @Published var countdownText: String?
     @Published var isProcessing = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
@@ -157,48 +158,6 @@ final class RecordingViewModel: ObservableObject {
         self.keynotePath = keynotePath
     }
     
-    private func setupRecording(for url: URL, jumpToSlide slide: Int? = nil) {
-        // Clear any stale state (e.g., from previously cancelled recordings)
-        self.keynoteMonitor.reset()
-        
-        // Store the path from the picker to ensure we have the precise POSIX path.
-        // We remove the trailing slash because Keynote AppleScript sometimes appends them.
-        var selectedPath = url.path
-        if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
-        self.activeKeynoteFilePath = selectedPath
-        self.isWaitingForKeynote = true
-        AppState.shared.isRecordingActive = true
-        
-        self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
-            guard let self = self else { return }
-            if self.isWaitingForKeynote && isPlaying {
-                let pollPath = self.keynoteMonitor.currentDocumentPath
-                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                print("[KeynoteTrack] Recording started.")
-                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
-                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
-                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
-                self.isWaitingForKeynote = false
-                Task { await self.startRecording() }
-            } else if !isPlaying && self.isRecording {
-                // Auto-stop recording when Keynote presentation ends
-                self.pauseRecording()
-            }
-        }
-        
-        self.keynoteMonitor.start()
-        
-        if let slide = slide, let path = activeKeynoteFilePath {
-            // Flow 2: Use jumpToSlide to reliably open the file and start presentation at specific slide.
-            // But we use NSWorkspace.shared.open to ensure it's loaded before running the script.
-            NSWorkspace.shared.open(url)
-            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
-        } else {
-            // Flow 1: Full presentation
-            self.keynoteMonitor.stopPresentation()
-            self.keynoteMonitor.openAndPresent(url: url)
-        }
-    }
 
     func startRecordingFlow() {
         guard !isBackgroundProcessing else { return }
@@ -248,15 +207,18 @@ final class RecordingViewModel: ObservableObject {
                     var act = active
                     if act.hasSuffix("/") { act.removeLast() }
                     
-                    guard current == act else {
-                        print("[KeynoteTrack]   BLOCKED - path mismatch. active: \(act), current: \(current)")
-                        return
+                    if current != act {
+                        print("[KeynoteTrack] WARNING - path mismatch. active: \(act), current: \(current). Proceeding anyway.")
                     }
                 }
                 
                 print("[KeynoteTrack] ALLOWED - path matches or no path provided by Keynote. Starting recording.")
                 self.isWaitingForKeynote = false
-                Task { await self.startRecording() }
+                Task {
+                    await self.runCountdown {
+                        await self.startRecording()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -348,25 +310,30 @@ final class RecordingViewModel: ObservableObject {
                 print("[KeynoteTrack]   fallbackPath = \(currentPathRaw ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 
-                guard let active = self.activeKeynoteFilePath,
-                      let resolvedPath = resolvedPathRaw else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
-                    // Wrong or unknown file — keep waiting
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED — activeKeynoteFilePath is nil.")
                     return
                 }
                 
-                var current = resolvedPath
-                if current.hasSuffix("/") { current.removeLast() }
-                var act = active
-                if act.hasSuffix("/") { act.removeLast() }
-                
-                guard current == act else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(act), current: \(current)")
-                    return
+                if let resolvedPath = resolvedPathRaw {
+                    var current = resolvedPath
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    if current != act {
+                        print("[KeynoteTrack] WARNING — path mismatch. active: \(act), current: \(current). Proceeding anyway due to AppleScript unreliability.")
+                    }
                 }
+                
+                print("[KeynoteTrack]   ALLOWED. Resuming capture.")
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
                 self.isWaitingForKeynote = false
-                Task { await self.actuallyResumeCapture() }
+                Task {
+                    await self.runCountdown {
+                        await self.actuallyResumeCapture()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -398,26 +365,32 @@ final class RecordingViewModel: ObservableObject {
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 // Nil-safe: if we never captured a path, block resume entirely.
                 // If we did capture one, only allow the same file.
-                guard let active = self.activeKeynoteFilePath,
-                      let currentPath = currentPath else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED — activeKeynoteFilePath is nil.")
                     // Wrong or unknown file — keep waiting
                     return
                 }
                 
-                var current = currentPath
-                if current.hasSuffix("/") { current.removeLast() }
-                var act = active
-                if act.hasSuffix("/") { act.removeLast() }
-                
-                guard current == act else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(act), current: \(current)")
-                    return
+                if let currentPath = currentPath {
+                    var current = currentPath
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    if current != act {
+                        print("[KeynoteTrack] WARNING — path mismatch. active: \(act), current: \(current). Proceeding anyway due to AppleScript unreliability.")
+                    }
                 }
+                
+                print("[KeynoteTrack]   ALLOWED. Resuming capture.")
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
                 self.isWaitingForKeynote = false
                 
-                Task { await self.actuallyResumeCapture() }
+                Task {
+                    await self.runCountdown {
+                        await self.actuallyResumeCapture()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -425,6 +398,33 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.jumpToSlide(keynotePath: keynotePath, slideNumber: slideNumber)
         
         keynoteMonitor.start()
+    }
+    
+    private func runCountdown(then action: @escaping () async -> Void) async {
+        print("[Countdown] Starting runCountdown...")
+        let texts = ["3", "2", "1", "Start!"]
+        for text in texts {
+            print("[Countdown] Emitting: \(text)")
+            self.countdownText = text
+            
+            if text == "Start!" {
+                NSSound(named: "Glass")?.play()
+            } else {
+                NSSound(named: "Tink")?.play()
+            }
+            
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            
+            // Abort if Keynote stopped playing during the countdown
+            if !self.keynoteMonitor.isPlaying {
+                print("[Countdown] Keynote stopped playing. Aborting countdown.")
+                self.countdownText = nil
+                return
+            }
+        }
+        print("[Countdown] Finished countdown. Starting capture...")
+        self.countdownText = nil
+        await action()
     }
     
     private func actuallyResumeCapture() async {

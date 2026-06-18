@@ -260,6 +260,7 @@ struct SidebarView: View {
         }
         .onAppear {
             RecordingOverlayWindowController.shared.bind(to: recordingVM)
+            CountdownOverlayWindowController.shared.bind(to: recordingVM)
         }
     }
     
