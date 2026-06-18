@@ -158,6 +158,9 @@ final class RecordingViewModel: ObservableObject {
     }
     
     private func setupRecording(for url: URL, jumpToSlide slide: Int? = nil) {
+        // Clear any stale state (e.g., from previously cancelled recordings)
+        self.keynoteMonitor.reset()
+        
         // Store the path from the picker to ensure we have the precise POSIX path.
         // We remove the trailing slash because Keynote AppleScript sometimes appends them.
         var selectedPath = url.path
@@ -204,6 +207,9 @@ final class RecordingViewModel: ObservableObject {
             errorMessage = "A recording is already active in another window."
             return
         }
+        
+        // Clear any stale state
+        self.keynoteMonitor.reset()
         
         // Force stop any background or zombie presentations
         // This ensures we don't instantly start recording if Keynote
