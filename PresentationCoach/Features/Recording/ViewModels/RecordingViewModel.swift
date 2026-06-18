@@ -981,6 +981,8 @@ final class RecordingViewModel: ObservableObject {
                 audioFileURL: chunkAudioURL
             )
             
+            let annotatedChunkText = chunkSegments.map { $0.word }.joined(separator: " ")
+            
             // Debug Logs for per-slide filler tracking
             print("┌─────────────────────────────────────────────────────┐")
             print("│   [Slide \(window.slide)] FILLER DETECTION DEBUG")
@@ -989,6 +991,12 @@ final class RecordingViewModel: ObservableObject {
             print("│ Audio VAD Fillers   : \(chunkInjectedFillerCount)")
             print("│ Audio VAD Pauses    : \(chunkInjectedPauseCount)")
             print("│ Total Recorded      : \(chunkResult.fillerCount + chunkInjectedFillerCount)")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ 📜 Raw Transcript:")
+            print("│ \(chunkText.isEmpty ? "(empty)" : chunkText)")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ 📜 Annotated Transcript:")
+            print("│ \(annotatedChunkText.isEmpty ? "(empty)" : annotatedChunkText)")
             print("└─────────────────────────────────────────────────────┘")
             
             topicSessions.append(topicSession)
