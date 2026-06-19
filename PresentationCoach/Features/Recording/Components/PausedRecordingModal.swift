@@ -84,7 +84,7 @@ struct PausedRecordingModal: View {
     }
 }
 
-struct PausedMetricCard: View {
+private struct PausedMetricCard: View {
     let title: String
     let value: String
 
@@ -104,7 +104,7 @@ struct PausedMetricCard: View {
     }
 }
 
-struct ModalActionButton: View {
+private struct ModalActionButton: View {
     let title: String
     let icon: String
     let foreground: Color

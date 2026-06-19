@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import SwiftData
+import QuickLook
 
 // MARK: - Data Models
 struct PracticeSession: Identifiable, Hashable {
@@ -33,36 +34,39 @@ struct SlideSectionData: Identifiable, Hashable {
 }
 
 struct FullPresentationProgressView: View {
-    let masterSession: SpeechSession
+    let masterSession: PresentationSession
     
-    @Query private var childSessions: [SpeechSession]
+    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject var sidebarVM: SidebarViewModel
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
-    init(masterSession: SpeechSession) {
+    @State private var presentationToDelete: PresentationSession?
+    @State private var presentationToRename: PresentationSession?
+    @State private var newPresentationName: String = ""
+    
+    @Query private var fullAttempts: [FullAttempt]
+    @Query private var slideAttempts: [SlideAttempt]
+    
+    init(masterSession: PresentationSession) {
         self.masterSession = masterSession
         let masterID = masterSession.id
-        self._childSessions = Query(filter: #Predicate<SpeechSession> { $0.parentID == masterID }, sort: \SpeechSession.date)
+        self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
+        self._slideAttempts = Query(filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == masterID }, sort: \SlideAttempt.date)
     }
     
     var currentSessions: [PracticeSession] {
-        let masterPractice = PracticeSession(
-            date: masterSession.date,
-            totalFillers: masterSession.fillerCount,
-            durationInMinutes: Int(max(1, masterSession.duration / 60))
-        )
-        
-        let fullPractices = childSessions.filter { $0.slideNumber == nil }
+        let fullPractices = fullAttempts
             .sorted { $0.date < $1.date }
             .map {
                 PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
             }
         
-        return [masterPractice] + fullPractices
+        return fullPractices
     }
     
-    // MARK: - Create each Slide's data section
     var slideDetails: [SlideSectionData] {
-        let slideSessions = childSessions.filter { $0.slideNumber != nil }
-        let grouped = Dictionary(grouping: slideSessions, by: { $0.slideNumber! })
+        let grouped = Dictionary(grouping: slideAttempts, by: { $0.slideNumber })
         
         return grouped.map { slideNumber, sessions in
             let sorted = sessions.sorted { $0.date < $1.date }
@@ -111,18 +115,48 @@ struct FullPresentationProgressView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
-                    .font(.largeTitleBold)
-                    .padding(.bottom, 40)
+                HStack(spacing: 16) {
+                    Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                        .font(.largeTitleBold)
+                    
+                    Spacer()
+                    
+                    HStack(spacing: 12) {
+                        Button {
+                            togglePin()
+                        } label: {
+                            Image(systemName: masterSession.isPinned ? "pin.slash" : "pin")
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button {
+                            prepareRename()
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button {
+                            prepareDelete()
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .floatingCard(padding: 8)
+                    .background(Color(.controlBackgroundColor), in: Capsule())
+                }
+                .padding(.bottom, 40)
                 
-                OverviewCardsSection(sessions: currentSessions)
+                OverviewCard(sessions: currentSessions)
                     .padding(.bottom, 32)
     
-                ProgressGraphSection(parentSession: masterSession, sessions: currentSessions)
+                ProgressGraph(parentSession: masterSession)
                     .padding(.bottom, 52)
                 
                 if !slideDetails.isEmpty {
-                    DetailsPerSectionView(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                    DetailPerSection(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
                         .padding(.bottom, 40)
                 }
             }
@@ -130,23 +164,123 @@ struct FullPresentationProgressView: View {
             .padding(.horizontal, 24)
         }
         .background(Color(NSColor.windowBackgroundColor))
+        .alert("Delete Presentation", isPresented: Binding(
+            get: { presentationToDelete != nil },
+            set: { if !$0 { presentationToDelete = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                deletePresentation()
+            }
+        } message: {
+            Text("Are you sure you want to delete this presentation? This action cannot be undone.")
+        }
+        .sheet(isPresented: Binding(
+            get: { presentationToRename != nil },
+            set: { if !$0 { presentationToRename = nil } }
+        )) {
+            RenamePresentationPrompt(
+                title: $newPresentationName,
+                onCancel: {
+                    presentationToRename = nil
+                    newPresentationName = ""
+                },
+                onSave: { title in
+                    performRename(title: title)
+                }
+            )
+        }
+    }
+    
+    // MARK: - Actions
+    
+    private func togglePin() {
+        masterSession.isPinned.toggle()
+        try? modelContext.save()
+        updateSidebarLocally()
+    }
+    
+    private func prepareRename() {
+        newPresentationName = masterSession.title
+        presentationToRename = masterSession
+    }
+    
+    private func performRename(title: String) {
+        masterSession.title = title
+        try? modelContext.save()
+        updateSidebarLocally()
+        
+        presentationToRename = nil
+        newPresentationName = ""
+    }
+    
+    private func prepareDelete() {
+        presentationToDelete = masterSession
+    }
+    
+    private func deletePresentation() {
+        router.sidebarSelection = .home
+        modelContext.delete(masterSession)
+        try? modelContext.save()
+        
+        if let index = sidebarVM.presentations.firstIndex(where: { $0.id == masterSession.id }) {
+            sidebarVM.presentations.remove(at: index)
+        }
+    }
+    
+    private func updateSidebarLocally() {
+        if let index = sidebarVM.presentations.firstIndex(where: { $0.id == masterSession.id }) {
+            sidebarVM.presentations[index].isPinned = masterSession.isPinned
+            sidebarVM.presentations[index].name = masterSession.title.isEmpty ? "Untitled Presentation" : masterSession.title
+            
+            // Re-sort
+            let pinned = sidebarVM.presentations.filter { $0.isPinned }
+            let unpinned = sidebarVM.presentations.filter { !$0.isPinned }
+            sidebarVM.presentations = pinned + unpinned
+        }
     }
 }
 
-struct OverviewCardsSection: View {
+private struct OverviewCard: View {
     let sessions: [PracticeSession]
     
     var totalTime: Int {
         sessions.reduce(0) { $0 + $1.durationInMinutes }
     }
     
+    var improvementData: (text: String, arrow: String, color: Color) {
+        guard sessions.count > 1, let first = sessions.first, let last = sessions.last else {
+            return ("No Data", "-", .gray)
+        }
+        let initialFillers = first.totalFillers
+        let latestFillers = last.totalFillers
+        
+        if initialFillers > 0 {
+            let diff = initialFillers - latestFillers
+            let percentage = Int((Double(diff) / Double(initialFillers)) * 100)
+            
+            if diff > 0 {
+                return ("\(abs(percentage))%", "↑", .green)
+            } else if diff < 0 {
+                return ("\(abs(percentage))%", "↓", .red)
+            } else {
+                return ("0%", "-", .gray)
+            }
+        } else if initialFillers == 0 && latestFillers > 0 {
+            return ("-100%", "↓", .red)
+        } else {
+            return ("0%", "-", .gray)
+        }
+    }
+    
     var body: some View {
         HStack(spacing: 16) {
             // Card 1: Improvement
             if sessions.count > 1 {
+                let data = improvementData
                 StatCard(title: "Improvement", segments: [
-                    (text: "↑", color: .green),
-                    (text: " 32%", color: .primary)
+                    (text: data.arrow, color: data.color),
+                    (text: " \(data.text)", color: .primary)
                 ])
             } else {
                 StatCard(title: "Improvement", primaryValue: "No Data", valueColor: .gray)
@@ -170,9 +304,9 @@ struct OverviewCardsSection: View {
     }
 }
 
-struct DetailsPerSectionView: View {
+private struct DetailPerSection: View {
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     let slides: [SlideSectionData]
     let masterTitle: String
@@ -191,23 +325,51 @@ struct DetailsPerSectionView: View {
         .floatingCard(padding: 32)
     }
 }
-
-struct SlideDetailCard: View {
+private struct SlideDetailCard: View {
     // [TEMPORARY]
-    let parentSession: SpeechSession
+    let parentSession: PresentationSession
     
     let slide: SlideSectionData
     let masterTitle: String
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
+    @State private var previewURL: URL?
     
     var body: some View {
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 24) {
-                // Thumbnail Placeholder
-                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                    .fill(Color.Brand.primary)
-                    .frame(width: 160, height: 90)
+                // Thumbnail Image
+                if let url = KeynoteThumbnailExtractor.shared.getThumbnailURL(for: parentSession.id, slideNumber: slide.slideNumber) {
+                    Button {
+                        previewURL = url
+                    } label: {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .empty:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .aspectRatio(16/9, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: Radius.smallCornerSize))
+                            case .failure:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            @unknown default:
+                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                    .fill(Color.Brand.primary)
+                            }
+                        }
+                        .frame(width: 160, height: 90)
+                    }
+                    .buttonStyle(.plain)
+                    .quickLookPreview($previewURL)
+                } else {
+                    RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                        .fill(Color.Brand.primary)
+                        .frame(width: 160, height: 90)
+                }
                 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -305,7 +467,8 @@ struct SlideDetailCard: View {
                 
                 Spacer()
                 
-                Button{
+                Button {
+                    recordingVM.configureForPractice(presentationID: parentSession.id, slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath, firstSlide: parentSession.firstSlide, lastSlide: parentSession.lastSlide)
                     router.path.append(RecordingRoute.active)
                 } label: {
                     Text("Practice this Slide")
@@ -322,4 +485,3 @@ struct SlideDetailCard: View {
         .floatingCard(padding: 32)
     }
 }
-

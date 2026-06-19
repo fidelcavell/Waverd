@@ -104,8 +104,24 @@ struct PresentationCoachApp: App {
         WindowGroup {
             SidebarView()
                 .setupWindowDelegate(appDelegate)
+                .onAppear {
+                    if !UserDefaults.standard.bool(forKey: "schema_v2") {
+                        // Hapus SwiftData store lama
+                        if let url = FileManager.default
+                            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
+                            .first?
+                            .appendingPathComponent("default.store") {
+                            try? FileManager.default.removeItem(at: url)
+                        }
+                        UserDefaults.standard.set(true, forKey: "schema_v2")
+                    }
+                }
         }
-        .modelContainer(for: SpeechSession.self)
+        .modelContainer(for: [
+            PresentationSession.self,
+            FullAttempt.self,
+            SlideAttempt.self
+        ])
         .commands {
             CommandGroup(replacing: .newItem) { }
         }

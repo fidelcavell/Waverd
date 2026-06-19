@@ -10,23 +10,26 @@ import SwiftUI
 import SwiftData
 
 struct SlideTranscriptView: View {
-    let parentSession: SpeechSession
-    let selectedSession: SpeechSession
+    let parentSession: PresentationSession
+    let initialSession: SlideAttempt
+    
+    @State private var selectedSession: SlideAttempt
     
     @EnvironmentObject var router: Router
-    @Query private var siblingSessions: [SpeechSession]
+    @Query private var siblingSessions: [SlideAttempt]
     
-    init(parentSession: SpeechSession, selectedSession: SpeechSession) {
+    init(parentSession: PresentationSession, selectedSession: SlideAttempt) {
         self.parentSession = parentSession
-        self.selectedSession = selectedSession
+        self.initialSession = selectedSession
+        self._selectedSession = State(initialValue: selectedSession)
         let parentID = parentSession.id
         self._siblingSessions = Query(
-            filter: #Predicate<SpeechSession> { $0.parentID == parentID && $0.kind != "master" },
-            sort: \SpeechSession.slideNumber
+            filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == parentID },
+            sort: \SlideAttempt.slideNumber
         )
     }
     
-    var nextSlideSession: SpeechSession? {
+    var nextSlideSession: SlideAttempt? {
         guard let currentIndex = siblingSessions.firstIndex(where: { $0.id == selectedSession.id }) else { return nil }
         let nextIndex = currentIndex + 1
         
@@ -43,6 +46,7 @@ struct SlideTranscriptView: View {
     }
     
     @State private var showFillerSidebar = false
+    @State private var audioPlayer = AudioPlayer()
     private var formattedDisplayDate: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "dd MMM yyyy HH:mm 'WIB'"
@@ -57,11 +61,11 @@ struct SlideTranscriptView: View {
                     // MARK: - Custom Header
                     ZStack {
                         VStack(spacing: 8) {
-                            Text("\(parentSession.title)")
+                            Text(parentSession.title)
                                 .font(.bodyRegular)
                                 .foregroundColor(.primary)
                             
-                            Text("\(selectedSession.title)")
+                            Text("Slide \(selectedSession.slideNumber)")
                                 .font(.title3Bold)
                                 .foregroundColor(.primary)
                         }
@@ -71,7 +75,11 @@ struct SlideTranscriptView: View {
                             
                             if let nextSlide = nextSlideSession {
                                 Button(action: {
-                                    router.sidebarSelection = .slide(presentationID: parentSession.id, slideID: nextSlide.id)
+                                    if let nextSlide = nextSlideSession {
+                                        withAnimation(.easeInOut(duration: 0.3)) {
+                                            selectedSession = nextSlide
+                                        }
+                                    }
                                 }) {
                                     Text(isLastSlide ? "Back to First" : "Next Slide")
                                         .font(.bodyMedium)
@@ -124,14 +132,15 @@ struct SlideTranscriptView: View {
                             }
                             .padding(32)
                             
-                            BottomTranscriptView(
+                            BottomTranscript(
                                 session: selectedSession,
                                 hasPracticeButton: true,
                                 onFillerSummaryTapped: {
                                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                                         showFillerSidebar = true
                                     }
-                                }
+                                },
+                                audioPlayer: audioPlayer
                             )
                         }
                         .floatingCard(padding: 0)
@@ -158,12 +167,25 @@ struct SlideTranscriptView: View {
                     .zIndex(2)
             }
         }
+        .onAppear {
+            if let url = selectedSession.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+        .onChange(of: selectedSession.id) { _, _ in
+            if let url = selectedSession.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+        .onChange(of: initialSession.id) { _, _ in
+            selectedSession = initialSession
+        }
     }
 }
 
 // MARK: - Segment Components & Helpers
 extension SlideTranscriptView {
-    private func highlightedTranscript(for session: SpeechSession) -> AttributedString {
+    private func highlightedTranscript(for session: SlideAttempt) -> AttributedString {
         let segments = session.highlightedSegments
         guard !segments.isEmpty else { return AttributedString(session.transcript) }
         

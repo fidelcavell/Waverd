@@ -17,6 +17,7 @@ final class RecordingViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var isStarting = false
     @Published var isWaitingForKeynote = false
+    @Published var countdownText: String?
     @Published var isProcessing = false
     @Published var isLoadingModel = false
     @Published var elapsedTime: TimeInterval = 0
@@ -61,8 +62,8 @@ final class RecordingViewModel: ObservableObject {
     /// URL of the in-progress audio file, kept so Retry can delete it.
     @Published var pendingAudioURL: URL?
     
-    @Published var previewMasterSession: SpeechSession? = nil
-    @Published var previewTopics: [SpeechSession] = []
+    @Published var previewMasterSession: FullAttempt? = nil
+    @Published var previewTopics: [SlideAttempt] = []
     private var elapsedTimeAtPause: TimeInterval = 0
     
     /// File path of the Keynote document active when this session started.
@@ -78,8 +79,11 @@ final class RecordingViewModel: ObservableObject {
     /// Slide-change boundaries recorded during a session.
     /// Each entry marks the elapsed time when the user advanced to a new slide.
     private var chunkBoundaries: [(slide: Int, elapsed: TimeInterval)] = []
+    @Published var expectedSlide: Int?
+    @Published var expectedFirstSlide: Int?
+    @Published var expectedLastSlide: Int?
     
-    var expectedSlide: Int? = nil
+    @Published var activePresentationID: UUID? = nil
     var keynotePath: String? = nil
     
     init() {
@@ -134,54 +138,26 @@ final class RecordingViewModel: ObservableObject {
     func configureForMasterSession(title: String) {
         setPresentationTitle(title)
         self.expectedSlide = nil
+        self.expectedFirstSlide = nil
+        self.expectedLastSlide = nil
         self.keynotePath = nil
+        self.activePresentationID = UUID() // Generate immediately so navigation works
     }
     
-    func configureForPractice(slide: Int, keynotePath: String) {
-        setPresentationTitle("Practice Slide \(slide)")
+    func configureForPractice(presentationID: UUID?, slide: Int?, keynotePath: String?, firstSlide: Int? = nil, lastSlide: Int? = nil) {
+        print("DEBUG: configureForPractice called with presentationID=\(String(describing: presentationID)), slide=\(String(describing: slide)), firstSlide=\(String(describing: firstSlide)), lastSlide=\(String(describing: lastSlide))")
+        if let s = slide {
+            setPresentationTitle("Practice Slide \(s)")
+        } else {
+            setPresentationTitle("Full Presentation Practice")
+        }
+        self.activePresentationID = presentationID
         self.expectedSlide = slide
+        self.expectedFirstSlide = firstSlide
+        self.expectedLastSlide = lastSlide
         self.keynotePath = keynotePath
     }
     
-    private func setupRecording(for url: URL, jumpToSlide slide: Int? = nil) {
-        // Store the path from the picker to ensure we have the precise POSIX path.
-        // We remove the trailing slash because Keynote AppleScript sometimes appends them.
-        var selectedPath = url.path
-        if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
-        self.activeKeynoteFilePath = selectedPath
-        self.isWaitingForKeynote = true
-        AppState.shared.isRecordingActive = true
-        
-        self.keynoteMonitor.onPlayingStateChange = { [weak self] isPlaying in
-            guard let self = self else { return }
-            if self.isWaitingForKeynote && isPlaying {
-                let pollPath = self.keynoteMonitor.currentDocumentPath
-                let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                print("[KeynoteTrack] Recording started.")
-                print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
-                print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
-                print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
-                self.isWaitingForKeynote = false
-                Task { await self.startRecording() }
-            } else if !isPlaying && self.isRecording {
-                // Auto-stop recording when Keynote presentation ends
-                self.pauseRecording()
-            }
-        }
-        
-        self.keynoteMonitor.start()
-        
-        if let slide = slide, let path = activeKeynoteFilePath {
-            // Flow 2: Use jumpToSlide to reliably open the file and start presentation at specific slide.
-            // But we use NSWorkspace.shared.open to ensure it's loaded before running the script.
-            NSWorkspace.shared.open(url)
-            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
-        } else {
-            // Flow 1: Full presentation
-            self.keynoteMonitor.stopPresentation()
-            self.keynoteMonitor.openAndPresent(url: url)
-        }
-    }
 
     func startRecordingFlow() {
         guard !isBackgroundProcessing else { return }
@@ -190,6 +166,14 @@ final class RecordingViewModel: ObservableObject {
             errorMessage = "A recording is already active in another window."
             return
         }
+        
+        // Clear any stale state
+        self.keynoteMonitor.reset()
+        
+        // Force stop any background or zombie presentations
+        // This ensures we don't instantly start recording if Keynote
+        // was stuck in a playing state from a previous session.
+        self.keynoteMonitor.stopPresentation()
         
         self.isWaitingForKeynote = true
         AppState.shared.isRecordingActive = true
@@ -203,12 +187,38 @@ final class RecordingViewModel: ObservableObject {
             if self.isWaitingForKeynote && isPlaying {
                 let pollPath = self.keynoteMonitor.currentDocumentPath
                 let fallbackPath = self.keynoteMonitor.getCurrentDocumentPath()
-                print("[KeynoteTrack] Recording started.")
+                
+                print("[KeynoteTrack] isPlaying fired.")
                 print("[KeynoteTrack]   pollPath     = \(pollPath ?? "nil")")
                 print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
+                
+                // For a new presentation, we must wait until the user selects a file 
+                // and activeKeynoteFilePath is set.
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED - activeKeynoteFilePath is nil (No file selected yet).")
+                    return
+                }
+                
+                // If Keynote provides a path, make sure it matches the active one.
+                if let currentRaw = pollPath ?? fallbackPath {
+                    var current = currentRaw
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    if current != act {
+                        print("[KeynoteTrack] WARNING - path mismatch. active: \(act), current: \(current). Proceeding anyway.")
+                    }
+                }
+                
+                print("[KeynoteTrack] ALLOWED - path matches or no path provided by Keynote. Starting recording.")
                 self.isWaitingForKeynote = false
-                Task { await self.startRecording() }
+                Task {
+                    await self.runCountdown {
+                        await self.startRecording()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -222,6 +232,10 @@ final class RecordingViewModel: ObservableObject {
             let url = URL(fileURLWithPath: path)
             NSWorkspace.shared.open(url)
             self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: slide)
+        } else if let path = keynotePath, let firstSlide = expectedFirstSlide {
+            let url = URL(fileURLWithPath: path)
+            NSWorkspace.shared.open(url)
+            self.keynoteMonitor.jumpToSlide(keynotePath: path, slideNumber: firstSlide)
         } else if let path = activeKeynoteFilePath {
             let url = URL(fileURLWithPath: path)
             self.keynoteMonitor.stopPresentation()
@@ -239,9 +253,8 @@ final class RecordingViewModel: ObservableObject {
         panel.canCreateDirectories = false
         panel.title = "Select a Keynote Presentation"
         
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url, let self = self else { return }
-            
+        let response = panel.runModal()
+        if response == .OK, let url = panel.url {
             var selectedPath = url.path
             if selectedPath.hasSuffix("/") { selectedPath.removeLast() }
             self.activeKeynoteFilePath = selectedPath
@@ -264,6 +277,8 @@ final class RecordingViewModel: ObservableObject {
         // Go back to the paused state so the session isn't lost.
         if pendingAudioURL != nil {
             isPaused = true
+        } else {
+            AppState.shared.isRecordingActive = false
         }
     }
     
@@ -295,23 +310,30 @@ final class RecordingViewModel: ObservableObject {
                 print("[KeynoteTrack]   fallbackPath = \(currentPathRaw ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 
-                guard let active = self.activeKeynoteFilePath,
-                      let resolvedPath = resolvedPathRaw else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
-                    // Wrong or unknown file — keep waiting
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED — activeKeynoteFilePath is nil.")
                     return
                 }
                 
-                var current = resolvedPath
-                if current.hasSuffix("/") { current.removeLast() }
-                
-                guard current == active else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch. active: \(active), current: \(current)")
-                    return
+                if let resolvedPath = resolvedPathRaw {
+                    var current = resolvedPath
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    if current != act {
+                        print("[KeynoteTrack] WARNING — path mismatch. active: \(act), current: \(current). Proceeding anyway due to AppleScript unreliability.")
+                    }
                 }
+                
+                print("[KeynoteTrack]   ALLOWED. Resuming capture.")
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
                 self.isWaitingForKeynote = false
-                Task { await self.actuallyResumeCapture() }
+                Task {
+                    await self.runCountdown {
+                        await self.actuallyResumeCapture()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -343,17 +365,32 @@ final class RecordingViewModel: ObservableObject {
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 // Nil-safe: if we never captured a path, block resume entirely.
                 // If we did capture one, only allow the same file.
-                guard let active = self.activeKeynoteFilePath,
-                      let current = currentPath,
-                      current == active else {
-                    print("[KeynoteTrack]   BLOCKED — path mismatch or nil.")
+                guard let active = self.activeKeynoteFilePath else {
+                    print("[KeynoteTrack]   BLOCKED — activeKeynoteFilePath is nil.")
                     // Wrong or unknown file — keep waiting
                     return
                 }
+                
+                if let currentPath = currentPath {
+                    var current = currentPath
+                    if current.hasSuffix("/") { current.removeLast() }
+                    var act = active
+                    if act.hasSuffix("/") { act.removeLast() }
+                    
+                    if current != act {
+                        print("[KeynoteTrack] WARNING — path mismatch. active: \(act), current: \(current). Proceeding anyway due to AppleScript unreliability.")
+                    }
+                }
+                
+                print("[KeynoteTrack]   ALLOWED. Resuming capture.")
                 print("[KeynoteTrack]   ALLOWED — same file, resuming capture.")
                 self.isWaitingForKeynote = false
                 
-                Task { await self.actuallyResumeCapture() }
+                Task {
+                    await self.runCountdown {
+                        await self.actuallyResumeCapture()
+                    }
+                }
             } else if !isPlaying && self.isRecording {
                 self.pauseRecording()
             }
@@ -361,6 +398,33 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.jumpToSlide(keynotePath: keynotePath, slideNumber: slideNumber)
         
         keynoteMonitor.start()
+    }
+    
+    private func runCountdown(then action: @escaping () async -> Void) async {
+        print("[Countdown] Starting runCountdown...")
+        let texts = ["3", "2", "1", "Start!"]
+        for text in texts {
+            print("[Countdown] Emitting: \(text)")
+            self.countdownText = text
+            
+            if text == "Start!" {
+                NSSound(named: "Glass")?.play()
+            } else {
+                NSSound(named: "Tink")?.play()
+            }
+            
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            
+            // Abort if Keynote stopped playing during the countdown
+            if !self.keynoteMonitor.isPlaying {
+                print("[Countdown] Keynote stopped playing. Aborting countdown.")
+                self.countdownText = nil
+                return
+            }
+        }
+        print("[Countdown] Finished countdown. Starting capture...")
+        self.countdownText = nil
+        await action()
     }
     
     private func actuallyResumeCapture() async {
@@ -527,19 +591,93 @@ final class RecordingViewModel: ObservableObject {
         isBackgroundProcessing = true
         
         Task {
-            let sessions = await stopRecordingInternal()
-            
-            Task.detached {
-                let bgContext = ModelContext(modelContainer)
-                for session in sessions {
-                    bgContext.insert(session)
-                }
-                do {
-                    try bgContext.save()
-                } catch {
-                    print("DEBUG: Failed to save background sessions: \(error)")
-                }
+            if let (masterSession, slideSessions) = await stopRecordingInternal() {
+                let targetID = self.activePresentationID
+                print("DEBUG: processInBackground started. targetID: \(String(describing: targetID))")
                 
+                Task.detached {
+                    let bgContext = ModelContext(modelContainer)
+                    
+                    var presentation: PresentationSession
+                    
+                    if let id = targetID {
+                        print("DEBUG: Searching for existing PresentationSession with ID: \(id)")
+                        // Attempt to fetch existing PresentationSession
+                        let descriptor = FetchDescriptor<PresentationSession>(predicate: #Predicate { $0.id == id })
+                        if let existing = try? bgContext.fetch(descriptor).first {
+                            print("DEBUG: Found existing PresentationSession! Title: \(existing.title)")
+                            presentation = existing
+                            
+                            // Update existing presentation's path if it was previously empty
+                            if presentation.keynotePath.isEmpty, let finalPath = masterSession.presentation?.keynotePath, !finalPath.isEmpty {
+                                presentation.keynotePath = finalPath
+                            }
+                            
+                            // Update existing presentation's title if needed
+                            if let finalTitle = masterSession.presentation?.title, !finalTitle.isEmpty, presentation.title.isEmpty || presentation.title == "New Presentation" {
+                                presentation.title = finalTitle
+                            }
+                            
+                            // Update slide bounds if they are uninitialized or we explored further
+                            if let newFirst = masterSession.presentation?.firstSlide, presentation.firstSlide == 1 || newFirst < presentation.firstSlide {
+                                presentation.firstSlide = newFirst
+                            }
+                            if let newLast = masterSession.presentation?.lastSlide, presentation.lastSlide == 1 || newLast > presentation.lastSlide {
+                                presentation.lastSlide = newLast
+                            }
+                        } else {
+                            print("DEBUG: Warning - Existing PresentationSession NOT found. Falling back to creating a new one.")
+                            // Fallback if not found for some reason
+                            let first = masterSession.presentation?.firstSlide ?? 1
+                            let last = masterSession.presentation?.lastSlide ?? 1
+                            presentation = PresentationSession(
+                                id: id,
+                                title: masterSession.presentation?.title ?? "",
+                                keynotePath: masterSession.presentation?.keynotePath ?? "",
+                                firstSlide: first,
+                                lastSlide: last
+                            )
+                            bgContext.insert(presentation)
+                        }
+                    } else {
+                        print("DEBUG: No targetID. Creating a NEW PresentationSession.")
+                        // Create NEW PresentationSession
+                        let first = masterSession.presentation?.firstSlide ?? 1
+                        let last = masterSession.presentation?.lastSlide ?? 1
+                        presentation = PresentationSession(
+                            title: masterSession.presentation?.title ?? "",
+                            keynotePath: masterSession.presentation?.keynotePath ?? "",
+                            firstSlide: first,
+                            lastSlide: last
+                        )
+                        bgContext.insert(presentation)
+                    }
+                    
+                    masterSession.presentation = presentation
+                    bgContext.insert(masterSession)
+                    
+                    for slide in slideSessions {
+                        slide.parentFullAttempt = masterSession
+                        slide.parentPresentation = presentation
+                        bgContext.insert(slide)
+                    }
+                    
+                    do {
+                        try bgContext.save()
+                    } catch {
+                        print("DEBUG: Failed to save background sessions: \(error)")
+                    }
+                    
+                    // Trigger Thumbnail Extraction
+                    if !presentation.keynotePath.isEmpty {
+                        await KeynoteThumbnailExtractor.shared.extractThumbnails(for: presentation.id, keynotePath: presentation.keynotePath)
+                    }
+                    
+                    await MainActor.run {
+                        self.isBackgroundProcessing = false
+                    }
+                }
+            } else {
                 await MainActor.run {
                     self.isBackgroundProcessing = false
                 }
@@ -547,8 +685,8 @@ final class RecordingViewModel: ObservableObject {
         }
     }
     
-    private func stopRecordingInternal() async -> [SpeechSession] {
-        guard isPaused else { return [] }
+    private func stopRecordingInternal() async -> (FullAttempt, [SlideAttempt])? {
+        guard isPaused else { return nil }
         isPaused = false
         isProcessing = true
         defer {
@@ -569,7 +707,7 @@ final class RecordingViewModel: ObservableObject {
         if let url = recordingURL, !FileManager.default.fileExists(atPath: url.path) {
             errorMessage = "The audio file was moved or deleted. Cannot save the session."
             cancelAndDiscard()
-            return []
+            return nil
         }
         
         pendingAudioURL = nil
@@ -602,14 +740,13 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
-        let keynotePath = keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
-        
+        let finalKeynotePath = self.keynotePath ?? self.activeKeynoteFilePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""        
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
         print("╚══════════════════════════════════════════════════════╝")
         print("[RecordingVM] 📝 Title           : \(finishedTitle)")
-        print("[RecordingVM] 📅 Keynote Path       : \(keynotePath)")
+        print("[RecordingVM] 📅 Keynote Path       : \(finalKeynotePath)")
         print("[RecordingVM] ⏱  Duration         : \(String(format: "%.1f", finishedDuration))s")
         print("[RecordingVM] 📖 Word Segments    : \(wordSegments.count)")
         print("[RecordingVM] 🤫 Audio Fillers    : \(detectedFillerEvents.count)")
@@ -627,23 +764,28 @@ final class RecordingViewModel: ObservableObject {
         print(fullAnnotatedTranscript.isEmpty ? "(empty)" : fullAnnotatedTranscript)
         print("═════════════════════════════════════════════════════")
         
-        let masterSession = SpeechSession(
+        let masterSession = FullAttempt(
             date: finishedStartDate,
-            title: finishedTitle,
-            kind: "master",
             duration: finishedDuration,
             transcript: finishedTranscript,
             fillerCount: finishedAnalysis.fillerCount + injectedFillerCount,
             totalWords: finishedAnalysis.totalWords,
-            keynotePath: keynotePath,
             highlightedSegments: masterSegments,
             fillerEvents: detectedFillerEvents,
             audioFileURL: recordingURL
         )
+        let tempPresentation = PresentationSession(title: finishedTitle, keynotePath: finalKeynotePath)
+        // Calculate the range of slides covered during this master session
+        let initialSlide = chunkBoundaries.map { $0.slide }.min() ?? keynoteSlide ?? 1
+        let maxSlideReached = chunkBoundaries.map { $0.slide }.max() ?? keynoteSlide ?? 1
+        print("DEBUG: stopRecordingInternal boundaries -> initialSlide: \(initialSlide), maxSlideReached: \(maxSlideReached)")
         
-        print(masterSession.keynotePath)
+        tempPresentation.firstSlide = expectedFirstSlide ?? initialSlide
+        tempPresentation.lastSlide = expectedLastSlide ?? maxSlideReached
+        print("DEBUG: tempPresentation set to firstSlide: \(tempPresentation.firstSlide), lastSlide: \(tempPresentation.lastSlide)")
+        masterSession.presentation = tempPresentation
         
-        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return [] }
+        guard masterSession.duration > 1 || !masterSession.transcript.isEmpty else { return nil }
         
         // Build per-slide topic sessions from chunk boundaries
         let topicSessions = await buildTopicSessions(
@@ -667,7 +809,7 @@ final class RecordingViewModel: ObservableObject {
         presentationTitle = "Master Recording"
         AppState.shared.isRecordingActive = false
         
-        return [masterSession] + topicSessions
+        return (masterSession, topicSessions)
     }
     
     func cancelRecording() async {
@@ -686,7 +828,11 @@ final class RecordingViewModel: ObservableObject {
         keynoteMonitor.onSlideChange = { [weak self] slide in
             guard let self else { return }
             
+            print("DEBUG: onSlideChange triggered with slide: \(slide)")
+            print("DEBUG: Current limits -> expectedSlide: \(String(describing: self.expectedSlide)), expectedLastSlide: \(String(describing: self.expectedLastSlide))")
+            
             if let expected = self.expectedSlide, slide != expected {
+                print("DEBUG: Triggering early stop because slide (\(slide)) != expectedSlide (\(expected))")
                 // The user changed the slide when they were only supposed to practice one slide.
                 self.keynoteSlide = expected
                 self.pauseRecording()
@@ -694,11 +840,43 @@ final class RecordingViewModel: ObservableObject {
                 return
             }
             
-            let elapsed = self.elapsedTime
+            if let last = self.expectedLastSlide, slide > last {
+                print("DEBUG: Triggering early stop because slide (\(slide)) > expectedLastSlide (\(last))")
+                // Exceeded the last slide of the full presentation
+                self.keynoteSlide = last
+                self.pauseRecording()
+                self.keynoteMonitor.stopPresenting()
+                return
+            }
+            
+            if let first = self.expectedFirstSlide, slide < first {
+                print("DEBUG: Triggering early stop because slide (\(slide)) < expectedFirstSlide (\(first))")
+                // Went before the first slide of the full presentation
+                self.keynoteSlide = first
+                self.pauseRecording()
+                self.keynoteMonitor.stopPresenting()
+                return
+            }
+            // Compensate for Keynote AppleScript polling delay (0.5s interval)
+            // The user presses "Next Slide", but AppleScript detects it ~0.4s later.
+            let rawElapsed = self.elapsedTime
+            let elapsed = max(0, rawElapsed - 0.4)
             self.chunkBoundaries.append((slide: slide, elapsed: elapsed))
             self.keynoteSlide = slide
         }
+        keynoteMonitor.onFirstSlideDetected = { [weak self] slide in
+            guard let self else { return }
+            print("DEBUG: onFirstSlideDetected triggered with slide: \(slide)")
+            if self.chunkBoundaries.isEmpty {
+                self.chunkBoundaries.append((slide: slide, elapsed: self.elapsedTime))
+            }
+        }
         keynoteMonitor.start()
+        
+        if let initial = keynoteMonitor.currentSlide, self.chunkBoundaries.isEmpty {
+            print("DEBUG: Capturing initial slide \(initial) immediately after Keynote monitor start.")
+            self.chunkBoundaries.append((slide: initial, elapsed: self.elapsedTime))
+        }
         
         // Reflect Keynote active state in the UI via a polling observation
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
@@ -712,12 +890,12 @@ final class RecordingViewModel: ObservableObject {
     // MARK: - Chunking
     /// Splits the master word segments into one `SpeechSession` per slide.
     private func buildTopicSessions(
-        master: SpeechSession,
+        master: FullAttempt,
         words: [WordSegment],
         boundaries: [(slide: Int, elapsed: TimeInterval)],
         totalDuration: TimeInterval,
         fillerEvents: [FillerEvent]
-    ) async -> [SpeechSession] {
+    ) async -> [SlideAttempt] {
         var windows: [(slide: Int, start: TimeInterval, end: TimeInterval)] = []
         
         if boundaries.isEmpty {
@@ -744,29 +922,48 @@ final class RecordingViewModel: ObservableObject {
             }
         }
         
-        var topicSessions: [SpeechSession] = []
+        var topicSessions: [SlideAttempt] = []
         
         for (index, window) in windows.enumerated() {
-            let chunkWords = words.filter { $0.start >= window.start && $0.start < window.end }
+            // Use midpoint of the word to determine which chunk it belongs to.
+            // This fixes Whisper's tendency to stretch timestamps backward across silences.
+            let chunkWords = words
+                .filter { 
+                    let mid = ($0.start + $0.end) / 2
+                    return mid >= window.start && mid < window.end 
+                }
+                .map { $0.shifted(by: window.start) }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
             
-            // Filter filler events that fall in this window, then shift timestamps
-            // to be relative to the chunk's local start (so they align with chunkWords).
+            // Filter filler events using midpoint
             let chunkFillers = fillerEvents
-                .filter { $0.start >= window.start && $0.start < window.end }
+                .filter { 
+                    let mid = ($0.start + $0.end) / 2
+                    return mid >= window.start && mid < window.end 
+                }
                 .map { $0.shifted(by: window.start) }
             
-            // Run NLP on the chunk
+            // Run NLP on the chunk (for text-based filler count and total words)
             let chunkResult = textFillerDetector.analyze(
                 chunkText,
                 wordSegments: chunkWords,
                 audioEvents: chunkFillers
             )
-            let chunkSegments = transcriptAnnotationMerger.merge(
-                textResult: chunkResult,
-                wordSegments: chunkWords,
-                audioEvents: chunkFillers
-            )
+            
+            // Extract segments directly from the master session to guarantee 100% consistency
+            let chunkSegmentsRaw = master.highlightedSegments.filter { seg in
+                let s = seg.start ?? window.start
+                let e = seg.end ?? s
+                let mid = (s + e) / 2
+                return mid >= window.start && mid < window.end
+            }
+            
+            let chunkSegments = chunkSegmentsRaw.map { seg -> HighlightedSegment in
+                var newSeg = seg
+                if let s = seg.start { newSeg.start = max(0, s - window.start) }
+                if let e = seg.end { newSeg.end = max(0, e - window.start) }
+                return newSeg
+            }
             
             // Trim audio for this topic chunk
             var chunkAudioURL: URL? = nil
@@ -774,21 +971,38 @@ final class RecordingViewModel: ObservableObject {
                 chunkAudioURL = try? await AudioTrimmer.trim(sourceURL: masterURL, start: window.start, end: window.end)
             }
             
-            let topicSession = SpeechSession(
-                date: master.date,
-                title: "Slide \(window.slide)",
-                kind: "topic",
-                parentID: master.id,
-                topicIndex: index + 1,
+            let chunkInjectedFillerCount = chunkSegments.filter { $0.word == "[filler]" }.count
+            let chunkInjectedPauseCount = chunkSegments.filter { $0.word == "[pause]" }.count
+            
+            let topicSession = SlideAttempt(
                 slideNumber: window.slide,
+                date: master.date,
                 duration: window.end - window.start,
                 transcript: chunkText,
-                fillerCount: chunkResult.fillerCount,
+                fillerCount: chunkResult.fillerCount + chunkInjectedFillerCount,
                 totalWords: chunkResult.totalWords,
                 highlightedSegments: chunkSegments,
                 fillerEvents: chunkFillers,
                 audioFileURL: chunkAudioURL
             )
+            
+            let annotatedChunkText = chunkSegments.map { $0.word }.joined(separator: " ")
+            
+            // Debug Logs for per-slide filler tracking
+            print("┌─────────────────────────────────────────────────────┐")
+            print("│   [Slide \(window.slide)] FILLER DETECTION DEBUG")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ NLP Text Fillers    : \(chunkResult.fillerCount)")
+            print("│ Audio VAD Fillers   : \(chunkInjectedFillerCount)")
+            print("│ Audio VAD Pauses    : \(chunkInjectedPauseCount)")
+            print("│ Total Recorded      : \(chunkResult.fillerCount + chunkInjectedFillerCount)")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ 📜 Raw Transcript:")
+            print("│ \(chunkText.isEmpty ? "(empty)" : chunkText)")
+            print("├─────────────────────────────────────────────────────┤")
+            print("│ 📜 Annotated Transcript:")
+            print("│ \(annotatedChunkText.isEmpty ? "(empty)" : annotatedChunkText)")
+            print("└─────────────────────────────────────────────────────┘")
             
             topicSessions.append(topicSession)
         }

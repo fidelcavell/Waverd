@@ -6,10 +6,10 @@
 //
 import SwiftUI
 
-struct AudioPlaybackView: View {
+struct AudioPlayback: View {
     let player: AudioPlayer
-    let session: SpeechSession
-    let topicSession: [SpeechSession]
+    let fillerEvents: [FillerEvent]
+    let slideAttempts: [SlideAttempt]
     
     var body: some View {
         HStack(spacing: 16) {
@@ -25,12 +25,12 @@ struct AudioPlaybackView: View {
             .buttonStyle(.plain)
             
             // Audio wave indicator
-            AudioTrackView(
-                fillerEvents: session.fillerEvents,
+            AudioTrack(
+                fillerEvents: fillerEvents,
                 currentTime: player.currentTime,
                 duration: player.duration,
                 onSeek: { player.seek(to: $0) },
-                topicSession: topicSession
+                slideAttempts: slideAttempts
             )
         }
         .padding()
@@ -41,9 +41,9 @@ struct AudioPlaybackView: View {
 }
 
 #Preview {
-    AudioPlaybackView(
+    AudioPlayback(
         player: AudioPlayer(),
-        session: SpeechSession(),
-        topicSession: [SpeechSession.dummyError]
+        fillerEvents: [],
+        slideAttempts: []
     )
 }

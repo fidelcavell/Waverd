@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SessionRow: View {
-    let session: SpeechSession
+    let session: SlideAttempt
     @State private var slideAudioPlayer = AudioPlayer()
     @GestureState private var scrubFraction: CGFloat? = nil
     
@@ -22,7 +22,7 @@ struct SessionRow: View {
             Button(action: {
                 slideAudioPlayer.playPause()
             }) {
-                Image(systemName: "play.fill")
+                Image(systemName: slideAudioPlayer.isPlaying ? "pause.fill" : "play.fill")
                     .font(.bodyRegular)
                     .padding(12)
                     .background(Color(.lightGray).opacity(0.15))
@@ -30,11 +30,11 @@ struct SessionRow: View {
             }
             .buttonStyle(.plain)
             
-            Text(formatDuration(slideAudioPlayer.duration))
+            Text(formatDuration(session.duration))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             
-            Text(session.title)
+            Text("Slide \(session.slideNumber)")
                 .font(.bodyBold)
             
             Spacer()
@@ -60,11 +60,16 @@ struct SessionRow: View {
         .padding()
         .background(Color(.controlBackgroundColor))
         .cornerRadius(12)
+        .onAppear {
+            if let url = session.audioFileURL {
+                slideAudioPlayer.load(url: url)
+            }
+        }
     }
 }
 
 #Preview {
     SessionRow(
-        session: SpeechSession.dummyError
+        session: SlideAttempt(slideNumber: 1, date: Date(), duration: 10, transcript: "", fillerCount: 0, totalWords: 10, highlightedSegments: [], fillerEvents: [])
     )
 }

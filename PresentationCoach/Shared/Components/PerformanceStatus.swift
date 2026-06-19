@@ -8,7 +8,7 @@
 import SwiftUI
 
 // MARK: - [TODO] Need to recheck Performance Card more (Result Modal)
-struct PerformanceStatusView: View {
+struct PerformanceStatus: View {
     let title: String
     let iconName: String
     let iconColor: Color
@@ -105,7 +105,7 @@ struct PerformanceStatusView: View {
 }
 
 // MARK: - [TODO] Need to recheck Confirmation Popup Modal more
-struct ConfirmationPopupView: View {
+private struct ConfirmationPopup: View {
     @Binding var isPresented: Bool
     
     var body: some View {
@@ -150,7 +150,7 @@ struct ConfirmationPopupView: View {
 }
 
 #Preview("Excellent Improvement") {
-    PerformanceStatusView(
+    PerformanceStatus(
         title: "Excellent Improvement",
         iconName: "checkmark.seal.fill",
         iconColor: .green,
@@ -167,7 +167,7 @@ struct ConfirmationPopupView: View {
 }
 
 #Preview("Need More Practice") {
-    PerformanceStatusView(
+    PerformanceStatus(
         title: "Need More Practice",
         iconName: "xmark.seal.fill",
         iconColor: .red,
@@ -184,7 +184,7 @@ struct ConfirmationPopupView: View {
 }
 
 #Preview("Confirmation Popup") {
-    ConfirmationPopupView(isPresented: .constant(true))
+    ConfirmationPopup(isPresented: .constant(true))
         .padding(42)
         .background(Color(.windowBackgroundColor))
 }

@@ -7,10 +7,12 @@
 
 import SwiftUI
 
-struct BottomTranscriptView: View {
-    let session: SpeechSession
+struct BottomTranscript: View {
+    let session: TranscriptProvider
     let hasPracticeButton: Bool
     var onFillerSummaryTapped: (() -> Void)? = nil
+    let audioPlayer: AudioPlayer
+    
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
@@ -27,11 +29,21 @@ struct BottomTranscriptView: View {
                 MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlaybackView(player: AudioPlayer(), session: session, topicSession: [])
+            AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
             
             if hasPracticeButton {
                 Button {
-                    router.path.append(RecordingRoute.active)
+                    if let slideAttempt = session as? SlideAttempt,
+                       let parent = slideAttempt.parentPresentation {
+                        recordingVM.configureForPractice(
+                            presentationID: parent.id,
+                            slide: slideAttempt.slideNumber,
+                            keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
+                            firstSlide: parent.firstSlide,
+                            lastSlide: parent.lastSlide
+                        )
+                    }
+                    router.path.append(RecordingRoute.practice)
                 } label: {
                     Text("Practice This Section Again")
                         .foregroundStyle(.white)
@@ -51,7 +63,7 @@ struct BottomTranscriptView: View {
 }
 
 // MARK: - Sub-Component: Individual Metric Layout Cards
-struct MetricCard: View {
+private struct MetricCard: View {
     let value: String
     let label: String
     var showChevron: Bool = false
@@ -88,8 +100,9 @@ struct MetricCard: View {
 }
 
 #Preview {
-    BottomTranscriptView(
-        session: SpeechSession.dummyError,
-        hasPracticeButton: true
+    BottomTranscript(
+        session: FullAttempt(),
+        hasPracticeButton: true,
+        audioPlayer: AudioPlayer()
     )
 }

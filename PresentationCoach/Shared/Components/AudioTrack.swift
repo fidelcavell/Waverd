@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// A segmented presentation timeline scrubber that sizes segments based on slide timestamps and displays filler word events.
-struct AudioTrackView: View {
+struct AudioTrack: View {
     /// Array of filler word events decoded from your session data model.
     let fillerEvents: [FillerEvent]
     
@@ -25,7 +25,7 @@ struct AudioTrackView: View {
     var onSeek: ((TimeInterval) -> Void)? = nil
     
     /// The collection of individual sub-speech data records representing each slide.
-    let topicSession: [SpeechSession]
+    let slideAttempts: [SlideAttempt]
     
     // MARK: - Gesture Tracking States
     @GestureState private var scrubFraction: CGFloat? = nil
@@ -137,7 +137,7 @@ struct AudioTrackView: View {
     // MARK: - Math Proportion Calculator Engine
     private func computeProportionalWidths(totalWidth: CGFloat, totalDuration: TimeInterval) -> [SlideTrackBlock] {
         // 1. Extract raw duration primitives from your session array structure
-        let slideDurations = topicSession.map { $0.duration }
+        let slideDurations = slideAttempts.map { $0.duration }
         guard !slideDurations.isEmpty else { return [] }
         
         let count = slideDurations.count
@@ -193,7 +193,7 @@ private extension View {
 
 // MARK: - Complete Canvas Xcode Previews
 #Preview("Proportional Timeline Layout") {
-    AudioTrackView(
+    AudioTrack(
         fillerEvents: [
             FillerEvent(start: 5.0, end: 5.5, type: .pause, confidence: 0.95),
             FillerEvent(start: 25.0, end: 26.0, type: .shortSilence, confidence: 0.88),
@@ -204,7 +204,7 @@ private extension View {
         onSeek: { targetTime in
             print("Seeking player runtime engine thread frame window boundary: \(targetTime)s")
         },
-        topicSession: [SpeechSession.dummyError]
+        slideAttempts: []
     )
     .frame(width: 550, height: 60)
     .padding()

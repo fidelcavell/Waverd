@@ -8,7 +8,11 @@ import SwiftUI
 
 struct FillerSummarySidePanelView: View {
     @Binding var isPresented: Bool
-    let session: SpeechSession
+    let session: TranscriptProvider
+    @State private var audioPlayer = AudioPlayer()
+    
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,12 +44,22 @@ struct FillerSummarySidePanelView: View {
             // MARK: - Transcript List
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    FillerSummaryRow(timestamp: "[00:00]", text: "Selamat pagi semuanya, umm... terima kasih sudah hadir. Hari ini saya akan membahas mengenai pentingnya komunikasi yang efektif dalam lingkungan kerja.", fillerKeyword: "umm")
-                    Divider()
-                    FillerSummaryRow(timestamp: "[00:43]", text: "Jadi, ehm, komunikasi itu sebenarnya bukan hanya tentang berbicara, tetapi juga tentang bagaimana kita mendengarkan dan memahami orang lain.", fillerKeyword: "ehm")
-                    Divider()
-                    FillerSummaryRow(timestamp: "[02:17]", text: "Kemudian, saya ingin membahas beberapa tantangan yang sering dihadapi. Misalnya, kurangnya komunikasi, perbedaan persepsi, atau penggunaan media komunikasi yang tidak tepat. Nah, aaa... tantangan-tantangan ini perlu diatasi agar proses kerja dapat berjalan lebih lancar.", fillerKeyword: "aaa...")
-                    Divider()
+                    if fillerSummaries.isEmpty {
+                        Text("No fillers detected in this session. Great job!")
+                            .font(.bodyRegular)
+                            .foregroundColor(.secondary)
+                            .padding(.vertical, 20)
+                    } else {
+                        ForEach(Array(fillerSummaries.enumerated()), id: \.offset) { index, item in
+                            FillerSummaryRow(timestamp: formatTime(item.start), text: item.context, fillerKeyword: item.keyword) {
+                                audioPlayer.seek(to: item.start)
+                                if !audioPlayer.isPlaying {
+                                    audioPlayer.playPause()
+                                }
+                            }
+                            Divider()
+                        }
+                    }
                 }
             }
             
@@ -53,10 +67,34 @@ struct FillerSummarySidePanelView: View {
             
             // MARK: - Bottom Action Area
             VStack(spacing: 16) {
-                AudioPlaybackView(player: AudioPlayer(), session: session, topicSession: [])
+                AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
-                Button(action: { print("Practice tapped") }) {
-                    Text("Practice This Section Again")
+                Button {
+                    if let slideAttempt = session as? SlideAttempt,
+                       let parent = slideAttempt.parentPresentation {
+                        recordingVM.configureForPractice(
+                            presentationID: parent.id,
+                            slide: slideAttempt.slideNumber,
+                            keynotePath: parent.keynotePath.isEmpty ? nil : parent.keynotePath,
+                            firstSlide: parent.firstSlide,
+                            lastSlide: parent.lastSlide
+                        )
+                        
+                        router.path.append(RecordingRoute.practice)
+                    } else if let fullAttempt = session as? FullAttempt,
+                              let presentation = fullAttempt.presentation {
+                        recordingVM.configureForPractice(
+                            presentationID: presentation.id,
+                            slide: nil,
+                            keynotePath: presentation.keynotePath.isEmpty ? nil : presentation.keynotePath,
+                            firstSlide: presentation.firstSlide,
+                            lastSlide: presentation.lastSlide
+                        )
+                        
+                        router.path.append(RecordingRoute.active)
+                    }
+                } label: {
+                    Text(session is FullAttempt ? "Practice Full Presentation Again" : "Practice This Section Again")
                         .foregroundStyle(.white)
                         .font(.bodyBold)
                         .frame(maxWidth: .infinity)
@@ -64,11 +102,43 @@ struct FillerSummarySidePanelView: View {
                         .background(RoundedRectangle(cornerRadius: Radius.mediumCornerSize).fill(Color.Brand.primary))
                 }
                 .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
             }
             .floatingCard(padding: 24)
         }
         .frame(width: 450)
         .floatingCard(padding: 32)
+        .onAppear {
+            if let full = session as? FullAttempt, let url = full.audioFileURL {
+                audioPlayer.load(url: url)
+            } else if let slide = session as? SlideAttempt, let url = slide.audioFileURL {
+                audioPlayer.load(url: url)
+            }
+        }
+    }
+    
+    // Dynamically build the context around each filler word
+    private var fillerSummaries: [(keyword: String, context: String, start: TimeInterval)] {
+        let segments = session.highlightedSegments
+        var results = [(String, String, TimeInterval)]()
+        
+        for (i, segment) in segments.enumerated() {
+            if segment.isFiller {
+                let startIdx = max(0, i - 5)
+                let endIdx = min(segments.count - 1, i + 5)
+                let contextWords = segments[startIdx...endIdx].map { $0.word }
+                let context = contextWords.joined(separator: " ")
+                let start = segment.start ?? 0
+                results.append((segment.word, context, start))
+            }
+        }
+        return results
+    }
+    
+    private func formatTime(_ time: TimeInterval) -> String {
+        let minutes = Int(time) / 60
+        let seconds = Int(time) % 60
+        return String(format: "[%02d:%02d]", minutes, seconds)
     }
 }
 
@@ -77,19 +147,23 @@ private struct FillerSummaryRow: View {
     let timestamp: String
     let text: String
     let fillerKeyword: String
+    let onPlayTapped: () -> Void
     
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             
             // Play Button & Timestamp
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                Text(timestamp)
-                    .font(.body.monospacedDigit())
-                    .foregroundColor(.secondary)
+            Button(action: onPlayTapped) {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .font(.body)
+                        .foregroundColor(Color.Brand.primary)
+                    Text(timestamp)
+                        .font(.body.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
             }
+            .buttonStyle(.plain)
             .padding(.top, 2)
             
             textWithHighlights(fullText: text, target: fillerKeyword)

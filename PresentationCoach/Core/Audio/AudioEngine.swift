@@ -121,14 +121,6 @@ final class AudioEngine {
 
         let inputNode = engine.inputNode
 
-        // Enable Apple's voice processing pipeline — activates the same noise-suppression
-        // and voice-isolation stack used by FaceTime and Teams. Filters out keyboard clicks,
-        // background noise, and other non-speech sounds from the mic capture.
-        // Must be set BEFORE installTap / engine.prepare() on a fresh engine instance.
-        if !inputNode.isVoiceProcessingEnabled {
-            try? inputNode.setVoiceProcessingEnabled(true)
-        }
-
         let format = inputNode.outputFormat(forBus: 0)
 
         frameCountLock.lock()

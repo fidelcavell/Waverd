@@ -4,12 +4,13 @@ import SwiftUI
 struct RecordingView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("hasSeenRecordSessionInformation") private var hasSeenRecordSessionInformation = false
-    @State private var savedSessions: [SpeechSession] = []
+    @State private var savedSessions: [FullAttempt] = []
     @State private var audioPlayer = AudioPlayer()
     @State private var isShowingInformation = false
     @State private var isShowingPermissions = false
     @State private var shouldStartRecordingAfterInformation = false
     @State private var isShowingDeleteConfirmation = false
+    @State private var isShowingPrematureFinishAlert = false
     @ObservedObject var vm: RecordingViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var router: Router
@@ -37,7 +38,7 @@ struct RecordingView: View {
                     vm: vm,
                     isShowingDeleteConfirmation: $isShowingDeleteConfirmation,
                     slideCoveredText: slideCoveredText,
-                    message: isSlideRecording ? "You changed the slide. This session is restricted to practicing slide \(vm.keynoteSlide ?? 0) only." : "Your session has been temporary halted. Take a breath and resume whenever you're ready.",
+                    message: isSlideRecording ? "You changed the slide. This session is restricted to practicing slide \(vm.keynoteSlide ?? 0) only." : (vm.expectedLastSlide != nil && (vm.keynoteSlide ?? 0) < vm.expectedLastSlide!) ? "You haven't reached the end of your presentation. Are you sure you want to stop?" : "Your session has been temporary halted. Take a breath and resume whenever you're ready.",
                     onResume: {
                         isShowingDeleteConfirmation = false
                         if isSlideRecording {
@@ -49,7 +50,11 @@ struct RecordingView: View {
                         savedSessions = []
                     },
                     onSaveAndFinish: {
-                        finishAndSaveRecording()
+                        if !isSlideRecording, let expected = vm.expectedLastSlide, (vm.keynoteSlide ?? 0) < expected {
+                            isShowingPrematureFinishAlert = true
+                        } else {
+                            finishAndSaveRecording()
+                        }
                     }
                 )
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -166,6 +171,14 @@ struct RecordingView: View {
                 isShowingPermissions = true
             }
         }
+        .alert("Early Finish", isPresented: $isShowingPrematureFinishAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Finish Anyway", role: .destructive) {
+                finishAndSaveRecording()
+            }
+        } message: {
+            Text("You haven't reached the end of your presentation. Are you sure you want to stop recording?")
+        }
     }
     
     private var mainContent: some View {
@@ -268,10 +281,31 @@ struct RecordingView: View {
     private func finishAndSaveRecording() {
         isShowingDeleteConfirmation = false
         
+        if let presentationID = vm.activePresentationID {
+            let descriptor = FetchDescriptor<PresentationSession>(predicate: #Predicate { $0.id == presentationID })
+            if let _ = try? modelContext.fetch(descriptor).first {
+                // Already exists
+            } else {
+                let presentation = PresentationSession(
+                    id: presentationID,
+                    title: vm.presentationTitle,
+                    keynotePath: vm.keynotePath ?? "",
+                    firstSlide: vm.expectedFirstSlide ?? 1,
+                    lastSlide: vm.expectedLastSlide ?? 1
+                )
+                modelContext.insert(presentation)
+                try? modelContext.save()
+            }
+        }
+        
         let container = modelContext.container
         vm.processInBackground(modelContainer: container)
         
-        router.sidebarSelection = .home
+        if let presentationID = vm.activePresentationID {
+            router.sidebarSelection = .presentation(presentationID)
+        } else {
+            router.sidebarSelection = .home
+        }
         router.path.removeLast(router.path.count)
     }
     

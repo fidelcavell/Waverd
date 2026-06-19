@@ -3,11 +3,11 @@ import SwiftData
 import Combine
 
 enum AppRoute: Hashable {
-    case sessionDetail(SpeechSession)
-    case fullPresentationTranscript
-    case specificPresentationProgress(String, SlideSectionData, SpeechSession) // [TEMPORARY] -> "SpeechSession" is temporary
-    case practiceHistory(String, [PracticeSession])
-    case slideTranscript(SpeechSession, SpeechSession) // parentSession, selectedSession
+    case sessionDetail(FullAttempt)
+    case fullPresentationTranscript(FullAttempt)
+    case specificPresentationProgress(String, SlideSectionData, PresentationSession)
+    case practiceHistory(PresentationSession, String? = nil)
+    case slideTranscript(PresentationSession, SlideAttempt)
 }
 
 enum RecordingRoute: Hashable {
@@ -18,7 +18,7 @@ enum RecordingRoute: Hashable {
 enum SidebarItem: Hashable {
     case home
     case presentation(UUID)
-    case slide(presentationID: UUID, slideID: UUID)
+    case slide(presentationID: UUID, slideNumber: Int)
 }
 
 @MainActor

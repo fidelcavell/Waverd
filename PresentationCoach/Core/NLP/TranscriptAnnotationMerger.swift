@@ -20,7 +20,7 @@ struct TranscriptAnnotationMerger {
         guard !words.isEmpty else {
             return pauses
                 .sorted { $0.start < $1.start }
-                .map { HighlightedSegment(word: $0.type.transcriptToken, isFiller: false) }
+                .map { HighlightedSegment(word: $0.type.transcriptToken, isFiller: false, start: $0.start, end: $0.end) }
         }
 
         let alignedWords = align(words: words, with: wordSegments)
@@ -82,7 +82,7 @@ struct TranscriptAnnotationMerger {
                     let fillerCount = 1
                     print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-pause start: \(String(format: "%.2f", postPauseStart))s, separators: \(separatorCount) → \(fillerCount) filler(s))")
                     for _ in 0..<fillerCount {
-                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
+                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
                     }
                 }
             }
@@ -92,15 +92,17 @@ struct TranscriptAnnotationMerger {
                 let prevWord = alignedWords[i - 1]
                 let compressedGap = word.start - prevWord.end
                 let wordDuration = word.end - word.start
-                let letterCount = Double(max(1, word.segment.word.filter { $0.isLetter }.count))
+                let letters = word.segment.word.filter { $0.isLetter }.count
+                let letterCount = Double(max(1, letters))
                 let wordRatio = wordDuration / letterCount
                 if prevWord.segment.isFiller
                     && !prevWord.segment.word.hasSuffix("...")
                     && compressedGap <= 0.15
+                    && letters > 1
                     && wordRatio > absorbedFillerRatioThreshold
                 {
                     print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-NLP-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
-                    merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
+                    merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.start, end: word.start))
                 }
             }
 
@@ -115,10 +117,21 @@ struct TranscriptAnnotationMerger {
             // the index `i` into alignedWords corresponds to the same index in `words`.
             if textResult.redistributionFillerIndices.contains(i) {
                 print("DEBUG TranscriptAnnotationMerger: Injecting [filler] before [\(word.segment.word)] (Duration Redistribution target at index \(i))")
-                merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
+                merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.start, end: word.start))
             }
 
-            merged.append(word.segment)
+            merged.append(
+                HighlightedSegment(
+                    word: word.segment.word,
+                    isFiller: word.segment.isFiller,
+                    start: word.start,
+                    end: word.end
+                )
+            )
+
+            if word.segment.isFiller && word.segment.word.hasSuffix("...") {
+                merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.end, end: word.end + 0.1))
+            }
         }
 
         if alignedWords.count < words.count {
@@ -147,12 +160,13 @@ struct TranscriptAnnotationMerger {
 
             // Check if the last word itself was a massive stretch that likely absorbed the trailing filler.
             let lastWordDuration = lastAligned.end - lastAligned.start
-            let lastWordChars = Double(max(1, lastAligned.segment.word.filter { $0.isLetter }.count))
-            let isLastWordAbsorbedStretch = (lastWordDuration / lastWordChars) > absorbedFillerRatioThreshold
+            let letterCount = lastAligned.segment.word.filter { $0.isLetter }.count
+            let lastWordChars = Double(max(1, letterCount))
+            let isLastWordAbsorbedStretch = letterCount > 1 && (lastWordDuration / lastWordChars) > absorbedFillerRatioThreshold
 
             if (trailingGap > 0.3 && !isGapCoveredBySilence(start: lastEnd, end: recordingEnd, audioEvents: audioEvents)) || isLastWordAbsorbedStretch {
                 print("DEBUG TranscriptAnnotationMerger: Trailing sound or absorbed stretch detected → injecting trailing [filler]")
-                merged.append(HighlightedSegment(word: "[filler]", isFiller: true))
+                merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: lastEnd, end: recordingEnd))
             }
         }
 
@@ -178,7 +192,7 @@ struct TranscriptAnnotationMerger {
     ) -> [HighlightedSegment] {
         words + audioEvents
             .sorted { $0.start < $1.start }
-            .map { HighlightedSegment(word: $0.type.transcriptToken, isFiller: true) }
+            .map { HighlightedSegment(word: $0.type.transcriptToken, isFiller: true, start: $0.start, end: $0.end) }
     }
 
     private func appendAudioTokenIfNeeded(
@@ -198,7 +212,9 @@ struct TranscriptAnnotationMerger {
         merged.append(
             HighlightedSegment(
                 word: token,
-                isFiller: false
+                isFiller: false,
+                start: event.start,
+                end: event.end
             )
         )
     }

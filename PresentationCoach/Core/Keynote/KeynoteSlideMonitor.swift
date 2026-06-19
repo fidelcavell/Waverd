@@ -22,6 +22,9 @@ final class KeynoteSlideMonitor {
     /// Called on the main actor whenever the slide number changes.
     var onSlideChange: ((Int) -> Void)?
     
+    /// Called once the first slide is detected after starting.
+    var onFirstSlideDetected: ((Int) -> Void)?
+    
     /// Called when Keynote enters or exits presentation mode.
     var onPlayingStateChange: ((Bool) -> Void)?
     
@@ -394,6 +397,7 @@ final class KeynoteSlideMonitor {
             } else if currentSlide == nil {
                 // First detection — record but don't fire onSlideChange
                 currentSlide = slideNumber
+                onFirstSlideDetected?(slideNumber)
             }
         } else {
             currentSlide = nil
