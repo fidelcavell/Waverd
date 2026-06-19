@@ -14,11 +14,17 @@ struct AudioBufferEvent {
 
 enum AudioEngineError: LocalizedError {
     case microphoneDenied
+    case microphoneDisconnected
+    case diskSpaceFull
 
     var errorDescription: String? {
         switch self {
         case .microphoneDenied:
             return "Microphone permission is required for live coaching."
+        case .microphoneDisconnected:
+            return "Your microphone was disconnected. Recording has been paused."
+        case .diskSpaceFull:
+            return "Your Mac is running out of disk space. Recording has been paused to prevent data loss."
         }
     }
 }
@@ -29,7 +35,32 @@ final class AudioEngine {
 
     private var bufferHandlers: [UUID: (AudioBufferEvent) -> Void] = [:]
     private let handlersLock = NSLock()
+    private let frameCountLock = NSLock()
     private var capturedFrameCount: AVAudioFramePosition = 0
+    
+    var onError: ((AudioEngineError) -> Void)?
+
+    init() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleConfigurationChange),
+            name: .AVAudioEngineConfigurationChange,
+            object: nil
+        )
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func handleConfigurationChange() {
+        // If engine stops unexpectedly due to route change (e.g., mic unplugged)
+        if !engine.isRunning {
+            DispatchQueue.main.async {
+                self.onError?(.microphoneDisconnected)
+            }
+        }
+    }
 
     // MARK: - Audio file recording
 
@@ -45,10 +76,16 @@ final class AudioEngine {
 
     // MARK: - Microphone access
 
-    static func requestMicrophoneAccess() async -> Bool {
-        await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
-                continuation.resume(returning: granted)
+    static func requestMicrophoneAccess() async throws {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        if status == .denied || status == .restricted {
+            throw AudioEngineError.microphoneDenied
+        }
+        
+        if status == .notDetermined {
+            let granted = await AVCaptureDevice.requestAccess(for: .audio)
+            if !granted {
+                throw AudioEngineError.microphoneDenied
             }
         }
     }
@@ -83,9 +120,21 @@ final class AudioEngine {
         guard !engine.isRunning else { return }
 
         let inputNode = engine.inputNode
+
+        // Enable Apple's voice processing pipeline — activates the same noise-suppression
+        // and voice-isolation stack used by FaceTime and Teams. Filters out keyboard clicks,
+        // background noise, and other non-speech sounds from the mic capture.
+        // Must be set BEFORE installTap / engine.prepare() on a fresh engine instance.
+        if !inputNode.isVoiceProcessingEnabled {
+            try? inputNode.setVoiceProcessingEnabled(true)
+        }
+
         let format = inputNode.outputFormat(forBus: 0)
 
+        frameCountLock.lock()
         capturedFrameCount = 0
+        frameCountLock.unlock()
+        
         finishedFileURL = nil
 
         // Open the audio file for writing — one file per full session
@@ -124,7 +173,10 @@ final class AudioEngine {
             engine.stop()
         }
         removeAllBufferHandlers()
+        
+        frameCountLock.lock()
         capturedFrameCount = 0
+        frameCountLock.unlock()
 
         // Always finalize the audio file, even if the engine was already stopped (e.g. after pauseCapture)
         finishedFileURL = audioFile?.url
@@ -137,11 +189,20 @@ final class AudioEngine {
         engine.inputNode.removeTap(onBus: 0)
         engine.inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) { [weak self] buffer, _ in
             guard let self else { return }
+            
+            self.frameCountLock.lock()
             let startFrame = self.capturedFrameCount
             self.capturedFrameCount += AVAudioFramePosition(buffer.frameLength)
+            self.frameCountLock.unlock()
 
             // Write to the single open audio file (audio thread — one writer, safe)
-            try? self.audioFile?.write(from: buffer)
+            do {
+                try self.audioFile?.write(from: buffer)
+            } catch {
+                DispatchQueue.main.async {
+                    self.onError?(.diskSpaceFull)
+                }
+            }
 
             let event = AudioBufferEvent(
                 buffer: buffer,

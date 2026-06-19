@@ -8,8 +8,31 @@
 import SwiftUI
 import SwiftData
 
+class AppState {
+    static let shared = AppState()
+    var isRecordingActive: Bool = false
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var isQuitting = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+        
+        Task {
+            do {
+                try await WhisperRecognizer.shared.loadModel()
+                print("Whisper model preloaded successfully on launch.")
+            } catch {
+                print("Failed to preload Whisper model on launch: \(error)")
+            }
+        }
+        
+        Task {
+            await SileroAudioFillerDetector.preloadModel()
+            print("Silero VAD model preloaded successfully on launch.")
+        }
+    }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if isQuitting { return true }
@@ -37,6 +60,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showQuitConfirmation() -> Bool {
+        guard AppState.shared.isRecordingActive else { return true }
+        
         let alert = NSAlert()
         alert.messageText = "Are you sure you want to quit?"
         alert.informativeText = "Any unsaved recording sessions or progress will be lost."
@@ -81,5 +106,8 @@ struct PresentationCoachApp: App {
                 .setupWindowDelegate(appDelegate)
         }
         .modelContainer(for: SpeechSession.self)
+        .commands {
+            CommandGroup(replacing: .newItem) { }
+        }
     }
 }

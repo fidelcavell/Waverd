@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// **Scrubber mode**: pass `currentTime`, `duration`, and `onSeek` to activate
 /// a Voice-Memos-style interactive playhead. Tap or drag anywhere to seek.
-struct WaveformView: View {
+struct Waveform: View {
     let samples: [Float]
 
     // Live recording
@@ -178,7 +178,7 @@ private extension View {
 // MARK: - Previews
 
 #Preview("Live — recording") {
-    WaveformView(
+    Waveform(
         samples: (0 ..< 50).map { _ in Float.random(in: 0 ..< 0.3) },
         isActive: true
     )
@@ -187,7 +187,7 @@ private extension View {
 }
 
 #Preview("Scrubber — 40 % played") {
-    WaveformView(
+    Waveform(
         samples: (0 ..< 200).map { i in
             Float(abs(sin(Double(i) * 0.3))) * Float.random(in: 0.2 ... 1.0)
         },
