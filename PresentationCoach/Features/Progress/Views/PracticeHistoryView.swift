@@ -123,51 +123,52 @@ struct PracticeHistoryView: View {
     }
     
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+        
+        VStack(alignment: .leading, spacing: 32) {
+            
+            // MARK: - Header
+            HStack(alignment: .center) {
+                let suffixTitle = isSpecificSection ? "\(selectedSection) Practice History" : "Progress Practice History"
+                Text("\(presentationTitle) - \(suffixTitle)")
+                    .font(.largeTitleBold)
+                    .padding(.leading, 16)
                 
-                // MARK: - Header
-                HStack(alignment: .center) {
-                    let suffixTitle = isSpecificSection ? "\(selectedSection) Practice History" : "Progress Practice History"
-                    Text("\(presentationTitle) - \(suffixTitle)")
-                        .font(.largeTitleBold)
-                        .padding(.leading, 16)
+                Spacer()
+                
+                // Dropdowns
+                HStack(spacing: 24) {
+                    Picker("", selection: $selectedTimeframe) {
+                        ForEach(timeframes, id: \.self) { Text($0) }
+                    }
+                    .pickerStyle(.menu)
                     
-                    Spacer()
-                    
-                    // Dropdowns
-                    HStack(spacing: 24) {
-                        Picker("", selection: $selectedTimeframe) {
-                            ForEach(timeframes, id: \.self) { Text($0) }
+                    if !isSpecificSection {
+                        Picker("", selection: $selectedSection) {
+                            ForEach(sections, id: \.self) { Text($0) }
                         }
                         .pickerStyle(.menu)
-                        
-                        if !isSpecificSection {
-                            Picker("", selection: $selectedSection) {
-                                ForEach(sections, id: \.self) { Text($0) }
-                            }
-                            .pickerStyle(.menu)
-                        }
                     }
                 }
+            }
+            
+            // MARK: - Summary Cards
+            HStack(spacing: 24) {
+                StatCard(
+                    title: "Practice sessions",
+                    primaryValue: "\(filteredSessions.count)"
+                )
                 
-                // MARK: - Summary Cards
-                HStack(spacing: 24) {
-                    StatCard(
-                        title: "Practice sessions",
-                        primaryValue: "\(filteredSessions.count)"
-                    )
-                    
-                    StatCard(
-                        title: "Total practice time",
-                        segments: [
-                            (text: "\(totalTime)", color: .primary),
-                            (text: " min", color: .primary)
-                        ]
-                    )
-                }
-                
-                // MARK: - Grouped Dynamic List
+                StatCard(
+                    title: "Total practice time",
+                    segments: [
+                        (text: "\(totalTime)", color: .primary),
+                        (text: " min", color: .primary)
+                    ]
+                )
+            }
+            
+            // MARK: - Grouped Dynamic List
+            ScrollView {
                 VStack(spacing: 32) {
                     if filteredSessions.isEmpty {
                         Text("No sessions found for the selected filters.")
@@ -191,7 +192,7 @@ struct PracticeHistoryView: View {
                                 }
                                 
                                 // Rows
-                                VStack(spacing: 12) {
+                                VStack(spacing: 16) {
                                     ForEach(dateSessions) { session in
                                         let firstFillersVal = firstFillers(for: session)
                                         HistoryRowCard(
@@ -213,15 +214,17 @@ struct PracticeHistoryView: View {
                                     }
                                 }
                             }
+                            .padding(.horizontal)
                         }
                     }
                 }
-                .floatingCard(padding:32)
             }
-            .padding(.top, 48)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
+            .floatingCard(padding: 32)
         }
+        .padding(.top, 48)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 40)
+        
         .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             if !sections.contains(selectedSection) {
@@ -236,7 +239,7 @@ struct PracticeHistoryView: View {
     }
 }
 
-// MARK: - Real Data Row Component
+// MARK: - Responsive Real Data Row Component
 private struct HistoryRowCard: View {
     let session: ExtendedPracticeSession
     let firstSessionFillers: Int
@@ -244,9 +247,9 @@ private struct HistoryRowCard: View {
     var onTap: () -> Void
     
     var body: some View {
-        HStack(spacing: 48) {
+        HStack(spacing: 0) {
             
-            // 1. Icon Background
+            // Icon Background
             RoundedRectangle(cornerRadius: Radius.smallCornerSize)
                 .fill(Color.Brand.tertiary)
                 .frame(width: 48, height: 48)
@@ -255,23 +258,29 @@ private struct HistoryRowCard: View {
                         .foregroundColor(Color.Brand.primary)
                         .font(.titleRegular)
                 )
+                .layoutPriority(1)
             
-            // 2. Title & Time
+            Spacer(minLength: 12)
+            
+            // Title & Time
             VStack(alignment: .leading, spacing: 8) {
                 Text(session.sectionType)
                     .font(.title2Semibold)
+                    .lineLimit(1)
                 
-                // Real time
                 Text(session.date.formatted(date: .omitted, time: .shortened))
                     .font(.title2)
                     .foregroundColor(.secondary)
             }
-            .padding(.leading, -24)
-            .frame(width: 150, alignment: .leading)
+            .frame(minWidth: 80, maxWidth: 160, alignment: .leading)
+            
+            Spacer(minLength: 12)
             
             Divider().frame(height: 48)
             
-            // 3. Fillers Stat
+            Spacer(minLength: 12)
+            
+            // Fillers Stat
             VStack(alignment: .center, spacing: 4) {
                 Text("\(session.totalFillers)")
                     .font(.titleSemibold)
@@ -279,13 +288,17 @@ private struct HistoryRowCard: View {
                     .font(.title3Regular)
                     .foregroundColor(.secondary)
             }
-            .frame(width: 60)
+            .frame(minWidth: 45, maxWidth: 70)
+            
+            Spacer(minLength: 12)
             
             Divider().frame(height: 48)
             
-            // 4. Comparison Stat
+            Spacer(minLength: 12)
+            
+            // Comparison Stat
             VStack(alignment: .center, spacing: 4) {
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     if isFirstSession {
                         Image(systemName: Icon.min).foregroundColor(.secondary)
                     } else if session.totalFillers > firstSessionFillers {
@@ -313,11 +326,11 @@ private struct HistoryRowCard: View {
                     .font(.title3Regular)
                     .foregroundColor(.secondary)
             }
-            .frame(width: 100)
+            .frame(minWidth: 65, maxWidth: 110)
             
-            Spacer()
+            Spacer(minLength: 16)
             
-            // 5. Action Button
+            // Action Button
             Button(action: onTap) {
                 Text("View Detail")
                     .font(.bodyMedium)
@@ -328,8 +341,9 @@ private struct HistoryRowCard: View {
                     .clipShape(Capsule())
             }
             .buttonStyle(.plain)
+            .layoutPriority(1)
         }
-        .padding(.horizontal, 32)
+        .padding(.horizontal, 20)
         .frame(height: 100)
         .floatingCard(padding: 0)
     }

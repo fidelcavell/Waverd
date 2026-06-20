@@ -18,7 +18,7 @@ struct FloatingCardModifier: ViewModifier {
             .background(backgroundColor)
             .background(Color(NSColor.controlBackgroundColor))
             .cornerRadius(Radius.largeCornerSize)
-            .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 6)
+            .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 6)
     }
 }
 
@@ -32,17 +32,17 @@ struct FloatingCardModifierInside: ViewModifier {
             .background(backgroundColor)
             .background(Color(NSColor.controlBackgroundColor))
             .cornerRadius(Radius.mediumCornerSize)
-            .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 6)
+            .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 6)
     }
 }
 
 extension View {
     func floatingCard(padding: CGFloat = 32, backgroundColor: Color = Color(NSColor.controlBackgroundColor)) -> some View {
-            self.modifier(FloatingCardModifier(innerPadding: padding, backgroundColor: backgroundColor))
+        self.modifier(FloatingCardModifier(innerPadding: padding, backgroundColor: backgroundColor))
     }
     
     func floatingCardInside(padding: CGFloat = 32, backgroundColor: Color = Color(NSColor.controlBackgroundColor)) -> some View {
-            self.modifier(FloatingCardModifierInside(innerPadding: padding, backgroundColor: backgroundColor))
+        self.modifier(FloatingCardModifierInside(innerPadding: padding, backgroundColor: backgroundColor))
     }
     
     func highlightedTranscript(for session: TranscriptProvider) -> AttributedString {
