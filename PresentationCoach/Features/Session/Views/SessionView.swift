@@ -52,6 +52,7 @@ struct SessionView: View {
                             audioPlayer.playPause()
                         }
                         audioPlayer.seek(to: 0)
+                        AudioPlayer.stopAll()
                         
                         router.path.append(AppRoute.fullPresentationTranscript(session))
                     } label: {
@@ -72,6 +73,7 @@ struct SessionView: View {
                             audioPlayer.playPause()
                         }
                         audioPlayer.seek(to: 0)
+                        AudioPlayer.stopAll()
                         
                         if let presentation = session.presentation {
                             recordingVM.configureForPractice(
@@ -143,6 +145,7 @@ struct SessionView: View {
                     VStack(spacing: 12) {
                         ForEach(topicSessions) { slide in
                             Button(action: {
+                                AudioPlayer.stopAll()
                                 if let presentation = session.presentation {
                                     router.navigate(to: .slideTranscript(presentation, slide))
                                 }
@@ -165,7 +168,7 @@ struct SessionView: View {
             }
         }
         .onDisappear {
-            if audioPlayer.isPlaying { audioPlayer.playPause() }
+            AudioPlayer.stopAll()
         }
     }
 }

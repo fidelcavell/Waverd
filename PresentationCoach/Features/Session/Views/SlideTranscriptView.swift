@@ -14,9 +14,12 @@ struct SlideTranscriptView: View {
     let initialSession: SlideAttempt
     
     @State private var selectedSession: SlideAttempt
+    @State private var audioPlayer = AudioPlayer()
     
     @EnvironmentObject var router: Router
     @Query private var siblingSessions: [SlideAttempt]
+    
+    @State private var showFillerSidebar = false
     
     init(parentSession: PresentationSession, selectedSession: SlideAttempt) {
         self.parentSession = parentSession
@@ -44,9 +47,6 @@ struct SlideTranscriptView: View {
         guard let currentIndex = siblingSessions.firstIndex(where: { $0.id == selectedSession.id }) else { return false }
         return currentIndex == siblingSessions.count - 1
     }
-    
-    @State private var showFillerSidebar = false
-    @State private var audioPlayer = AudioPlayer()
     
     var body: some View {
         GeometryReader { geometry in
