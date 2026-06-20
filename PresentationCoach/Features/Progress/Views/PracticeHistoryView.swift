@@ -194,7 +194,7 @@ struct PracticeHistoryView: View {
                                 VStack(spacing: 12) {
                                     ForEach(dateSessions) { session in
                                         let firstFillersVal = firstFillers(for: session)
-                                        HistoryRowCardView(
+                                        HistoryRowCard(
                                             session: session,
                                             firstSessionFillers: firstFillersVal,
                                             isFirstSession: session.id == rawSessions.filter { $0.sectionType == session.sectionType }.last?.id,
@@ -237,7 +237,7 @@ struct PracticeHistoryView: View {
 }
 
 // MARK: - Real Data Row Component
-private struct HistoryRowCardView: View {
+private struct HistoryRowCard: View {
     let session: ExtendedPracticeSession
     let firstSessionFillers: Int
     let isFirstSession: Bool

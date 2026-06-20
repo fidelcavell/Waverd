@@ -94,11 +94,11 @@ final class RecordingViewModel: ObservableObject {
                 self?.errorMessage = error
             }
             .store(in: &cancellables)
-            
+        
         whisperRecognizer.$transcriptionProgress
             .receive(on: DispatchQueue.main)
             .assign(to: &$transcriptionProgress)
-            
+        
         keynoteMonitor.onPermissionDenied = { [weak self] in
             self?.deniedPermission = .appleEvents
             self?.cancelWaiting()
@@ -158,7 +158,7 @@ final class RecordingViewModel: ObservableObject {
         self.keynotePath = keynotePath
     }
     
-
+    
     func startRecordingFlow() {
         guard !isBackgroundProcessing else { return }
         
@@ -193,7 +193,7 @@ final class RecordingViewModel: ObservableObject {
                 print("[KeynoteTrack]   fallbackPath = \(fallbackPath ?? "nil")")
                 print("[KeynoteTrack]   activeKeynoteFilePath = \(self.activeKeynoteFilePath ?? "nil")")
                 
-                // For a new presentation, we must wait until the user selects a file 
+                // For a new presentation, we must wait until the user selects a file
                 // and activeKeynoteFilePath is set.
                 guard let active = self.activeKeynoteFilePath else {
                     print("[KeynoteTrack]   BLOCKED - activeKeynoteFilePath is nil (No file selected yet).")
@@ -267,6 +267,7 @@ final class RecordingViewModel: ObservableObject {
     
     func cancelWaiting() {
         isWaitingForKeynote = false
+        AppState.shared.isRecordingActive = false
         keynoteMonitor.reset()
         
         if let path = activeKeynoteFilePath {
@@ -523,23 +524,8 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimeAtPause = elapsedTime   // accumulate across segments
         audioEngine.pauseCapture()
         audioFillerDetector.stop()
-        
-        // reset() instead of stop() so that KeynoteSlideMonitor.isPlaying is
-        // cleared back to false.  If we only call stop(), the timer is killed
-        // but isPlaying stays true.  On the next start() call (when the user
-        // resumes), poll() fires immediately and sees playing == isPlaying
-        // (both true) → onPlayingStateChange never fires → actuallyResumeCapture()
-        // is never called → isRecording stays false → when the user then exits
-        // Keynote, the `!isPlaying && isRecording` branch is also false →
-        // pauseRecording() is skipped → isPaused is never set to true again →
-        // PausedRecordingModal never shows on the second (or any later) attempt.
         keynoteMonitor.reset()
         
-        // reset() also clears currentDocumentPath, but the resume callbacks
-        // use it to validate the file path.  Restore it from the VM's own
-        // activeKeynoteFilePath, which is the ground-truth path captured at
-        // the very start of the session (and is always correctly populated
-        // even when the AppleScript poll cannot read it during full-screen).
         if let path = activeKeynoteFilePath {
             keynoteMonitor.restoreDocumentPath(path)
         }
@@ -740,7 +726,7 @@ final class RecordingViewModel: ObservableObject {
         
         let fullAnnotatedTranscript = masterSegments.map { $0.word }.joined(separator: " ")
         
-        let finalKeynotePath = self.keynotePath ?? self.activeKeynoteFilePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""        
+        let finalKeynotePath = self.keynotePath ?? self.activeKeynoteFilePath ?? keynoteMonitor.currentDocumentPath ?? keynoteMonitor.getCurrentDocumentPath() ?? ""
         // MARK: - Debug: Finished Transcript Summary
         print("╔══════════════════════════════════════════════════════╗")
         print("║          [RecordingVM] FINISHED TRANSCRIPT           ║")
@@ -928,18 +914,18 @@ final class RecordingViewModel: ObservableObject {
             // Use midpoint of the word to determine which chunk it belongs to.
             // This fixes Whisper's tendency to stretch timestamps backward across silences.
             let chunkWords = words
-                .filter { 
+                .filter {
                     let mid = ($0.start + $0.end) / 2
-                    return mid >= window.start && mid < window.end 
+                    return mid >= window.start && mid < window.end
                 }
                 .map { $0.shifted(by: window.start) }
             let chunkText  = chunkWords.map(\.word).joined(separator: " ")
             
             // Filter filler events using midpoint
             let chunkFillers = fillerEvents
-                .filter { 
+                .filter {
                     let mid = ($0.start + $0.end) / 2
-                    return mid >= window.start && mid < window.end 
+                    return mid >= window.start && mid < window.end
                 }
                 .map { $0.shifted(by: window.start) }
             

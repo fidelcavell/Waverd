@@ -20,19 +20,14 @@ struct RecordingView: View {
     
     var body: some View {
         ZStack {
-            // Content is scrollable inside the ZStack so the overlay and modals
-            // are positioned at the root (full-window) level, not inside scroll content.
-            ScrollView {
-                mainContent
-                    .padding()
-            }
+            mainContent
             
             if vm.isPaused {
                 Color.black.opacity(0.46)
                     .ignoresSafeArea()
                     .transition(.opacity)
             }
-
+            
             if vm.isPaused {
                 PausedRecordingModal(
                     vm: vm,
@@ -119,9 +114,13 @@ struct RecordingView: View {
                 .help("How practice works")
             }
         }
+        .onAppear {
+            guard hasSeenRecordSessionInformation else {
+                presentInformation(shouldStartRecordingAfterDismiss: true)
+                return
+            }
+        }
         .onDisappear {
-            // Safety net: if the user uses the system back button while
-            // recording is active, clean up state automatically.
             if (vm.isPaused || vm.isWaitingForKeynote) && !vm.isBackgroundProcessing {
                 vm.cancelAndDiscard()
             }
@@ -182,23 +181,21 @@ struct RecordingView: View {
     }
     
     private var mainContent: some View {
-        VStack(spacing: 0) {
+        VStack {
             RecordingHeader(vm: vm)
-                .padding(.top, 110)
+                .padding(.bottom, 64)
             
             waveformSection
-                .padding(.top, 84)
-            
-            Spacer(minLength: 180)
+                .padding(.bottom, 32)
             
             RecordingControl(vm: vm, startRecordingFlow: startRecordingFlow)
         }
+        .padding()
         .frame(maxWidth: .infinity)
-        .frame(minHeight: 760)
+        .frame(minHeight: 500)
     }
     
     // MARK: - Waveform
-    
     @ViewBuilder
     private var waveformSection: some View {
         if vm.isPaused || vm.isWaitingForKeynote {
@@ -226,7 +223,6 @@ struct RecordingView: View {
     }
     
     // MARK: - Helpers
-    
     private var slideCoveredText: String {
         guard let slide = vm.keynoteSlide else { return "-" }
         return isSlideRecording ? "1" : "\(slide)"
@@ -234,11 +230,6 @@ struct RecordingView: View {
     
     private func startRecordingFlow() {
         savedSessions = []
-        
-        guard hasSeenRecordSessionInformation else {
-            presentInformation(shouldStartRecordingAfterDismiss: true)
-            return
-        }
         
         let pm = PermissionsManager.shared
         if !pm.hasMicrophoneAccess || !pm.hasKeynoteAccess {
@@ -258,17 +249,6 @@ struct RecordingView: View {
     private func handleInformationDismissal() {
         guard shouldStartRecordingAfterInformation else { return }
         shouldStartRecordingAfterInformation = false
-        
-        let pm = PermissionsManager.shared
-        if !pm.hasMicrophoneAccess || !pm.hasKeynoteAccess {
-            Task {
-                try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s delay to let the first sheet dismiss
-                isShowingPermissions = true
-            }
-            return
-        }
-        
-        vm.startRecordingFlow()
     }
     
     private func handlePermissionsDismissal() {
@@ -277,7 +257,7 @@ struct RecordingView: View {
             vm.startRecordingFlow()
         }
     }
-
+    
     private func finishAndSaveRecording() {
         isShowingDeleteConfirmation = false
         

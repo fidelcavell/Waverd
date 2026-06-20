@@ -24,7 +24,7 @@ struct StatCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             segments.reduce(into: Text("")) { result, segment in
-                result = Text("\(result)\(Text(segment.text).foregroundColor(segment.color).font(.largeTitleBold))")
+                result = Text("\(result)\(Text(segment.text).foregroundColor(segment.color).font(.titleBold))")
             }
 
             Text(title)
@@ -32,6 +32,15 @@ struct StatCard: View {
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .floatingCard(padding: 32)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 24)
+        .floatingCard(padding: 0)
     }
+}
+
+#Preview {
+    StatCard(title: "Improvement", segments: [
+        (text: "↑", color: .green),
+        (text: " 32%", color: .primary)
+    ])
 }

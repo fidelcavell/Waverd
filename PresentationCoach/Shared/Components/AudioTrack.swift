@@ -57,7 +57,7 @@ struct AudioTrack: View {
         
         HStack(spacing: interactive ? 8 : 0) {
             
-            Text("\(formatTime(displayTime)) / \(formatTime(duration))")
+            Text("\(displayTime.asDurationString) / \(duration.asDurationString)")
                 .foregroundStyle(.secondary)
                 .font(.caption.monospacedDigit())
             
@@ -69,7 +69,6 @@ struct AudioTrack: View {
                 let slidePacks = computeProportionalWidths(totalWidth: width, totalDuration: durationMax)
                 
                 ZStack(alignment: .leading) {
-                    
                     // MARK: - Layer 1: Background Structural Track Segments
                     ForEach(slidePacks) { pack in
                         RoundedRectangle(cornerRadius: 4)
@@ -88,9 +87,10 @@ struct AudioTrack: View {
                         }
                     }
                     .mask(
-                        GeometryReader { maskGeo in
+                        HStack(spacing: 0) {
                             Rectangle()
-                                .frame(width: maskGeo.size.width * fraction)
+                                .frame(width: width * fraction)
+                            Spacer(minLength: 0)
                         }
                     )
                     
@@ -136,7 +136,12 @@ struct AudioTrack: View {
     
     // MARK: - Math Proportion Calculator Engine
     private func computeProportionalWidths(totalWidth: CGFloat, totalDuration: TimeInterval) -> [SlideTrackBlock] {
-        // 1. Extract raw duration primitives from your session array structure
+        // If topicSession is empty, return exactly 1 full-width block as a fallback container
+        guard !slideAttempts.isEmpty else {
+            return [SlideTrackBlock(id: 0, width: totalWidth, offsetX: 0)]
+        }
+        
+        // Extract raw duration primitives from your session array structure
         let slideDurations = slideAttempts.map { $0.duration }
         guard !slideDurations.isEmpty else { return [] }
         
@@ -162,11 +167,6 @@ struct AudioTrack: View {
         
         return blocks
     }
-    
-    private func formatTime(_ time: TimeInterval) -> String {
-        let t = max(0, Int(time))
-        return String(format: "%02d:%02d", t / 60, t % 60)
-    }
 }
 
 // MARK: - Layout Supporting Data Structures
@@ -181,13 +181,6 @@ struct SlideTrackBlock: Identifiable {
 private extension CGFloat {
     func clamped(to range: ClosedRange<CGFloat>) -> CGFloat {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func gestureIf<G: Gesture>(_ condition: Bool, gesture: G) -> some View {
-        if condition { self.gesture(gesture) } else { self }
     }
 }
 

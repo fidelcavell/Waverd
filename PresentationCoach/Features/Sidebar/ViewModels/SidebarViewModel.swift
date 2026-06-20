@@ -13,7 +13,6 @@ struct SlideItem: Identifiable, Hashable {
     let slideNumber: Int
     var name: String
     var iconName: String
-    var status: SlideStatus
 }
 
 struct PresentationFolder: Identifiable, Hashable {
@@ -44,7 +43,6 @@ final class SidebarViewModel: ObservableObject {
                     slideNumber: slideNumber,
                     name: "Slide \(slideNumber)",
                     iconName: Icon.document,
-                    status: latest.fillerCount > 1 ? .needsPractice : .good
                 )
             }.sorted { $0.slideNumber < $1.slideNumber }
             

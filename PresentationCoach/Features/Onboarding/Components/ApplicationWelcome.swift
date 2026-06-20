@@ -12,10 +12,9 @@ struct ApplicationWelcome: View {
         VStack(spacing: 24) {
             Spacer()
             
-            // [TODO] - Replace with actual application's logo
-            Image(systemName: "person.wave.2.fill")
-                .font(.largeTitle)
-                .foregroundColor(.gray)
+            Image("icon-light")
+                .resizable()
+                .scaledToFit()
                 .frame(width: 120, height: 120)
                 .background(
                     RoundedRectangle(cornerRadius: 24)
@@ -23,16 +22,18 @@ struct ApplicationWelcome: View {
                 )
             
             VStack(spacing: 12) {
-                Text("Welcome to SpeechCoach")
+                Text("Practice Better Presentations with Wavrd")
                     .font(.largeTitle)
-                    .foregroundStyle(Color.Text.onDefault)
+                    .foregroundStyle(Color.primary)
                     .fontWeight(.bold)
                 
-                Text("Practice your presentations, find filler words,\nand improve your speaking confidence.")
+                Text("Wavrd works alongside Keynote to help you practice presentations, track your delivery, and identify filler words. Without changing how you present.")
                     .font(.body)
                     .foregroundColor(.gray)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
+                    .padding(.vertical)
+                    .padding(.horizontal, 64)
             }
             
             Spacer()

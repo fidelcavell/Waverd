@@ -280,7 +280,7 @@ struct ProgressGraph: View {
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
                         }
-                        .frame(height: 200)
+                        .frame(height: 150)
                         .frame(maxWidth: .infinity)
                         .padding()
                         
@@ -308,14 +308,12 @@ struct ProgressGraph: View {
                             PracticeAgainButton()
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
+                        .padding(.vertical, 12)
                     }
                 }
             }
-            .floatingCard(padding: 32)
-        }
-        .onAppear {
-            // No default hover state
+            .padding(.horizontal, 16)
+            .floatingCard(padding: 16)
         }
     }
     
@@ -405,3 +403,4 @@ private struct MultiSessionCard: View {
         )
     }
 }
+

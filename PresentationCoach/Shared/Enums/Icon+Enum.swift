@@ -32,7 +32,9 @@ enum Icon {
     
     static let stop = "stop.fill"
     
-    static let pause = "pause"
+    static let pause = "pause.fill"
+    
+    static let play = "play.fill"
     
     static let trash = "trash"
     
@@ -44,7 +46,7 @@ enum Icon {
     
     static let identifyDocument = "text.page.badge.magnifyingglass"
     
-    static let scissorsDocumnet = "scissors.badge.ellipsis"
+    static let slideKeynote = "slider.horizontal.below.square.filled.and.square"
     
     static let checkmark = "checkmark.circle"
     
@@ -65,4 +67,6 @@ enum Icon {
     static let document = "document"
     
     static let folder = "folder"
+    
+    static let emptyFolder = "folder.badge.questionmark"
 }

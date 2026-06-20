@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct FullPresentationTranscriptView: View {
     @EnvironmentObject var router: Router
@@ -74,88 +75,67 @@ struct FullPresentationTranscriptView: View {
                                     }
                                     .foregroundColor(.secondary)
                                 }
-                                .buttonStyle(.plain)
-                            }
-                            .font(.body)
-                            
-                            Text(highlightedTranscript(for: session))
                                 .font(.body)
-                                .lineSpacing(6)
-                                .foregroundColor(.primary)
+                                
+                                Text(highlightedTranscript(for: session))
+                                    .font(.body)
+                                    .lineSpacing(6)
+                                    .foregroundColor(.primary)
+                            }
+                            .padding(.horizontal, 32)
+                            .padding(.vertical, 24)
                         }
-                        .padding(.horizontal, 32)
-                        .padding(.vertical, 24)
+                        .background(Color(NSColor.controlBackgroundColor))
+                        .cornerRadius(16)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.largeCornerSize)
+                                .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 3)
+                        .padding(.horizontal, 42)
+                        .padding(.vertical, 20)
                     }
-                    .background(Color(NSColor.controlBackgroundColor))
-                    .cornerRadius(16)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Radius.largeCornerSize)
-                            .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                    
+                    BottomTranscript(
+                        session: session,
+                        hasPracticeButton: false,
+                        onFillerSummaryTapped: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                showFillerSidebar = true
+                            }
+                        },
+                        audioPlayer: audioPlayer
                     )
-                    .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 3)
                     .padding(.horizontal, 42)
-                    .padding(.vertical, 20)
+                    .padding(.vertical, 12)
                 }
                 
-                BottomTranscript(
-                    session: session,
-                    hasPracticeButton: false,
-                    onFillerSummaryTapped: {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                            showFillerSidebar = true
+                if showFillerSidebar {
+                    Color.black.opacity(0.15)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                showFillerSidebar = false
+                            }
                         }
-                    },
-                    audioPlayer: audioPlayer
-                )
-                .padding(.horizontal, 42)
-                .padding(.vertical, 12)
+                        .transition(.opacity)
+                    
+                    FillerSummarySidePanelView(isPresented: $showFillerSidebar, session: session)
+                        .transition(.move(edge: .trailing))
+                        .zIndex(2)
+                }
             }
-            
-            if showFillerSidebar {
-                Color.black.opacity(0.15)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                            showFillerSidebar = false
-                        }
-                    }
-                    .transition(.opacity)
-                
-                FillerSummarySidePanelView(isPresented: $showFillerSidebar, session: session)
-                    .transition(.move(edge: .trailing))
-                    .zIndex(2)
+            .navigationTitle("Full Transcript")
+            .onAppear {
+                if let url = session.audioFileURL {
+                    audioPlayer.load(url: url)
+                }
+            }
+            .onDisappear {
+                if audioPlayer.isPlaying {
+                    audioPlayer.playPause()
+                }
             }
         }
-        .navigationTitle("Full Transcript")
-        .onAppear {
-            if let url = session.audioFileURL {
-                audioPlayer.load(url: url)
-            }
-        }
-    }
-}
-
-// MARK: - Helpers
-extension FullPresentationTranscriptView {
-    private func highlightedTranscript(for session: FullAttempt) -> AttributedString {
-        let segments = session.highlightedSegments
-        guard !segments.isEmpty else { return AttributedString(session.transcript) }
-        
-        var attributed = AttributedString()
-        for (index, segment) in segments.enumerated() {
-            var part = AttributedString(segment.word)
-            if segment.isFiller {
-                part.foregroundColor = .red
-                part.backgroundColor = .red.opacity(0.12)
-            } else if segment.word == "[pause]" {
-                part.foregroundColor = .gray
-            }
-            attributed.append(part)
-            if index < segments.count - 1 {
-                attributed.append(AttributedString(" "))
-            }
-        }
-        
-        return attributed
     }
 }

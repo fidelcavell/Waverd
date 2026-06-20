@@ -3,7 +3,7 @@ import SwiftUI
 struct RecordingControl: View {
     @ObservedObject var vm: RecordingViewModel
     let startRecordingFlow: () -> Void
-
+    
     var body: some View {
         if vm.isWaitingForKeynote {
             waitingControls
@@ -11,39 +11,36 @@ struct RecordingControl: View {
             recordingControls
         }
     }
-
+    
     private var waitingControls: some View {
         VStack(spacing: 16) {
             ProgressView()
                 .controlSize(.large)
-
-            VStack(spacing: 4) {
-                Text("Preparing Keynote...")
-                    .font(.title3Semibold)
+            
+            VStack(spacing: 8) {
+                Text("Waiting for your Keynote")
+                    .font(.title2Bold)
                 
                 if let file = vm.activeKeynoteFilePath {
                     let filename = URL(fileURLWithPath: file).lastPathComponent
                     Text("Opening \"\(filename)\"...\nRecording will start automatically once slideshow begins.")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
+                    
                 } else {
-                    Text("Waiting for keynote...\nRecording will start automatically once slideshow begins.")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
+                    Text("Recording will start automatically once slideshow begins.")
                 }
                 
                 Text("If Keynote is closed or exits presentation mode, the recording will pause.")
-                    .font(Font.subheadline)
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 4)
+                    .padding(.top, 6)
             }
-
-            Button("Open Keynote") {
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            
+            Button("Open your Keynote") {
                 vm.handleOpenKeynoteAction()
             }
             .buttonStyle(.borderedProminent)
-
+            
             Button("Cancel") {
                 vm.cancelWaiting()
             }
@@ -52,7 +49,7 @@ struct RecordingControl: View {
         .frame(maxWidth: 520)
         .transition(.opacity)
     }
-
+    
     private var recordingControls: some View {
         VStack(spacing: 18) {
             Button {
@@ -69,15 +66,15 @@ struct RecordingControl: View {
                     .background(Color.Feedback.onDanger, in: Circle())
             }
             .buttonStyle(.plain)
-            .shadow(color: Color.Feedback.onDanger.opacity(0.22), radius: 14, y: 8)
+            .shadow(color: Color.Feedback.onDanger.opacity(0.2), radius: 14, y: 8)
             .disabled(vm.isLoadingModel || vm.isStarting)
             .accessibilityLabel(vm.isRecording ? "Stop recording" : "Start recording")
-
+            
             if vm.isLoadingModel {
                 VStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Getting your AI Coach ready...")
+                    Text("Getting your AI Coach ready")
                         .font(.bodyRegular)
                         .foregroundStyle(.secondary)
                 }
@@ -87,5 +84,6 @@ struct RecordingControl: View {
                     .foregroundStyle(Color.Text.onDefault)
             }
         }
+        .padding(.top, 32)
     }
 }

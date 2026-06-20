@@ -27,22 +27,11 @@ struct SessionView: View {
             sort: \SlideAttempt.slideNumber
         )
     }
-    
-
-    
     // Counting Filler Rate based on TotalWords and TotalFillers
     private var computedFillerRate: String {
         guard session.totalWords > 0 else { return "0%" }
         let rate = (Double(session.fillerCount) / Double(session.totalWords)) * 100
         return "\(Int(rate))%"
-    }
-    
-    // Convert presentation's date to be more readable data
-    private var formattedDisplayDate: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "dd MMM yyyy HH:mm 'WIB'"
-        formatter.locale = Locale(identifier: "id_ID")
-        return formatter.string(from: session.date)
     }
     
     var body: some View {
@@ -52,11 +41,26 @@ struct SessionView: View {
                 // MARK: - Header
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(formattedDisplayDate)
-                            .font(.title3Bold)
+                        Text(session.date.wibDisplayString)
+                            .font(.title2Bold)
                     }
                     
                     Spacer()
+                    
+                    Button {
+                        router.path.append(AppRoute.fullPresentationTranscript(session))
+                    } label: {
+                        Text("View Full Transcript")
+                            .font(.body)
+                            .foregroundStyle(Color.Brand.primary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule()
+                                    .fill(Color(nsColor: .lightGray).opacity(0.25))
+                            )
+                    }
+                    .buttonStyle(.plain)
                     
                     Button {
                         if let presentation = session.presentation {
@@ -68,15 +72,16 @@ struct SessionView: View {
                                 lastSlide: presentation.lastSlide
                             )
                         }
+                        
                         router.path.append(RecordingRoute.active)
                     } label: {
-                        Text("Practice this section again")
+                        Text("Practice again")
                             .font(.body)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
                             .background(
-                                RoundedRectangle(cornerRadius: Radius.smallCornerSize)
+                                Capsule()
                                     .fill(Color.Brand.primary)
                             )
                     }
@@ -98,8 +103,7 @@ struct SessionView: View {
                         icon: Icon.totalWords,
                         value: "\(session.totalWords)",
                         title: "Total words",
-                        description: "Total number of words spoken during this presentation.",
-                        destination: .fullPresentationTranscript(session)
+                        description: "Total number of words spoken during this presentation."
                     )
                     
                     SessionMetricCard(
@@ -116,7 +120,7 @@ struct SessionView: View {
                         .font(.title3Bold)
                     
                     if session.audioFileURL != nil {
-                        AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: topicSessions)
+                        AudioPlayback(audioPlayer: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: topicSessions)
                     }
                 }
                 

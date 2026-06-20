@@ -12,33 +12,35 @@ struct FeaturesIntroduction: View {
         VStack {
             Spacer()
             
-            Text("What can you do?")
+            Text("Wavrd works with Keynote")
                 .font(.largeTitleBold)
                 .foregroundStyle(Color.Text.onDefault)
                 .padding(.bottom, 8)
             
-            Text("SpeechCoach comes with three main tools\nto help you become a better speaker.")
+            Text("Practice in Keynote as usual. Wavrd automatically tracks your presentation and analyzes your speech")
                 .font(.bodyRegular)
                 .foregroundColor(.gray)
                 .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(.horizontal, 64)
             
             Spacer()
             
             HStack(spacing: 16) {
                 FeatureCard(
                     icon: Icon.mic,
-                    title: "Record",
-                    desc: "Record directly from your Mac and save your session."
+                    title: "Record Your Presentation",
+                    desc: "Present in Keynote while Wavrd records your speech in background"
                 )
                 FeatureCard(
                     icon: Icon.identifyDocument,
-                    title: "Filler Word Detection",
-                    desc: "Review your \"like\", \"uhm\", and other filler words."
+                    title: "Detect Filler Words",
+                    desc: "Review your \"eee\", \"umm\", \"aaa\", and other filler words"
                 )
                 FeatureCard(
-                    icon: Icon.scissorsDocumnet,
-                    title: "Chunking Practice",
-                    desc: "Practice section by section for best results."
+                    icon: Icon.slideKeynote,
+                    title: "Review and Practice Again",
+                    desc: "See which slides need improvement and practice specific sections"
                 )
             }
             .padding(.horizontal, 82)
@@ -48,7 +50,7 @@ struct FeaturesIntroduction: View {
             Button {
                 UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
             } label: {
-                Text("Get Started")
+                Text("Start Practicing")
                     .font(.bodySemibold)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -60,7 +62,7 @@ struct FeaturesIntroduction: View {
             }
             .buttonStyle(.plain)
             .frame(width: 140)
-            .padding(.bottom, 72)
+            .padding(.bottom, 32)
         }
     }
 }
