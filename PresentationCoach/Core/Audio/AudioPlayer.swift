@@ -15,6 +15,28 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var displayTimer: Timer?
 
+    // MARK: - Lifecycle
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleOtherPlayerDidStart(_:)),
+            name: NSNotification.Name("AudioPlayerDidStartPlaying"),
+            object: nil
+        )
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func handleOtherPlayerDidStart(_ notification: Notification) {
+        if let sender = notification.object as? AudioPlayer, sender !== self {
+            pause()
+        }
+    }
+
     // MARK: - Public API
 
     func load(url: URL) {
@@ -37,18 +59,26 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     func playPause() {
         guard let player else { return }
         if player.isPlaying {
-            player.pause()
-            isPlaying = false
-            stopTimer()
+            pause()
         } else {
             // Restart from beginning if already at the end
             if currentTime >= duration - 0.1 {
                 player.currentTime = 0
                 currentTime = 0
             }
+            NotificationCenter.default.post(name: NSNotification.Name("AudioPlayerDidStartPlaying"), object: self)
             player.play()
             isPlaying = true
             startTimer()
+        }
+    }
+
+    func pause() {
+        guard let player else { return }
+        if isPlaying {
+            player.pause()
+            isPlaying = false
+            stopTimer()
         }
     }
 
