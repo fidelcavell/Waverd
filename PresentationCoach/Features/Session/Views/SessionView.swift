@@ -48,6 +48,11 @@ struct SessionView: View {
                     Spacer()
                     
                     Button {
+                        if audioPlayer.isPlaying {
+                            audioPlayer.playPause()
+                        }
+                        audioPlayer.seek(to: 0)
+                        
                         router.path.append(AppRoute.fullPresentationTranscript(session))
                     } label: {
                         Text("View Full Transcript")
@@ -63,6 +68,11 @@ struct SessionView: View {
                     .buttonStyle(.plain)
                     
                     Button {
+                        if audioPlayer.isPlaying {
+                            audioPlayer.playPause()
+                        }
+                        audioPlayer.seek(to: 0)
+                        
                         if let presentation = session.presentation {
                             recordingVM.configureForPractice(
                                 presentationID: presentation.id,
