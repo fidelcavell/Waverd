@@ -29,7 +29,7 @@ struct BottomTranscript: View {
                 MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlayback(audioPlayer: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+            AudioPlayback(audioPlayer: audioPlayer, highlightedSegments: session.highlightedSegments, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
             
             if hasPracticeButton {
                 Button {

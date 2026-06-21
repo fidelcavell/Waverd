@@ -9,8 +9,8 @@ import SwiftUI
 
 /// A segmented presentation timeline scrubber that sizes segments based on slide timestamps and displays filler word events.
 struct AudioTrack: View {
-    /// Array of filler word events decoded from your session data model.
-    let fillerEvents: [FillerEvent]
+    /// Array of highlighted segments decoded from your session data model.
+    let highlightedSegments: [HighlightedSegment]
     
     /// Toggled true if actively recording audio (maintains dual-purpose compliance).
     var isActive: Bool = false
@@ -96,14 +96,16 @@ struct AudioTrack: View {
                     
                     // MARK: - Layer 3: Red Indicator Marks for Filler Words
                     if interactive {
-                        ForEach(fillerEvents) { event in
-                            let progressX = CGFloat(event.start / durationMax)
-                            let mappedX = progressX * width
-                            
-                            RoundedRectangle(cornerRadius: 1.5)
-                                .fill(Color.red)
-                                .frame(width: tickWidth, height: tickHeight)
-                                .position(x: mappedX, y: height / 2)
+                        ForEach(Array(highlightedSegments.enumerated()), id: \.offset) { index, segment in
+                            if segment.isFiller, let start = segment.start {
+                                let progressX = CGFloat(start / durationMax)
+                                let mappedX = progressX * width
+                                
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .fill(Color.red)
+                                    .frame(width: tickWidth, height: tickHeight)
+                                    .position(x: mappedX, y: height / 2)
+                            }
                         }
                     }
                     
@@ -187,10 +189,10 @@ private extension CGFloat {
 // MARK: - Complete Canvas Xcode Previews
 #Preview("Proportional Timeline Layout") {
     AudioTrack(
-        fillerEvents: [
-            FillerEvent(start: 5.0, end: 5.5, type: .pause, confidence: 0.95),
-            FillerEvent(start: 25.0, end: 26.0, type: .shortSilence, confidence: 0.88),
-            FillerEvent(start: 75.0, end: 76.5, type: .pause, confidence: 0.74)
+        highlightedSegments: [
+            HighlightedSegment(word: "um", isFiller: true, start: 5.0, end: 5.5),
+            HighlightedSegment(word: "ah", isFiller: true, start: 25.0, end: 26.0),
+            HighlightedSegment(word: "like", isFiller: true, start: 75.0, end: 76.5)
         ],
         currentTime: 35,
         duration: 100, // Total presentation duration (10s + 30s + 60s)

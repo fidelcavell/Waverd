@@ -9,7 +9,7 @@ import SwiftUI
 
 struct AudioPlayback: View {
     let audioPlayer: AudioPlayer
-    let fillerEvents: [FillerEvent]
+    let highlightedSegments: [HighlightedSegment]
     let slideAttempts: [SlideAttempt]
     
     var body: some View {
@@ -27,7 +27,7 @@ struct AudioPlayback: View {
             
             // Audio wave indicator
             AudioTrack(
-                fillerEvents: fillerEvents,
+                highlightedSegments: highlightedSegments,
                 currentTime: audioPlayer.currentTime,
                 duration: audioPlayer.duration,
                 onSeek: { audioPlayer.seek(to: $0) },
@@ -51,7 +51,7 @@ struct AudioPlayback: View {
 #Preview {
     AudioPlayback(
         audioPlayer: AudioPlayer(),
-        fillerEvents: [],
+        highlightedSegments: [],
         slideAttempts: []
     )
     .padding()
