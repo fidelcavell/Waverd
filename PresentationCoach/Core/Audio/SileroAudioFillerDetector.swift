@@ -2,6 +2,13 @@ import AVFoundation
 import CoreML
 import Foundation
 
+protocol AudioFillerDetecting: AnyObject {
+    func start()
+    func process(_ event: AudioBufferEvent)
+    func stop() -> [FillerEvent]
+    func reset()
+}
+
 final class SileroAudioFillerDetector: AudioFillerDetecting {
     private let processingQueue = DispatchQueue(label: "PresentationCoach.SileroAudioFillerDetector", qos: .userInitiated)
 
