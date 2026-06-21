@@ -13,7 +13,7 @@ final class SileroAudioFillerDetector: AudioFillerDetecting {
     private let processingQueue = DispatchQueue(label: "PresentationCoach.SileroAudioFillerDetector", qos: .userInitiated)
 
     // Silero model and states
-    private static var sharedModel: MLModel?
+    static var sharedModel: MLModel?
     private var hiddenState: MLMultiArray?
     private var cellState: MLMultiArray?
 

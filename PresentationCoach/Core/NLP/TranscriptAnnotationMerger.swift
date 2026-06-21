@@ -56,7 +56,8 @@ struct TranscriptAnnotationMerger {
     func merge(
         textResult: FillerResult,
         wordSegments: [WordSegment],
-        audioEvents: [FillerEvent]
+        audioEvents: [FillerEvent],
+        secondPass: SecondPassResult = .empty
     ) -> [HighlightedSegment] {
         print("DEBUG TranscriptAnnotationMerger: Merging \(textResult.highlighted.count) words, \(wordSegments.count) whisper segments, \(audioEvents.count) audio events.")
         let words = textResult.highlighted.map {
@@ -102,8 +103,8 @@ struct TranscriptAnnotationMerger {
             // ── Gap-Based Swallowed Filler Detection ─────────────────────────
             if i > 0 {
                 let prevWord = alignedWords[i - 1]
-                let prevEnd = prevWord.end
-                let gap = word.start - prevEnd
+                let prevEnd  = prevWord.end
+                let gap      = word.start - prevEnd
 
                 // Suppress if the previous word is a hesitation filler, a stretch,
                 // or already a [filler] token. Real-word fillers ("tuh", "kan") are
@@ -113,23 +114,45 @@ struct TranscriptAnnotationMerger {
                     || (prevWord.segment.isFiller && prevWord.segment.word.hasSuffix("..."))
                     || (prevWord.segment.isFiller && isHesitationFiller(prevWord.segment.word))
 
-                if gap > 0.4
-                    && !prevBlocksGapFiller
-                    && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents)
-                    && !wouldCreateConsecutiveFiller(merged: merged)
-                {
-                    let pauseInGap = audioEvents
-                        .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
-                        .max(by: { $0.end < $1.end })
-                    let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                if gap > 0.4 && !prevBlocksGapFiller && !wouldCreateConsecutiveFiller(merged: merged) {
 
-                    let separatorCount = audioEvents.filter {
-                        $0.type == .shortSilence &&
-                        $0.start >= postPauseStart &&
-                        $0.end <= word.start
-                    }.count
-                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-pause start: \(String(format: "%.2f", postPauseStart))s, separators: \(separatorCount))")
-                    merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
+                    // ── Second-pass VAD decision ─────────────────────────────
+                    let hasConfirmed = secondPass.confirmedFillers.contains {
+                        $0.start < word.start && $0.end > prevEnd
+                    }
+                    let wasAnalyzed = secondPass.analyzedRanges.contains {
+                        $0.start < word.start && $0.end > prevEnd
+                    }
+
+                    if hasConfirmed {
+                        // Second-pass VAD found non-lexical audio in this gap → inject.
+                        // We still honour any pause event inside the gap to push the
+                        // filler token to the right start position.
+                        let pauseInGap = audioEvents
+                            .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
+                            .max(by: { $0.end < $1.end })
+                        let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                        print("DEBUG TranscriptAnnotationMerger: ✅ 2nd-pass confirmed filler in gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s")
+                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
+
+                    } else if !wasAnalyzed
+                        && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents)
+                    {
+                        // No second-pass data for this gap → fall back to timing heuristic.
+                        let pauseInGap = audioEvents
+                            .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
+                            .max(by: { $0.end < $1.end })
+                        let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                        let separatorCount = audioEvents.filter {
+                            $0.type == .shortSilence && $0.start >= postPauseStart && $0.end <= word.start
+                        }.count
+                        print("DEBUG TranscriptAnnotationMerger: Heuristic filler in gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s (no 2nd-pass data, separators: \(separatorCount))")
+                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
+
+                    } else if wasAnalyzed && !hasConfirmed {
+                        // Second-pass analysed and REJECTED this gap → suppress heuristic.
+                        print("DEBUG TranscriptAnnotationMerger: ❌ 2nd-pass rejected gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s — no filler injected.")
+                    }
                 }
             }
 

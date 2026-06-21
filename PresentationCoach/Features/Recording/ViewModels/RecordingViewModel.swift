@@ -47,6 +47,7 @@ final class RecordingViewModel: ObservableObject {
     private let textFillerDetector = FillerWordDetector()
     private let transcriptAnnotationMerger = TranscriptAnnotationMerger()
     private let audioFillerDetector: AudioFillerDetecting = SileroAudioFillerDetector()
+    private let gapFillerConfirmer = GapFillerConfirmer()
     private let keynoteMonitor = KeynoteSlideMonitor()
     
     // Retained after stopRecording so the master session's segments are
@@ -720,7 +721,21 @@ final class RecordingViewModel: ObservableObject {
             fillerEvents: detectedFillerEvents
         )
         refreshNLP(with: detectedFillerEvents)
-        
+
+        // ── Second-pass gap confirmation ───────────────────────────────────
+        // Re-runs Silero VAD on the actual audio for each suspicious gap to
+        // distinguish genuine hesitation sounds from natural breath pauses.
+        let secondPassResult: SecondPassResult
+        if let audioURL = recordingURL {
+            secondPassResult = await gapFillerConfirmer.run(
+                audioURL: audioURL,
+                wordSegments: wordSegments,
+                existingFillerEvents: detectedFillerEvents
+            )
+        } else {
+            secondPassResult = .empty
+        }
+
         let finishedTranscript = transcript
         let finishedAnalysis = analysis
         let finishedDuration = elapsedTime
@@ -730,7 +745,8 @@ final class RecordingViewModel: ObservableObject {
             transcriptAnnotationMerger.merge(
                 textResult: $0,
                 wordSegments: wordSegments,
-                audioEvents: detectedFillerEvents
+                audioEvents: detectedFillerEvents,
+                secondPass: secondPassResult
             )
         } ?? []
         let injectedFillerCount = masterSegments.filter { $0.word == "[filler]" }.count
