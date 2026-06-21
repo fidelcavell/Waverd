@@ -153,11 +153,11 @@ struct FullPresentationProgressView: View {
                     .padding(.bottom, 32)
     
                 ProgressGraph(parentSession: masterSession)
-                    .padding(.bottom, 52)
+                    .padding(.bottom, 32)
                 
                 if !slideDetails.isEmpty {
                     DetailPerSection(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
-                        .padding(.bottom, 40)
+                        .padding(.bottom, 32)
                 }
             }
             .padding(.top, 40)
@@ -305,16 +305,44 @@ private struct OverviewCard: View {
 }
 
 private struct DetailPerSection: View {
-    // [TEMPORARY]
     let parentSession: PresentationSession
-    
     let slides: [SlideSectionData]
     let masterTitle: String
+
+    @EnvironmentObject var router: Router
+    @EnvironmentObject var recordingVM: RecordingViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("Details per Section")
-                .font(.titleBold)
+            
+            // MARK: - Header & Practice Full Presentation Button
+            HStack {
+                Text("Details per Section")
+                    .font(.titleBold)
+                
+                Spacer()
+                
+                Button {
+                    recordingVM.configureForPractice(
+                        presentationID: parentSession.id,
+                        slide: nil,
+                        keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath,
+                        firstSlide: parentSession.firstSlide,
+                        lastSlide: parentSession.lastSlide
+                    )
+                    router.path.append(RecordingRoute.active)
+                } label: {
+                    Text("Practice Full Presentation")
+                        .font(.bodyMedium)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color.Brand.primary)
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(recordingVM.isBackgroundProcessing)
+            }
             
             VStack(spacing: 24) {
                 ForEach(slides) { slide in
@@ -325,10 +353,9 @@ private struct DetailPerSection: View {
         .floatingCard(padding: 32)
     }
 }
+
 private struct SlideDetailCard: View {
-    // [TEMPORARY]
     let parentSession: PresentationSession
-    
     let slide: SlideSectionData
     let masterTitle: String
     @EnvironmentObject var router: Router
@@ -375,83 +402,68 @@ private struct SlideDetailCard: View {
                     HStack {
                         Text("Slide \(slide.slideNumber)")
                             .font(.titleRegular)
-                            .padding(.trailing, 16)
+                            .padding(.trailing, 8)
                         
                         // Status Badge
                         HStack (spacing: 4) {
                             Image(systemName: slide.status == .needPractice ? Icon.info : Icon.checkmark)
-                                .font(.bodyMedium)
+                                .font(.caption)
                             
                             Text(slide.status == .needPractice ? "Need Practice" : "Doing Good")
-                                .font(.bodyMedium)
+                                .font(.caption.weight(.medium))
                         }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(slide.status == .needPractice ? Color.red.opacity(0.1) : Color.green.opacity(0.1))
-                            .foregroundColor(slide.status == .needPractice ? .red : .green)
-                            .cornerRadius(Radius.smallCornerSize)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(slide.status == .needPractice ? Color.red.opacity(0.1) : Color.green.opacity(0.1))
+                        .foregroundColor(slide.status == .needPractice ? .red : .green)
+                        .cornerRadius(Radius.smallCornerSize)
                         
                         Spacer()
                         
                         NavigationLink(value: AppRoute.specificPresentationProgress(masterTitle, slide, parentSession)) {
                             Text("View Detail")
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.gray.opacity(0.1))
-                                .cornerRadius(Radius.mediumCornerSize)
+                                .font(.bodyMedium)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .background(Color(NSColor.controlBackgroundColor))
+                                .overlay(
+                                    Capsule().stroke(Color.gray.opacity(0.2), lineWidth: 1)
+                                )
+                                .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
-
                     }
                     
-                    HStack(spacing: 40) {
-                        // Practice Sessions
-                        VStack(alignment: .leading) {
-                            Text("\(slide.practiceCount) x")
-                                .font(.titleBold)
-                            Text("practice session")
-                                .font(.title3Regular)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        Divider().frame(height: 52)
-                        
-                        // Fillers State
-                        VStack(alignment: .leading) {
-                            if let initial = slide.initialFillers {
-                                Text("\(initial) → \(slide.latestFillers)")
-                                    .font(.titleBold)
-                                    .foregroundColor(slide.latestFillers > initial ? .red : .green)
-                            } else {
-                                Text("\(slide.latestFillers)")
-                                    .font(.titleBold)
-                                    .foregroundColor(.red)
-                            }
-                            Text("fillers")
-                                .font(.title3Regular)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        Divider().frame(height: 52)
-                        
-                        // Progress State
-                        VStack(alignment: .leading) {
+                    // MARK: - Updated 2-Column Stats Block
+                    HStack(spacing: 32) {
+                        // 1. Progress State (Moved to the left)
+                        VStack(alignment: .leading, spacing: 4) {
                             if let progress = slide.progressPercentage {
                                 Text("\(progress > 0 ? "↑" : "↓") \(abs(progress))%")
                                     .font(.titleSemibold)
                                     .foregroundColor(progress > 0 ? .green : .red)
-                                Text("progress")
-                                    .font(.title3Regular).foregroundColor(.secondary)
                             } else {
                                 Text("No data")
-                                    .font(.title)
+                                    .font(.titleSemibold)
                                     .foregroundColor(.secondary)
-                                Text("progress")
-                                    .font(.title3Regular).foregroundColor(.secondary)
                             }
+                            Text("Progress")
+                                .font(.bodyRegular)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        Divider().frame(height: 40)
+                        
+                        // 2. Practice Sessions
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(slide.practiceCount) x")
+                                .font(.titleSemibold)
+                            Text(slide.practiceCount > 1 ? "Practice sessions" : "Practice session")
+                                .font(.bodyRegular)
+                                .foregroundColor(.secondary)
                         }
                     }
-                    .padding(.top, 16)
+                    .padding(.top, 4)
                 }
             }
             
@@ -472,11 +484,12 @@ private struct SlideDetailCard: View {
                     router.path.append(RecordingRoute.active)
                 } label: {
                     Text("Practice this Slide")
+                        .font(.bodyMedium)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(Color.Brand.primary)
                         .foregroundColor(.white)
-                        .cornerRadius(Radius.mediumCornerSize)
+                        .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(recordingVM.isBackgroundProcessing)

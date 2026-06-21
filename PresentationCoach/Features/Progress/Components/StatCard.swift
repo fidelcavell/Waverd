@@ -32,8 +32,7 @@ struct StatCard: View {
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 16)
-        .padding(.horizontal, 24)
+        .padding(32)
         .floatingCard(padding: 0)
     }
 }

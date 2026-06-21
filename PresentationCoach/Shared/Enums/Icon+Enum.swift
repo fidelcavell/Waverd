@@ -69,4 +69,6 @@ enum Icon {
     static let emptyFolder = "folder.badge.questionmark"
     
     static let arrowUpright = "arrow.up.right"
+    
+    static let fullDocument = "document.on.document"
 }

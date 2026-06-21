@@ -8,9 +8,11 @@
 import SwiftData
 import SwiftUI
 
+// MARK: - Updated Data Model
 struct ExtendedPracticeSession: Identifiable, Hashable {
     let id: UUID
     let date: Date
+    let totalWords: Int
     let totalFillers: Int
     let durationInMinutes: Int
     let sectionType: String
@@ -51,6 +53,7 @@ struct PracticeHistoryView: View {
             ExtendedPracticeSession(
                 id: $0.id,
                 date: $0.date,
+                totalWords: $0.totalWords,
                 totalFillers: $0.fillerCount,
                 durationInMinutes: Int(max(1, $0.duration / 60)),
                 sectionType: "Full Presentation"
@@ -61,12 +64,14 @@ struct PracticeHistoryView: View {
             ExtendedPracticeSession(
                 id: $0.id,
                 date: $0.date,
+                totalWords: $0.totalWords, //
                 totalFillers: $0.fillerCount,
                 durationInMinutes: Int(max(1, $0.duration / 60)),
                 sectionType: "Slide \($0.slideNumber)"
             )
         }
         
+        // Sorted Newest -> Oldest
         return (fulls + slides).sorted { $0.date > $1.date }
     }
     
@@ -117,9 +122,16 @@ struct PracticeHistoryView: View {
         filteredSessions.filter { $0.date.formatted(.dateTime.day().month()) == date }
     }
     
-    private func firstFillers(for session: ExtendedPracticeSession) -> Int {
+    private func previousFillers(for session: ExtendedPracticeSession) -> Int? {
         let allOfSameType = rawSessions.filter { $0.sectionType == session.sectionType }
-        return allOfSameType.last?.totalFillers ?? 0
+        
+        if let index = allOfSameType.firstIndex(where: { $0.id == session.id }) {
+            // Because it is sorted Newest -> Oldest, the chronologically PREVIOUS session is at index + 1
+            if index + 1 < allOfSameType.count {
+                return allOfSameType[index + 1].totalFillers
+            }
+        }
+        return nil
     }
     
     var body: some View {
@@ -194,11 +206,11 @@ struct PracticeHistoryView: View {
                                 // Rows
                                 VStack(spacing: 16) {
                                     ForEach(dateSessions) { session in
-                                        let firstFillersVal = firstFillers(for: session)
+                                        let prevFillersVal = previousFillers(for: session)
+                                        
                                         HistoryRowCard(
                                             session: session,
-                                            firstSessionFillers: firstFillersVal,
-                                            isFirstSession: session.id == rawSessions.filter { $0.sectionType == session.sectionType }.last?.id,
+                                            previousFillers: prevFillersVal,
                                             onTap: {
                                                 if session.sectionType == "Full Presentation" {
                                                     if let attempt = fullAttempts.first(where: { $0.id == session.id }) {
@@ -236,115 +248,5 @@ struct PracticeHistoryView: View {
                 selectedSection = "All Sections"
             }
         }
-    }
-}
-
-// MARK: - Responsive Real Data Row Component
-private struct HistoryRowCard: View {
-    let session: ExtendedPracticeSession
-    let firstSessionFillers: Int
-    let isFirstSession: Bool
-    var onTap: () -> Void
-    
-    var body: some View {
-        HStack(spacing: 0) {
-            
-            // Icon Background
-            RoundedRectangle(cornerRadius: Radius.smallCornerSize)
-                .fill(Color.Brand.tertiary)
-                .frame(width: 48, height: 48)
-                .overlay(
-                    Image(systemName: session.sectionType == "Full Presentation" ? Icon.document : "square")
-                        .foregroundColor(Color.Brand.primary)
-                        .font(.titleRegular)
-                )
-                .layoutPriority(1)
-            
-            Spacer(minLength: 12)
-            
-            // Title & Time
-            VStack(alignment: .leading, spacing: 8) {
-                Text(session.sectionType)
-                    .font(.title2Semibold)
-                    .lineLimit(1)
-                
-                Text(session.date.formatted(date: .omitted, time: .shortened))
-                    .font(.title2)
-                    .foregroundColor(.secondary)
-            }
-            .frame(minWidth: 80, maxWidth: 160, alignment: .leading)
-            
-            Spacer(minLength: 12)
-            
-            Divider().frame(height: 48)
-            
-            Spacer(minLength: 12)
-            
-            // Fillers Stat
-            VStack(alignment: .center, spacing: 4) {
-                Text("\(session.totalFillers)")
-                    .font(.titleSemibold)
-                Text("Filler")
-                    .font(.title3Regular)
-                    .foregroundColor(.secondary)
-            }
-            .frame(minWidth: 45, maxWidth: 70)
-            
-            Spacer(minLength: 12)
-            
-            Divider().frame(height: 48)
-            
-            Spacer(minLength: 12)
-            
-            // Comparison Stat
-            VStack(alignment: .center, spacing: 4) {
-                HStack(spacing: 4) {
-                    if isFirstSession {
-                        Image(systemName: Icon.min).foregroundColor(.secondary)
-                    } else if session.totalFillers > firstSessionFillers {
-                        Image(systemName: Icon.arrowUp).foregroundColor(.red)
-                    } else if session.totalFillers < firstSessionFillers {
-                        Image(systemName: Icon.arrowDown).foregroundColor(.green)
-                    } else {
-                        Image(systemName: Icon.min).foregroundColor(.secondary)
-                    }
-                    
-                    let percentage: Int = {
-                        if firstSessionFillers > 0 {
-                            let diff = firstSessionFillers - session.totalFillers
-                            return Int((Double(diff) / Double(firstSessionFillers)) * 100)
-                        } else if firstSessionFillers == 0 && session.totalFillers > 0 {
-                            return -100
-                        }
-                        return 0
-                    }()
-                    
-                    Text("\(abs(percentage))%")
-                        .font(.titleSemibold)
-                }
-                Text("Improved")
-                    .font(.title3Regular)
-                    .foregroundColor(.secondary)
-            }
-            .frame(minWidth: 65, maxWidth: 110)
-            
-            Spacer(minLength: 16)
-            
-            // Action Button
-            Button(action: onTap) {
-                Text("View Detail")
-                    .font(.bodyMedium)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Color.gray.opacity(0.1))
-                    .foregroundColor(.primary)
-                    .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .layoutPriority(1)
-        }
-        .padding(.horizontal, 20)
-        .frame(height: 100)
-        .floatingCard(padding: 0)
     }
 }
