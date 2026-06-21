@@ -36,7 +36,7 @@ enum Icon {
     
     static let play = "play.fill"
     
-    static let trash = "trash"
+    static let startOver = "arrow.uturn.left"
     
     static let save = "square.and.arrow.down"
     

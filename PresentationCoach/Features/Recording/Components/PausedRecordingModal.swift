@@ -3,11 +3,11 @@ import SwiftUI
 struct PausedRecordingModal: View {
     @ObservedObject var vm: RecordingViewModel
     @Binding var isShowingDeleteConfirmation: Bool
+    @Binding var isShowingSaveConfirmation: Bool
     
     let slideCoveredText: String
     let message: String
     let onResume: () -> Void
-    let onSaveAndFinish: () -> Void
     
     var body: some View {
         VStack(spacing: 20) {
@@ -16,12 +16,12 @@ struct PausedRecordingModal: View {
                 .foregroundStyle(Color.Brand.primary)
                 .frame(width: 74, height: 74)
                 .background(Color.Brand.tertiary, in: RoundedRectangle(cornerRadius: Radius.mediumCornerSize))
-
+            
             VStack(spacing: 6) {
                 Text("Recording Paused")
                     .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(Color.Text.onDefault)
-
+                
                 Text(message)
                     .font(.bodyRegular)
                     .foregroundStyle(.secondary)
@@ -29,12 +29,12 @@ struct PausedRecordingModal: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 316)
             }
-
+            
             HStack(spacing: 14) {
                 PausedMetricCard(title: "Time Recorded", value: compactTimeText(vm.elapsedTime))
                 PausedMetricCard(title: "Slide Covered", value: slideCoveredText)
             }
-
+            
             Button {
                 onResume()
             } label: {
@@ -48,24 +48,24 @@ struct PausedRecordingModal: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 2)
-
+            
             HStack(spacing: 12) {
                 ModalActionButton(
-                    title: "Delete Recording",
-                    icon: Icon.trash,
+                    title: "Start Over",
+                    icon: Icon.startOver,
                     foreground: Color.Feedback.onDanger,
                     background: Color.Feedback.onDanger.opacity(0.18)
                 ) {
                     isShowingDeleteConfirmation = true
                 }
-
+                
                 ModalActionButton(
-                    title: "Save & Finish",
+                    title: "Save and Analyze",
                     icon: Icon.save,
                     foreground: Color.Text.onDefault,
                     background: Color(.controlBackgroundColor)
                 ) {
-                    onSaveAndFinish()
+                    isShowingSaveConfirmation = true
                 }
             }
         }
@@ -75,7 +75,7 @@ struct PausedRecordingModal: View {
         .background(Color.Surface.background, in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
         .shadow(color: .black.opacity(0.18), radius: 28, y: 14)
     }
-
+    
     private func compactTimeText(_ time: TimeInterval) -> String {
         let totalSeconds = Int(time)
         let minutes = totalSeconds / 60
@@ -87,13 +87,13 @@ struct PausedRecordingModal: View {
 private struct PausedMetricCard: View {
     let title: String
     let value: String
-
+    
     var body: some View {
         VStack(spacing: 6) {
             Text(title)
                 .font(.bodyRegular)
                 .foregroundStyle(.secondary)
-
+            
             Text(value)
                 .font(.title3Semibold)
                 .foregroundStyle(Color.Text.onDefault)
@@ -110,7 +110,7 @@ private struct ModalActionButton: View {
     let foreground: Color
     let background: Color
     let action: () -> Void
-
+    
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: icon)
