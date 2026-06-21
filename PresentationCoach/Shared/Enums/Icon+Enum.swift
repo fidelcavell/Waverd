@@ -40,8 +40,6 @@ enum Icon {
     
     static let save = "square.and.arrow.down"
     
-    static let refresh = "arrow.triangle.2.circlepath"
-    
     static let checkmarkCircle = "checkmark.circle.fill"
     
     static let identifyDocument = "text.page.badge.magnifyingglass"
@@ -69,4 +67,6 @@ enum Icon {
     static let folder = "folder"
     
     static let emptyFolder = "folder.badge.questionmark"
+    
+    static let arrowUpright = "arrow.up.right"
 }
