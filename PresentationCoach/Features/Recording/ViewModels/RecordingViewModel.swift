@@ -85,7 +85,11 @@ final class RecordingViewModel: ObservableObject {
     
     @Published var activePresentationID: UUID? = nil
     var keynotePath: String? = nil
-    
+
+    /// Filler events collected from segments that ended via pauseRecording().
+    /// These are merged with the final segment's events in stopRecordingInternal().
+    private var pausedFillerEvents: [FillerEvent] = []
+
     init() {
         whisperRecognizer.$latestError
             .compactMap { $0 }
@@ -525,7 +529,8 @@ final class RecordingViewModel: ObservableObject {
         elapsedTimer = nil
         elapsedTimeAtPause = elapsedTime   // accumulate across segments
         audioEngine.pauseCapture()
-        audioFillerDetector.stop()
+        let segmentFillerEvents = audioFillerDetector.stop()
+        pausedFillerEvents.append(contentsOf: segmentFillerEvents)
         keynoteMonitor.reset()
         
         if let path = activeKeynoteFilePath {
@@ -571,6 +576,7 @@ final class RecordingViewModel: ObservableObject {
             }
             self.pendingAudioURL = nil
             self.audioFillerDetector.reset()
+            self.pausedFillerEvents.removeAll()
             self.resetSessionState()
         }
     }
@@ -700,7 +706,11 @@ final class RecordingViewModel: ObservableObject {
         
         pendingAudioURL = nil
         await whisperRecognizer.stop()
-        let detectedFillerEvents = audioFillerDetector.stop()
+        let lastSegmentFillerEvents = audioFillerDetector.stop()
+        // Merge events from all pause segments with the final segment
+        let detectedFillerEvents = (pausedFillerEvents + lastSegmentFillerEvents)
+            .sorted { $0.start < $1.start }
+        pausedFillerEvents.removeAll()
         
         transcript = whisperRecognizer.transcript
         wordSegments = whisperRecognizer.wordSegments
@@ -1048,6 +1058,7 @@ final class RecordingViewModel: ObservableObject {
         // setPresentationTitle(), so resetting here would wipe the user's input.
         // Title is reset explicitly in stopRecording() once finishedTitle is captured.
         audioFillerDetector.reset()
+        pausedFillerEvents.removeAll()
         whisperRecognizer.reset()
     }
     
