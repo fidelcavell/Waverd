@@ -16,7 +16,7 @@ enum Icon {
     
     static let progressArrow = "arrow.right"
     
-    static let mic = "mic"
+    static let mic = "mic.fill"
     
     static let info = "info.circle"
     
