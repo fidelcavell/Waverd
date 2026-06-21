@@ -141,6 +141,7 @@ final class RecordingViewModel: ObservableObject {
         self.expectedFirstSlide = nil
         self.expectedLastSlide = nil
         self.keynotePath = nil
+        self.activeKeynoteFilePath = nil
         self.activePresentationID = UUID() // Generate immediately so navigation works
     }
     
@@ -156,6 +157,7 @@ final class RecordingViewModel: ObservableObject {
         self.expectedFirstSlide = firstSlide
         self.expectedLastSlide = lastSlide
         self.keynotePath = keynotePath
+        self.activeKeynoteFilePath = keynotePath
     }
     
     
