@@ -210,10 +210,7 @@ struct FullPresentationProgressView: View {
                         }
                         .padding(.bottom, 40)
                         
-                        OverviewCard(sessions: currentSessions)
-                            .padding(.bottom, 32)
-            
-                        ProgressGraph(parentSession: masterSession)
+                        OverviewCard(parentSession: masterSession, sessions: currentSessions)
                             .padding(.bottom, 32)
                         
                         if !slideDetails.isEmpty {
@@ -411,6 +408,7 @@ struct FullPresentationProgressView: View {
 }
 
 private struct OverviewCard: View {
+    let parentSession: PresentationSession
     let sessions: [PracticeSession]
     
     var totalTime: Int {
@@ -467,8 +465,12 @@ private struct OverviewCard: View {
             }
 
             // Card 3 & 4 — unchanged
-            StatCard(title: "Practice Sessions", primaryValue: "\(sessions.count)")
             StatCard(title: "Total Practice Duration", primaryValue: "\(totalTime) min")
+            StatCard(
+                title: "Practice Sessions",
+                primaryValue: "\(sessions.count)",
+                destinationRoute: .practiceHistory(parentSession, nil)
+            )
         }
     }
 }

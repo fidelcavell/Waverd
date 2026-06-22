@@ -99,18 +99,8 @@ struct SpecificPresentationProgressView: View {
                 .padding(.bottom, 40)
                 
                 // MARK: - LEVEL 1: Overview Cards
-                SpecificOverviewCard(slide: slide)
+                SpecificOverviewCard(parentSession: parentSession, slide: slide)
                     .padding(.bottom, 32)
-                
-                // MARK: - LEVEL 2: Graph
-                ProgressGraph(
-                    parentSession: parentSession,
-                    title: "Progress Practice (Slide \(slide.slideNumber))",
-                    showFullPresentation: false,
-                    filterBySlideNumber: slide.slideNumber,
-                    showViewAllButton : false
-                )
-                .padding(.bottom, 32)
                 
                 // MARK: - LEVEL 3: History List (NEW)
                 if !slideSessions.isEmpty {
@@ -167,6 +157,7 @@ struct SpecificPresentationProgressView: View {
 
 // MARK: - Specific Overview Card
 private struct SpecificOverviewCard: View {
+    let parentSession: PresentationSession
     let slide: SlideSectionData
     
     var totalTime: Int {
@@ -197,12 +188,16 @@ private struct SpecificOverviewCard: View {
             } else {
                 StatCard(title: "Total Filler", primaryValue: "\(slide.latestFillers)")
             }
-            
-            // Card 3: Practice Sessions
-            StatCard(title: "Practice Sessions", primaryValue: "\(slide.practiceCount)")
 
-            // Card 4: Total Time
+            // Card 3: Total Time
             StatCard(title: "Total Practice Duration", primaryValue: "\(totalTime) min")
+            
+            // Card 4: Practice Sessions
+            StatCard(
+                title: "Practice Sessions",
+                primaryValue: "\(slide.practiceCount)",
+//                destinationRoute: .practiceHistory(parentSession, "Slide \(slide.slideNumber)")
+            )
         }
     }
 }
