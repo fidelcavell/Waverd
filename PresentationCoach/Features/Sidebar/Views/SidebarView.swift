@@ -146,7 +146,10 @@ struct SidebarView: View {
                                 HomeView(recordingVM: recordingVM)
                             case .presentation(let id):
                                 if let masterSession = masterSessions.first(where: { $0.id == id }) {
-                                    FullPresentationProgressView(masterSession: masterSession)
+                                    FullPresentationProgressView(
+                                        masterSession: masterSession,
+                                        showModalOnAppear: router.showPerformanceModalOnNextPresentation
+                                    )
                                 } else {
                                     Text("Presentation not found")
                                         .foregroundColor(.secondary)

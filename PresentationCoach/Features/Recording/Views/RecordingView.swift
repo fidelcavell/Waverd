@@ -91,6 +91,18 @@ struct RecordingView: View {
                 SaveConfirmationModal(
                     onSave: {
                         isShowingSaveConfirmation = false
+                        
+                        // DEBUG: trace premature-finish condition
+                        print("[RecordingView] onSave tapped")
+                        print("[RecordingView] isSlideRecording = \(isSlideRecording)")
+                        print("[RecordingView] vm.expectedLastSlide = \(String(describing: vm.expectedLastSlide))")
+                        print("[RecordingView] vm.keynoteSlide = \(String(describing: vm.keynoteSlide))")
+                        print("[RecordingView] vm.expectedSlide = \(String(describing: vm.expectedSlide))")
+                        let willShowAlert = !isSlideRecording
+                            && vm.expectedLastSlide != nil
+                            && (vm.keynoteSlide ?? 0) < (vm.expectedLastSlide ?? 0)
+                        print("[RecordingView] willShowEarlyFinishAlert = \(willShowAlert)")
+                        
                         if !isSlideRecording, let expected = vm.expectedLastSlide, (vm.keynoteSlide ?? 0) < expected {
                             isShowingPrematureFinishAlert = true
                         } else {
@@ -305,6 +317,9 @@ struct RecordingView: View {
         vm.processInBackground(modelContainer: container)
         
         if let presentationID = vm.activePresentationID {
+            // Only show the performance modal for per-slide practice sessions
+            router.lastPracticedSlideNumber = vm.expectedSlide
+            router.showPerformanceModalOnNextPresentation = (vm.expectedSlide != nil)
             router.sidebarSelection = .presentation(presentationID)
         } else {
             router.sidebarSelection = .home

@@ -36,6 +36,10 @@ struct SlideSectionData: Identifiable, Hashable {
 struct FullPresentationProgressView: View {
     let masterSession: PresentationSession
     
+    /// Set to true when navigated to immediately after finishing a recording,
+    /// so the PerformanceStatus modal is shown on first appear.
+    var showModalOnAppear: Bool = false
+    
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var sidebarVM: SidebarViewModel
     @EnvironmentObject var router: Router
@@ -44,25 +48,80 @@ struct FullPresentationProgressView: View {
     @State private var presentationToDelete: PresentationSession?
     @State private var presentationToRename: PresentationSession?
     @State private var newPresentationName: String = ""
+    @State private var isShowingPerformanceModal = false
+    
+    /// Slide number captured from router when modal fires. Persists for the
+    /// lifetime of the modal so callbacks (View Detail, Continue) work correctly.
+    @State private var practicedSlideNumber: Int? = nil
+    
+    /// Set to a slide number to trigger a ScrollViewReader scroll, then
+    /// automatically opens RecordingView for that slide.
+    @State private var scrollToSlide: Int? = nil
+    
+    /// True when we want to show the modal but background processing hasn't
+    /// finished yet. Triggers the modal once isBackgroundProcessing goes false.
+    @State private var pendingModal = false
     
     @Query private var fullAttempts: [FullAttempt]
     @Query private var slideAttempts: [SlideAttempt]
     
-    init(masterSession: PresentationSession) {
+    init(masterSession: PresentationSession, showModalOnAppear: Bool = false) {
         self.masterSession = masterSession
+        self.showModalOnAppear = showModalOnAppear
         let masterID = masterSession.id
         self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
         self._slideAttempts = Query(filter: #Predicate<SlideAttempt> { $0.parentPresentation?.id == masterID }, sort: \SlideAttempt.date)
     }
     
     var currentSessions: [PracticeSession] {
-        let fullPractices = fullAttempts
+        fullAttempts
             .sorted { $0.date < $1.date }
             .map {
                 PracticeSession(date: $0.date, totalFillers: $0.fillerCount, durationInMinutes: Int(max(1, $0.duration / 60)))
             }
-        
-        return fullPractices
+    }
+    
+    // MARK: - Performance Modal Computed Props
+    
+    /// Compares the last two SlideAttempts for the practiced slide to determine
+    /// the correct performance kind. Falls back to firstAttempt when there is
+    /// only one recorded session for that slide.
+    var performanceKind: PerformanceKind {
+        guard let slideNum = practicedSlideNumber else {
+            return .keepGoing(fillers: 0)
+        }
+        let sessions = slideAttempts
+            .filter { $0.slideNumber == slideNum }
+            .sorted { $0.date < $1.date }
+        // First-ever attempt for this slide: show keepGoing with the current count
+        guard sessions.count >= 2,
+              let prev = sessions.dropLast().last,
+              let latest = sessions.last else {
+            return .keepGoing(fillers: sessions.last?.fillerCount ?? 0)
+        }
+        if latest.fillerCount < prev.fillerCount {
+            return .improved(fromFillers: prev.fillerCount, toFillers: latest.fillerCount)
+        } else if latest.fillerCount == prev.fillerCount {
+            return .keepGoing(fillers: latest.fillerCount)
+        } else {
+            return .decreased(fromFillers: prev.fillerCount, toFillers: latest.fillerCount)
+        }
+    }
+    
+    /// The most-recent SlideAttempt for the practiced slide — used by View Detail.
+    var latestSlideAttempt: SlideAttempt? {
+        guard let slideNum = practicedSlideNumber else { return nil }
+        return slideAttempts
+            .filter { $0.slideNumber == slideNum }
+            .sorted { $0.date < $1.date }
+            .last
+    }
+    
+    /// The slide number that follows the practiced slide, capped at lastSlide.
+    var nextSlideNumber: Int? {
+        guard let slideNum = practicedSlideNumber else { return nil }
+        let next = slideNum + 1
+        return next <= masterSession.lastSlide ? next : nil
     }
     
     var slideDetails: [SlideSectionData] {
@@ -113,57 +172,167 @@ struct FullPresentationProgressView: View {
     
     // MARK: - Body Content
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 16) {
-                    Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
-                        .font(.largeTitleBold)
-                    
-                    Spacer()
-                    
-                    HStack(spacing: 12) {
-                        Button {
-                            togglePin()
-                        } label: {
-                            Image(systemName: masterSession.isPinned ? "pin.slash" : "pin")
+        ZStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 16) {
+                            Text(masterSession.title.isEmpty ? "Presentation" : masterSession.title)
+                                .font(.largeTitleBold)
+                            
+                            Spacer()
+                            
+                            HStack(spacing: 12) {
+                                Button {
+                                    togglePin()
+                                } label: {
+                                    Image(systemName: masterSession.isPinned ? "pin.slash" : "pin")
+                                }
+                                .buttonStyle(.plain)
+                                
+                                Button {
+                                    prepareRename()
+                                } label: {
+                                    Image(systemName: "square.and.pencil")
+                                }
+                                .buttonStyle(.plain)
+                                
+                                Button {
+                                    prepareDelete()
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .foregroundStyle(.red)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .floatingCard(padding: 8)
+                            .background(Color(.controlBackgroundColor), in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .padding(.bottom, 40)
                         
-                        Button {
-                            prepareRename()
-                        } label: {
-                            Image(systemName: "square.and.pencil")
-                        }
-                        .buttonStyle(.plain)
+                        OverviewCard(sessions: currentSessions)
+                            .padding(.bottom, 32)
+            
+                        ProgressGraph(parentSession: masterSession)
+                            .padding(.bottom, 32)
                         
-                        Button {
-                            prepareDelete()
-                        } label: {
-                            Image(systemName: "trash")
-                                .foregroundStyle(.red)
+                        if !slideDetails.isEmpty {
+                            DetailPerSection(
+                                parentSession: masterSession,
+                                slides: slideDetails,
+                                masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title
+                            )
+                            .padding(.bottom, 32)
                         }
-                        .buttonStyle(.plain)
                     }
-                    .floatingCard(padding: 8)
-                    .background(Color(.controlBackgroundColor), in: Capsule())
+                    .padding(.top, 40)
+                    .padding(.horizontal, 24)
                 }
-                .padding(.bottom, 40)
-                
-                OverviewCard(sessions: currentSessions)
-                    .padding(.bottom, 32)
-    
-                ProgressGraph(parentSession: masterSession)
-                    .padding(.bottom, 32)
-                
-                if !slideDetails.isEmpty {
-                    DetailPerSection(parentSession: masterSession, slides: slideDetails, masterTitle: masterSession.title.isEmpty ? "Presentation" : masterSession.title)
-                        .padding(.bottom, 32)
+                .background(Color(NSColor.windowBackgroundColor))
+                .onChange(of: scrollToSlide) { _, target in
+                    guard let target else { return }
+                    withAnimation {
+                        proxy.scrollTo(target, anchor: .top)
+                    }
+                    // After scroll animation settles, open RecordingView for the next slide
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        recordingVM.configureForPractice(
+                            presentationID: masterSession.id,
+                            slide: target,
+                            keynotePath: masterSession.keynotePath.isEmpty ? nil : masterSession.keynotePath,
+                            firstSlide: masterSession.firstSlide,
+                            lastSlide: masterSession.lastSlide
+                        )
+                        router.path.append(RecordingRoute.active)
+                        scrollToSlide = nil
+                    }
                 }
             }
-            .padding(.top, 40)
-            .padding(.horizontal, 24)
+            
+            // MARK: - Performance Modal Overlay
+            if isShowingPerformanceModal {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isShowingPerformanceModal = false
+                        }
+                    }
+                
+                PerformanceStatus(
+                    kind: performanceKind,
+                    hasNextSlide: nextSlideNumber != nil,
+                    onViewDetail: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isShowingPerformanceModal = false
+                        }
+                        // Navigate to the SlideTranscriptView for the session just finished
+                        if let slideAttempt = latestSlideAttempt {
+                            router.navigate(to: .slideTranscript(masterSession, slideAttempt))
+                        }
+                    },
+                    onPracticeAgain: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isShowingPerformanceModal = false
+                        }
+                        // Practice the same slide again
+                        recordingVM.configureForPractice(
+                            presentationID: masterSession.id,
+                            slide: practicedSlideNumber,
+                            keynotePath: masterSession.keynotePath.isEmpty ? nil : masterSession.keynotePath,
+                            firstSlide: masterSession.firstSlide,
+                            lastSlide: masterSession.lastSlide
+                        )
+                        router.path.append(RecordingRoute.active)
+                    },
+                    onContinue: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isShowingPerformanceModal = false
+                        }
+                        // Scroll to the next slide card, then open RecordingView for it
+                        if let next = nextSlideNumber {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                scrollToSlide = next
+                            }
+                        }
+                    }
+                )
+                .transition(.scale(scale: 0.94).combined(with: .opacity))
+                .zIndex(1)
+            }
         }
-        .background(Color(NSColor.windowBackgroundColor))
+        .animation(.easeInOut(duration: 0.22), value: isShowingPerformanceModal)
+        .onAppear {
+            if showModalOnAppear {
+                // Capture the practiced slide number before resetting router flags
+                practicedSlideNumber = router.lastPracticedSlideNumber
+                router.showPerformanceModalOnNextPresentation = false
+                router.lastPracticedSlideNumber = nil
+                
+                if recordingVM.isBackgroundProcessing {
+                    // Processing still running — defer modal until it finishes
+                    pendingModal = true
+                } else {
+                    // Already done — show after a short settle delay
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            isShowingPerformanceModal = true
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: recordingVM.isBackgroundProcessing) { _, isProcessing in
+            guard !isProcessing, pendingModal else { return }
+            pendingModal = false
+            // Brief delay so SwiftData has time to propagate the new SlideAttempt
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    isShowingPerformanceModal = true
+                }
+            }
+        }
         .alert("Delete Presentation", isPresented: Binding(
             get: { presentationToDelete != nil },
             set: { if !$0 { presentationToDelete = nil } }
@@ -347,6 +516,7 @@ private struct DetailPerSection: View {
             VStack(spacing: 24) {
                 ForEach(slides) { slide in
                     SlideDetailCard(parentSession: parentSession, slide: slide, masterTitle: masterTitle)
+                        .id(slide.slideNumber)
                 }
             }
         }

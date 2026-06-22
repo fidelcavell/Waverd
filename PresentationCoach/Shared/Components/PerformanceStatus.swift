@@ -1,5 +1,5 @@
 //
-//  PerformanceView.swift
+//  PerformanceStatus.swift
 //  PresentationCoach
 //
 //  Created by Fidel Fausta Cavell on 09/06/26.
@@ -7,19 +7,123 @@
 
 import SwiftUI
 
-// MARK: - [TODO] Need to recheck Performance Card more (Result Modal)
+// MARK: - Performance Kind
+
+enum PerformanceKind {
+    case improved(fromFillers: Int, toFillers: Int)
+    case keepGoing(fillers: Int)
+    case decreased(fromFillers: Int, toFillers: Int)
+}
+
+// MARK: - PerformanceStatus Modal
+
 struct PerformanceStatus: View {
-    let title: String
-    let iconName: String
-    let iconColor: Color
-    let fromValue: Int
-    let toValue: Int
-    let badgeColor: Color
-    let badgeTextColor: Color
-    let description: String
-    let primaryButtonText: String
-    let secondaryButtonText: String
-    
+    let kind: PerformanceKind
+    let hasNextSlide: Bool
+    let onViewDetail: () -> Void
+    let onPracticeAgain: () -> Void
+    let onContinue: () -> Void
+
+    // MARK: - Derived display properties
+
+    private var title: String {
+        switch kind {
+        case .improved:  return "Excellent Improvement!"
+        case .keepGoing: return "Keep Going!"
+        case .decreased: return "Need More Practice"
+        }
+    }
+
+    private var iconName: String {
+        switch kind {
+        case .improved, .keepGoing: return "checkmark.seal.fill"
+        case .decreased:            return "xmark.seal.fill"
+        }
+    }
+
+    private var iconColor: Color {
+        switch kind {
+        case .improved, .keepGoing: return .green
+        case .decreased:            return .red
+        }
+    }
+
+    private var badgeColor: Color {
+        switch kind {
+        case .improved, .keepGoing: return Color(.systemGreen).opacity(0.15)
+        case .decreased:            return Color(.systemRed).opacity(0.15)
+        }
+    }
+
+    private var badgeTextColor: Color {
+        switch kind {
+        case .improved, .keepGoing: return .green
+        case .decreased:            return .red
+        }
+    }
+
+    private var description: String {
+        switch kind {
+        case .improved(let from, let to):
+            let diff = from - to
+            return "You reduced \(diff) filler word\(diff == 1 ? "" : "s") in this session. Your pacing and delivery are becoming more natural."
+        case .keepGoing(let fillers):
+            return "Your filler count stayed at the same this time. Try slowing down and pausing briefly instead of using filler words."
+        case .decreased(let from, let to):
+            let diff = to - from
+            return "You used more filler words in this attempt. Try focusing on slower pacing and shorter pauses."
+        }
+    }
+
+    // keepGoing shows two circles with the same value (fillers → fillers)
+    private var fromValue: Int {
+        switch kind {
+        case .improved(let f, _):  return f
+        case .keepGoing(let f):    return f
+        case .decreased(let f, _): return f
+        }
+    }
+
+    private var toValue: Int {
+        switch kind {
+        case .improved(_, let t):  return t
+        case .keepGoing(let f):    return f
+        case .decreased(_, let t): return t
+        }
+    }
+
+    // MARK: - Button layout (matches original UI param names)
+
+    private var primaryButtonText: String {
+        switch kind {
+        case .improved:  return "Continue to Next Part"
+        case .keepGoing: return "Practice Again"
+        case .decreased: return "Practice Again"
+        }
+    }
+
+    private var secondaryButtonText: String {
+        // If there's no next slide, always show "Back to Overview"
+        guard hasNextSlide else { return "Back to Overview" }
+        switch kind {
+        case .improved:  return "Practice Again"
+        case .keepGoing: return "Continue to Next Part"
+        case .decreased: return "Continue to Next Part"
+        }
+    }
+
+    private var primaryAction: () -> Void {
+        switch kind {
+        case .improved:  return onContinue
+        case .keepGoing: return onPracticeAgain
+        case .decreased: return onPracticeAgain
+        }
+    }
+
+    // MARK: - Body
+
+    @State private var showSkipAlert = false
+
     var body: some View {
         VStack(spacing: 20) {
             // Icon Badge
@@ -28,17 +132,17 @@ struct PerformanceStatus: View {
                 .frame(width: 44, height: 44)
                 .foregroundColor(iconColor)
                 .padding(.top, 10)
-            
+
             // Title
             Text(title)
                 .font(.title2)
                 .bold()
-            
+
             Text("Detected Filler Words")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
-            
-            // Score Pipeline
+
+            // Score Pipeline — always two circles
             HStack(spacing: 16) {
                 Text("\(fromValue)")
                     .font(.title)
@@ -47,10 +151,10 @@ struct PerformanceStatus: View {
                     .frame(width: 50, height: 50)
                     .background(badgeColor)
                     .clipShape(Circle())
-                
+
                 Image(systemName: "arrow.right")
                     .foregroundColor(.secondary)
-                
+
                 Text("\(toValue)")
                     .font(.title)
                     .bold()
@@ -59,7 +163,7 @@ struct PerformanceStatus: View {
                     .background(badgeColor)
                     .clipShape(Circle())
             }
-            
+
             // Description
             Text(description)
                 .font(.body)
@@ -68,26 +172,37 @@ struct PerformanceStatus: View {
                 .lineSpacing(4)
                 .frame(height: 70)
                 .padding(.horizontal, 10)
-            
+
+            // View Detail button
             Button("View Detail") {
-                // Action
+                onViewDetail()
             }
             .buttonStyle(.plain)
             .foregroundColor(.purple)
-            
+
             HStack(spacing: 12) {
+                // Secondary button
                 Button {
-                    // Action
+                    if !hasNextSlide {
+                        // Last slide — no skip alert needed, just close
+                        onContinue()
+                    } else if case .decreased = kind {
+                        // Need More Practice with a next slide → confirm before skipping
+                        showSkipAlert = true
+                    } else {
+                        onContinue()
+                    }
                 } label: {
                     Text(secondaryButtonText)
                         .font(.bodyRegular)
                         .padding(.horizontal)
                 }
-                
+
+                // Primary button
                 Button {
-                    // Action
+                    primaryAction()
                 } label: {
-                     Text(primaryButtonText)
+                    Text(primaryButtonText)
                         .font(.bodyRegular)
                         .padding(.horizontal)
                 }
@@ -101,90 +216,75 @@ struct PerformanceStatus: View {
                 .fill(Color(.windowBackgroundColor))
                 .shadow(color: Color.black.opacity(0.08), radius: 15, x: 0, y: 5)
         )
-    }
-}
-
-// MARK: - [TODO] Need to recheck Confirmation Popup Modal more
-private struct ConfirmationPopup: View {
-    @Binding var isPresented: Bool
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Are you sure you want to skip this practice?")
-                .font(.headline)
-                .fontWeight(.bold)
-            
-            Text("Your performance has decreased compared to before. Practicing again will help you build a better tempo.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .lineSpacing(3)
-            
-            HStack(spacing: 12) {
-                Button("Cancel") {
-                    isPresented = false
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                
-                Button("Continue") {
-                    isPresented = false
-                }
-                .tint(Color.blue) // Blue action button
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+        .alert("Yakin ingin melewati latihan ini?", isPresented: $showSkipAlert) {
+            Button("Batal", role: .cancel) { }
+            Button("Lanjut") {
+                onContinue()
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        } message: {
+            Text("Performa Anda menurun dibandingkan sebelumnya. Berlatih ulang akan membantu Anda membangun tempo yang lebih baik.")
         }
-        .padding(20)
-        .frame(width: 320)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(Color(.windowBackgroundColor))
-                .shadow(color: Color.black.opacity(0.15), radius: 25, x: 0, y: 10)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(Color(.separatorColor), lineWidth: 0.5)
-        )
     }
 }
 
-#Preview("Excellent Improvement") {
+// MARK: - Preview
+
+#Preview("Excellent Improvement — has next") {
     PerformanceStatus(
-        title: "Excellent Improvement",
-        iconName: "checkmark.seal.fill",
-        iconColor: .green,
-        fromValue: 99,
-        toValue: 15,
-        badgeColor: Color(.systemGreen).opacity(0.15),
-        badgeTextColor: .green,
-        description: "You reduced 2 filler words in this section. Your pacing and delivery are becoming more natural and better.",
-        primaryButtonText: "Continue to Next Part",
-        secondaryButtonText: "Practice Again"
+        kind: .improved(fromFillers: 99, toFillers: 15),
+        hasNextSlide: true,
+        onViewDetail: {},
+        onPracticeAgain: {},
+        onContinue: {}
     )
     .padding(42)
     .background(Color(.windowBackgroundColor))
 }
 
-#Preview("Need More Practice") {
+#Preview("Excellent Improvement — last slide") {
     PerformanceStatus(
-        title: "Need More Practice",
-        iconName: "xmark.seal.fill",
-        iconColor: .red,
-        fromValue: 50,
-        toValue: 99,
-        badgeColor: Color(.systemRed).opacity(0.15),
-        badgeTextColor: .red,
-        description: "You used more filler words in this attempt. Try to focusing on slower pacing and shorter pauses.",
-        primaryButtonText: "Practice Again",
-        secondaryButtonText: "Continue to Next Part"
+        kind: .improved(fromFillers: 99, toFillers: 15),
+        hasNextSlide: false,
+        onViewDetail: {},
+        onPracticeAgain: {},
+        onContinue: {}
     )
     .padding(42)
     .background(Color(.windowBackgroundColor))
 }
 
-#Preview("Confirmation Popup") {
-    ConfirmationPopup(isPresented: .constant(true))
-        .padding(42)
-        .background(Color(.windowBackgroundColor))
+#Preview("Keep Going") {
+    PerformanceStatus(
+        kind: .keepGoing(fillers: 99),
+        hasNextSlide: true,
+        onViewDetail: {},
+        onPracticeAgain: {},
+        onContinue: {}
+    )
+    .padding(42)
+    .background(Color(.windowBackgroundColor))
+}
+
+#Preview("Need More Practice — has next") {
+    PerformanceStatus(
+        kind: .decreased(fromFillers: 50, toFillers: 99),
+        hasNextSlide: true,
+        onViewDetail: {},
+        onPracticeAgain: {},
+        onContinue: {}
+    )
+    .padding(42)
+    .background(Color(.windowBackgroundColor))
+}
+
+#Preview("Need More Practice — last slide") {
+    PerformanceStatus(
+        kind: .decreased(fromFillers: 50, toFillers: 99),
+        hasNextSlide: false,
+        onViewDetail: {},
+        onPracticeAgain: {},
+        onContinue: {}
+    )
+    .padding(42)
+    .background(Color(.windowBackgroundColor))
 }

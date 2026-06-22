@@ -259,10 +259,11 @@ private struct InProgressStateView: View {
                                         )
                                         router.sidebarSelection = .slide(presentationID: ongoingSession.id, slideNumber: slide.slideNumber)
                                         router.path.removeLast(router.path.count)
-                                        
+                                        // Per-slide → use .practice so isSlideRecording = true in RecordingView
+                                        print("[HomeView] per-slide practice, slide: \(slide.slideNumber) → .practice route")
                                         Task {
                                             try? await Task.sleep(nanoseconds: 350_000_000)
-                                            router.path.append(RecordingRoute.active)
+                                            router.path.append(RecordingRoute.practice)
                                         }
                                     } else {
                                         recordingVM.configureForPractice(
@@ -274,7 +275,8 @@ private struct InProgressStateView: View {
                                         )
                                         router.sidebarSelection = .presentation(ongoingSession.id)
                                         router.path.removeLast(router.path.count)
-                                        
+                                        // Full presentation → use .active
+                                        print("[HomeView] full-presentation practice → .active route")
                                         Task {
                                             try? await Task.sleep(nanoseconds: 350_000_000)
                                             router.path.append(RecordingRoute.active)

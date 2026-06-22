@@ -27,6 +27,16 @@ final class Router: ObservableObject {
     @Published var sidebarSelection: SidebarItem? = .home
     @Published var pendingSidebarSelection: SidebarItem? = nil
     
+    /// Set to `true` by RecordingView when finishing a session so that
+    /// FullPresentationProgressView shows the PerformanceStatus modal on
+    /// first appear. Consumed (set back to false) once the modal fires.
+    @Published var showPerformanceModalOnNextPresentation: Bool = false
+    
+    /// The slide number that was just practiced. Used by FullPresentationProgressView
+    /// to compute the correct PerformanceKind and navigate to the next slide.
+    /// Consumed alongside showPerformanceModalOnNextPresentation.
+    @Published var lastPracticedSlideNumber: Int? = nil
+    
     func navigate(to route: AppRoute) {
         path.append(route)
     }
