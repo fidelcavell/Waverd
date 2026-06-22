@@ -240,7 +240,7 @@ struct FullPresentationProgressView: View {
                             firstSlide: masterSession.firstSlide,
                             lastSlide: masterSession.lastSlide
                         )
-                        router.path.append(RecordingRoute.active)
+                        router.path.append(RecordingRoute.practice)
                         scrollToSlide = nil
                     }
                 }
@@ -281,7 +281,7 @@ struct FullPresentationProgressView: View {
                             firstSlide: masterSession.firstSlide,
                             lastSlide: masterSession.lastSlide
                         )
-                        router.path.append(RecordingRoute.active)
+                        router.path.append(RecordingRoute.practice)
                     },
                     onContinue: {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -302,22 +302,12 @@ struct FullPresentationProgressView: View {
         .animation(.easeInOut(duration: 0.22), value: isShowingPerformanceModal)
         .onAppear {
             if showModalOnAppear {
-                // Capture the practiced slide number before resetting router flags
-                practicedSlideNumber = router.lastPracticedSlideNumber
-                router.showPerformanceModalOnNextPresentation = false
-                router.lastPracticedSlideNumber = nil
-                
-                if recordingVM.isBackgroundProcessing {
-                    // Processing still running — defer modal until it finishes
-                    pendingModal = true
-                } else {
-                    // Already done — show after a short settle delay
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            isShowingPerformanceModal = true
-                        }
-                    }
-                }
+                checkAndTriggerModal()
+            }
+        }
+        .onChange(of: router.showPerformanceModalOnNextPresentation) { _, newValue in
+            if newValue {
+                checkAndTriggerModal()
             }
         }
         .onChange(of: recordingVM.isBackgroundProcessing) { _, isProcessing in
@@ -653,7 +643,7 @@ private struct SlideDetailCard: View {
                 
                 Button {
                     recordingVM.configureForPractice(presentationID: parentSession.id, slide: slide.slideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath, firstSlide: parentSession.firstSlide, lastSlide: parentSession.lastSlide)
-                    router.path.append(RecordingRoute.active)
+                    router.path.append(RecordingRoute.practice)
                 } label: {
                     Text("Practice this Slide")
                         .font(.bodyMedium)
@@ -668,5 +658,27 @@ private struct SlideDetailCard: View {
             }
         }
         .floatingCard(padding: 32)
+    }
+}
+
+// MARK: - Helper Logic
+extension FullPresentationProgressView {
+    private func checkAndTriggerModal() {
+        // Capture the practiced slide number before resetting router flags
+        practicedSlideNumber = router.lastPracticedSlideNumber
+        router.showPerformanceModalOnNextPresentation = false
+        router.lastPracticedSlideNumber = nil
+        
+        if recordingVM.isBackgroundProcessing {
+            // Processing still running — defer modal until it finishes
+            pendingModal = true
+        } else {
+            // Already done — show after a short settle delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    isShowingPerformanceModal = true
+                }
+            }
+        }
     }
 }
