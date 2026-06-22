@@ -17,7 +17,7 @@ struct PracticeSession: Identifiable, Hashable {
 }
 
 struct SlideSectionData: Identifiable, Hashable {
-    let id = UUID()
+    var id: Int { slideNumber }
     let slideNumber: Int
     let practiceCount: Int
     let initialFillers: Int? // Nil if Practice Sessions = 1
