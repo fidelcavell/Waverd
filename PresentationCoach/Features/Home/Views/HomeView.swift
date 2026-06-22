@@ -55,7 +55,9 @@ struct HomeView: View {
             // State Router
             Group {
                 let completedSessions = sessions.filter { !$0.fullAttempts.isEmpty }
-                let ongoingSessions = sessions.filter { $0.fullAttempts.isEmpty }
+                let ongoingSessions = sessions.filter { session in
+                    session.latestFullAttempt?.slideAttempts.contains { $0.fillerCount > 3 } ?? false
+                }
                 
                 if sessions.isEmpty {
                     EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
@@ -169,9 +171,11 @@ private struct InProgressStateView: View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Ongoing Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
+                    PracticeSectionHeader(
+                        icon: "clock",
+                        title: "Ongoing Practice",
+                        description: "Some slides still need more practice"
+                    )
                     
                     ScrollView {
                         // Active card
@@ -308,10 +312,12 @@ private struct InProgressStateView: View {
                 
                 // MARK: Right column — Completed Practice
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Completed Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
+                    PracticeSectionHeader(
+                        icon: "checkmark.circle",
+                        title: "Completed Practice",
+                        description: "All slides are performing well"
+                    )
+                    .padding(.horizontal, 32)
                     
                     ScrollView {
                         if completedSessions.isEmpty {
@@ -343,6 +349,35 @@ private struct InProgressStateView: View {
     }
 }
 
+// MARK: - Practice Section Header
+private struct PracticeSectionHeader: View {
+    let icon: String
+    let title: String
+    let description: String
+    
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Color.Brand.primary)
+                .frame(width: 52, height: 52)
+                .background(
+                    Color.Brand.primary.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.titleBold)
+                    .foregroundStyle(.primary)
+                
+                Text(description)
+                    .font(.bodyRegular)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
 // MARK: - Finished State
 
 private struct FinishedStateView: View {
@@ -354,10 +389,12 @@ private struct FinishedStateView: View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Ongoing Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
+                    PracticeSectionHeader(
+                        icon: "clock.arrow.circlepath",
+                        title: "Ongoing Practice",
+                        description: "No active practice session right now"
+                    )
+                    .padding(.horizontal, 32)
                     
                     VStack(spacing: 24) {
                         Spacer()
@@ -409,9 +446,12 @@ private struct FinishedStateView: View {
                 
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Completed Practice")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
+                        PracticeSectionHeader(
+                            icon: "checkmark.circle",
+                            title: "Completed Practice",
+                            description: "Review your completed practice sessions"
+                        )
+                        .padding(.horizontal, 32)
                     }
                     .padding(.horizontal, 32)
                     
