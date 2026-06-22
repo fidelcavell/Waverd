@@ -194,23 +194,39 @@ struct PerformanceStatus: View {
                     }
                 } label: {
                     Text(secondaryButtonText)
-                        .font(.bodyRegular)
-                        .padding(.horizontal)
+                        .font(.bodyMedium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.gray.opacity(0.25))
+                        .foregroundColor(.primary)
+                        .clipShape(Capsule())
                 }
+                .buttonStyle(.plain)
 
                 // Primary button
                 Button {
                     primaryAction()
                 } label: {
                     Text(primaryButtonText)
-                        .font(.bodyRegular)
-                        .padding(.horizontal)
+                        .font(.bodyMedium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.Brand.primary)
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
                 }
+                .buttonStyle(.plain)
             }
             .padding(.bottom, 10)
         }
         .padding(24)
-        .frame(width: 320)
+        .frame(width: 380)
         .background(
             RoundedRectangle(cornerRadius: 20)
                 .fill(Color(.windowBackgroundColor))
