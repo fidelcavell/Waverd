@@ -178,7 +178,7 @@ struct PerformanceStatus: View {
                 onViewDetail()
             }
             .buttonStyle(.plain)
-            .foregroundColor(.purple)
+            .foregroundColor(Color.Brand.primary)
 
             HStack(spacing: 12) {
                 // Secondary button
