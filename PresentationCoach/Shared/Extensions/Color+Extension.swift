@@ -105,4 +105,11 @@ extension Color {
             dark: "#2C2C2A"
         )
     }
+    
+    enum Chart {
+        static let normal = Color.dynamic(
+            light: "#E6E6E6",
+            dark: "#E6E6E6"
+        )
+    }
 }

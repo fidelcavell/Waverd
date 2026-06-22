@@ -10,6 +10,11 @@ import AppKit
 import SwiftUI
 import Combine
 
+private final class CountdownPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
 @MainActor
 final class CountdownOverlayWindowController {
     
@@ -52,7 +57,7 @@ final class CountdownOverlayWindowController {
         // Full screen transparent panel
         let screenRect = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
         
-        let panel = NSPanel(
+        let panel = CountdownPanel(
             contentRect: screenRect,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -69,14 +74,14 @@ final class CountdownOverlayWindowController {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.ignoresMouseEvents = true
+        panel.ignoresMouseEvents = false
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
         
         panel.contentView = hostingView
         panel.setFrame(screenRect, display: true)
-        panel.orderFrontRegardless()
+        panel.makeKeyAndOrderFront(nil)
         
         self.panel = panel
     }
@@ -84,5 +89,8 @@ final class CountdownOverlayWindowController {
     func hide() {
         panel?.orderOut(nil)
         panel = nil
+        
+        // Return focus to Keynote
+        NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.Keynote" }?.activate(options: .activateIgnoringOtherApps)
     }
 }

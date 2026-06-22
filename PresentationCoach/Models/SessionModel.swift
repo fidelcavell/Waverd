@@ -16,8 +16,6 @@ protocol TranscriptProvider {
     var fillerEvents: [FillerEvent] { get }
 }
 
-// MARK: - PresentationSession
-
 @Model
 final class PresentationSession {
     var id: UUID = UUID()

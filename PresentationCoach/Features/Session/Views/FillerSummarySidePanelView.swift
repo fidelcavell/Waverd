@@ -67,7 +67,7 @@ struct FillerSummarySidePanelView: View {
             
             // MARK: - Bottom Action Area
             VStack(spacing: 16) {
-                AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+                AudioPlayback(audioPlayer: audioPlayer, highlightedSegments: session.highlightedSegments, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
                 
                 Button {
                     if let slideAttempt = session as? SlideAttempt,

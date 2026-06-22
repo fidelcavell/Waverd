@@ -12,26 +12,10 @@ struct SessionMetricCard: View {
     let value: String
     let title: String
     let description: String
-    var destination: AppRoute? = nil
     
-    @EnvironmentObject var router: Router
     @State private var isHovering = false
     
     var body: some View {
-        Group {
-            if let destination = destination {
-                Button(action: { router.navigate(to: destination) }) {
-                    metricCardContent(isClickable: true)
-                }
-                .buttonStyle(.plain)
-            } else {
-                metricCardContent(isClickable: false)
-            }
-        }
-    }
-    
-    @ViewBuilder
-    private func metricCardContent(isClickable: Bool) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon)
                 .font(.largeTitleRegular)
@@ -46,18 +30,8 @@ struct SessionMetricCard: View {
                     .font(.bodyRegular)
                     .lineLimit(1)
             }
-            
-            Spacer()
-            
-            if isClickable {
-                Image(systemName: "chevron.right")
-                    .foregroundColor(Color.Brand.secondary)
-                    .font(.bodySemibold)
-                    .padding(.top, 8)
-                    .padding(.trailing, 4)
-            }
         }
-        .padding(18)
+        .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.controlBackgroundColor))
         .cornerRadius(Radius.largeCornerSize)
@@ -78,14 +52,14 @@ struct SessionMetricCard: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.center)
                 .frame(width: 250)
-        }    }
+        }
+    }
 }
 
 
 #Preview {
     NavigationStack {
         HStack(alignment: .top, spacing: 20) {
-            // Uses structural EmptyView extension behind the scenes safely
             SessionMetricCard(
                 icon: "percent",
                 value: "72%",
@@ -97,8 +71,7 @@ struct SessionMetricCard: View {
                 icon: "text.alignleft",
                 value: "240",
                 title: "Total words",
-                description: "Total number of words spoken during this presentation"
-            )
+                description: "Total number of words spoken during this presentation"            )
             
             SessionMetricCard(
                 icon: "target",

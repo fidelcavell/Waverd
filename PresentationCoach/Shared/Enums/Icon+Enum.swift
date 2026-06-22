@@ -16,7 +16,7 @@ enum Icon {
     
     static let progressArrow = "arrow.right"
     
-    static let mic = "mic"
+    static let mic = "mic.fill"
     
     static let info = "info.circle"
     
@@ -32,19 +32,19 @@ enum Icon {
     
     static let stop = "stop.fill"
     
-    static let pause = "pause"
+    static let pause = "pause.fill"
     
-    static let trash = "trash"
+    static let play = "play.fill"
+    
+    static let startOver = "arrow.uturn.left"
     
     static let save = "square.and.arrow.down"
-    
-    static let refresh = "arrow.triangle.2.circlepath"
     
     static let checkmarkCircle = "checkmark.circle.fill"
     
     static let identifyDocument = "text.page.badge.magnifyingglass"
     
-    static let scissorsDocumnet = "scissors.badge.ellipsis"
+    static let slideKeynote = "slider.horizontal.below.square.filled.and.square"
     
     static let checkmark = "checkmark.circle"
     
@@ -65,4 +65,10 @@ enum Icon {
     static let document = "document"
     
     static let folder = "folder"
+    
+    static let emptyFolder = "folder.badge.questionmark"
+    
+    static let arrowUpright = "arrow.up.right"
+    
+    static let fullDocument = "document.on.document"
 }

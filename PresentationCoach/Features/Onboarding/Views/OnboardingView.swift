@@ -11,27 +11,62 @@ struct OnboardingView: View {
     @State private var currentPage: Int = 0
     
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // --- Main Container ---
-            ZStack {
-                ForEach(0...1, id: \.self) { index in
-                    if currentPage == index {
-                        Group {
-                            if currentPage == 0  {
-                                ApplicationWelcome()
-                            } else {
-                                FeaturesIntroduction()
-                            }
-                        }
-                        .transition(.asymmetric(
-                            insertion: .move(edge: currentPage == 0 ? .trailing : .trailing).combined(with: .opacity),
-                            removal: .move(edge: currentPage == 0 ? .trailing : .trailing).combined(with: .opacity)
-                        ))
-                    }
+        ZStack {
+            VStack {
+                Spacer()
+                
+                Text("Practice Better Presentation with \(Text("Wavrd").bold())")
+                    .font(.title)
+                    .foregroundStyle(Color.Text.onDefault)
+                    .padding(.bottom, 8)
+                
+                Text("Wavrd works alongside Keynote to help you practice presentations, track your delivery, and identify filler words. Without changing how you present.")
+                    .font(.bodyRegular)
+                    .foregroundColor(.gray)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, 72)
+                
+                Spacer()
+                
+                HStack(spacing: 16) {
+                    FeatureCard(
+                        icon: Icon.mic,
+                        title: "Record Your Presentation",
+                        desc: "Present in Keynote while Wavrd records your speech in background"
+                    )
+                    FeatureCard(
+                        icon: Icon.identifyDocument,
+                        title: "Detect Filler Words",
+                        desc: "Review your \"eee\", \"umm\", \"aaa\", and other filler words"
+                    )
+                    FeatureCard(
+                        icon: Icon.slideKeynote,
+                        title: "Review and Practice Again",
+                        desc: "See which slides need improvement and practice specific sections"
+                    )
                 }
+                .padding(.horizontal, 82)
+                
+                Spacer()
+                
+                Button {
+                    UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
+                } label: {
+                    Text("Start Practicing")
+                        .font(.bodySemibold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 32)
+                        .background(
+                            Capsule()
+                                .fill(Color.Brand.primary)
+                        )
+                }
+                .buttonStyle(.plain)
+                .frame(width: 140)
+                .padding(.bottom, 32)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
         }
         .frame(width: 700, height: 450)
         .background(
@@ -39,45 +74,36 @@ struct OnboardingView: View {
                 .fill(Color.Surface.background)
                 .shadow(color: .black.opacity(0.15), radius: 15, x: 0, y: 4)
         )
+    }
+}
+
+@ViewBuilder
+private func FeatureCard(icon: String, title: String, desc: String) -> some View {
+    VStack(spacing: 8) {
+        Image(systemName: icon)
+            .font(.largeTitle)
+            .foregroundStyle(Color.Brand.primary)
+            .frame(height: 36)
         
-        // --- Arrow Navigation Overlays ---
-        .overlay(alignment: .leading) {
-            if currentPage > 0 {
-                navigationArrow(directionLeft: true) {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
-                        currentPage -= 1
-                    }
-                }
-                .padding(.leading)
-            }
-        }
-        .overlay(alignment: .trailing) {
-            if currentPage < 1 {
-                navigationArrow(directionLeft: false) {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
-                        currentPage += 1
-                    }
-                }
-                .padding(.trailing)
-            }
-        }
+        Text(title)
+            .font(.title3)
+            .fontWeight(.bold)
+            .foregroundStyle(Color.Text.onDefault)
+            .multilineTextAlignment(.center)
+        
+        Text(desc)
+            .font(.body)
+            .foregroundColor(.gray)
+            .multilineTextAlignment(.center)
+            .lineSpacing(2)
+            .frame(maxHeight: .infinity, alignment: .center)
     }
-    
-    @ViewBuilder
-    private func navigationArrow(directionLeft: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: directionLeft ? Icon.leftArrow : Icon.rightArrow)
-                .foregroundStyle(Color.Brand.primary)
-                .fontWeight(.bold)
-                .frame(width: 36, height: 36)
-                .background(
-                    Circle()
-                        .fill(.white)
-                        .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
-                )
-        }
-        .buttonStyle(.plain)
-    }
+    .padding(24)
+    .frame(maxWidth: .infinity, maxHeight: 200)
+    .background(
+        RoundedRectangle(cornerRadius: Radius.largeCornerSize)
+            .stroke(Color.Text.onDefault.opacity(0.1), lineWidth: 1)
+    )
 }
 
 #Preview {

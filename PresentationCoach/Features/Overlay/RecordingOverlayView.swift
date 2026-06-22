@@ -16,38 +16,46 @@ struct RecordingOverlayView: View {
     var totalSlides: Int?
     
     var body: some View {
-        HStack(spacing: 0) {
-            // MARK: - Left Section: Recording Indicator + Timer
-            HStack(spacing: 10) {
-                RecordingDotView()
-                    .frame(width: 14, height: 14)
+        VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                // MARK: - Left Section: Recording Indicator + Timer
+                HStack(spacing: 10) {
+                    RecordingDotView()
+                        .frame(width: 14, height: 14)
+                    
+                    Text(formattedTime)
+                        .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .contentTransition(.numericText())
+                        .animation(.easeInOut(duration: 0.15), value: vm.elapsedTime)
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 14)
                 
-                Text(formattedTime)
-                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                // MARK: - Divider
+                Rectangle()
+                    .fill(.white.opacity(0.3))
+                    .frame(width: 1, height: 24)
+                    .padding(.horizontal, 4)
+                
+                // MARK: - Right Section: Slide Counter
+                Text(slideText)
+                    .font(.system(size: 18, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 100, alignment: .leading)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 18)
                     .contentTransition(.numericText())
-                    .animation(.easeInOut(duration: 0.15), value: vm.elapsedTime)
+                    .animation(.easeInOut(duration: 0.15), value: vm.keynoteSlide)
             }
-            .padding(.leading, 18)
-            .padding(.trailing, 14)
             
-            // MARK: - Divider (always visible)
-            Rectangle()
-                .fill(.white.opacity(0.3))
-                .frame(width: 1, height: 24)
-                .padding(.horizontal, 4)
-            
-            // MARK: - Right Section: Slide Counter (always visible)
-            Text(slideText)
-                .font(.system(size: 18, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white)
+            // MARK: - ESC Hint Text
+            Text("Press ESC to Pause")
+                .font(.bodyRegular)
+                .foregroundStyle(.white.opacity(0.55))
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 100, alignment: .leading)
-                .padding(.leading, 10)
-                .padding(.trailing, 18)
-                .contentTransition(.numericText())
-                .animation(.easeInOut(duration: 0.15), value: vm.keynoteSlide)
         }
         .fixedSize()
         .padding(.vertical, 10)

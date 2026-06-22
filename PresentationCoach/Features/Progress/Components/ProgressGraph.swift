@@ -8,14 +8,29 @@ import SwiftUI
 import SwiftData
 import Charts
 
+// MARK: - Data Models
 struct ChartDataPoint: Identifiable, Hashable {
     let id: UUID
     let date: Date
     let totalFillers: Int
+    let totalWords: Int
     let durationInMinutes: Int
     let sectionType: String
     let isFullPresentation: Bool
     let originalSessionID: UUID
+}
+
+struct DailySummary: Identifiable {
+    let id = UUID()
+    let date: Date
+    let totalWords: Int
+    let totalFillers: Int
+    let sessionCount: Int
+    
+    // The amount of non-filler words (used for the grey bar)
+    var normalWords: Int {
+        max(0, totalWords - totalFillers)
+    }
 }
 
 struct ProgressGraph: View {
@@ -23,6 +38,7 @@ struct ProgressGraph: View {
     var title: String = "Progress Practice"
     var showFullPresentation: Bool = true
     var filterBySlideNumber: Int? = nil
+    var showViewAllButton: Bool = true
     
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
@@ -32,13 +48,14 @@ struct ProgressGraph: View {
     @Query private var slideAttempts: [SlideAttempt]
     
     // MARK: - Selection State
-    @State private var selectedSessionID: UUID?
+    @State private var hoveredDate: Date?
     
-    init(parentSession: PresentationSession, title: String = "Progress Practice", showFullPresentation: Bool = true, filterBySlideNumber: Int? = nil) {
+    init(parentSession: PresentationSession, title: String = "Progress Practice", showFullPresentation: Bool = true, filterBySlideNumber: Int? = nil, showViewAllButton: Bool = true) {
         self.parentSession = parentSession
         self.title = title
         self.showFullPresentation = showFullPresentation
         self.filterBySlideNumber = filterBySlideNumber
+        self.showViewAllButton = showViewAllButton
         
         let masterID = parentSession.id
         self._fullAttempts = Query(filter: #Predicate<FullAttempt> { $0.presentation?.id == masterID }, sort: \FullAttempt.date)
@@ -54,6 +71,7 @@ struct ProgressGraph: View {
                     id: $0.id,
                     date: $0.date,
                     totalFillers: $0.fillerCount,
+                    totalWords: $0.totalWords,
                     durationInMinutes: Int(max(1, $0.duration / 60)),
                     sectionType: "Full Presentation",
                     isFullPresentation: true,
@@ -73,6 +91,7 @@ struct ProgressGraph: View {
                 id: $0.id,
                 date: $0.date,
                 totalFillers: $0.fillerCount,
+                totalWords: $0.totalWords,
                 durationInMinutes: Int(max(1, $0.duration / 60)),
                 sectionType: "Slide \($0.slideNumber)",
                 isFullPresentation: false,
@@ -81,36 +100,42 @@ struct ProgressGraph: View {
         }
         results.append(contentsOf: slidePoints)
         
-        return results.sorted { $0.date > $1.date } // Newest first
+        return results.sorted { $0.date > $1.date }
     }
     
-    private var firstSessionFillers: [String: Int] {
-        var dict = [String: Int]()
-        let grouped = Dictionary(grouping: allData, by: { $0.sectionType })
-        for (key, values) in grouped {
-            if let first = values.last {
-                dict[key] = first.totalFillers
-            }
-        }
-        return dict
-    }
-    
-    private var colorMapping: [String: Color] {
-        var dict: [String: Color] = [:]
-        if showFullPresentation {
-            dict["Full Presentation"] = Color.Brand.primary
-        }
-        let defaultColors: [Color] = [.blue, .green, .orange, .pink, .cyan, .teal]
-        let slideNumbers = Set(slideAttempts.map { $0.slideNumber }).sorted()
+    // MARK: - Daily Aggregation
+    private var dailySummaries: [DailySummary] {
+        guard let firstDate = allData.last?.date, let lastDate = allData.first?.date else { return [] }
         
-        for (i, num) in slideNumbers.enumerated() {
-            dict["Slide \(num)"] = defaultColors[i % defaultColors.count]
+        let calendar = Calendar.current
+        let startOfFirstDay = calendar.startOfDay(for: firstDate)
+        let startOfLastDay = calendar.startOfDay(for: lastDate)
+        
+        var summaries: [DailySummary] = []
+        var currentDate = startOfFirstDay
+        
+        while currentDate <= startOfLastDay {
+            let sessionsOnThisDay = allData.filter { calendar.isDate($0.date, inSameDayAs: currentDate) }
+            
+            let totalWords = sessionsOnThisDay.reduce(0) { $0 + $1.totalWords }
+            let totalFillers = sessionsOnThisDay.reduce(0) { $0 + $1.totalFillers }
+            
+            summaries.append(DailySummary(
+                date: currentDate,
+                totalWords: totalWords,
+                totalFillers: totalFillers,
+                sessionCount: sessionsOnThisDay.count
+            ))
+            
+            currentDate = calendar.date(byAdding: .day, value: 1, to: currentDate)!
         }
-        return dict
+        
+        return summaries
     }
     
-    private func colorForSection(_ section: String) -> Color {
-        colorMapping[section] ?? .gray
+    private var maxWordCount: Int {
+        let maxCount = dailySummaries.map { $0.totalWords }.max() ?? 100
+        return maxCount == 0 ? 100 : maxCount
     }
     
     var body: some View {
@@ -123,285 +148,144 @@ struct ProgressGraph: View {
                 
                 Spacer()
                 
-                Button {
-                    let sectionArg = showFullPresentation ? nil : "Slide \(filterBySlideNumber ?? 0)"
-                    router.navigate(to: .practiceHistory(parentSession, sectionArg))
-                } label: {
-                    Text("View All >")
-                        .font(.bodyMedium)
-                        .foregroundColor(.secondary)
+                if showViewAllButton {
+                    Button {
+                        let sectionArg = showFullPresentation ? nil : "Slide \(filterBySlideNumber ?? 0)"
+                        router.navigate(to: .practiceHistory(parentSession, sectionArg))
+                    } label: {
+                        Text("View All >")
+                            .font(.bodyMedium)
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             
             VStack(spacing: 0) {
-                if allData.count > 1 {
-                    // MARK: - Multi-Series Chart
-                    Chart {
-                        ForEach(allData.sorted { $0.date < $1.date }) { dataPoint in
-                            let dateCategory = dataPoint.date.formatted(.dateTime.day().month())
-                            let isSelected = selectedSessionID == dataPoint.originalSessionID
-                            
-                            if dataPoint.isFullPresentation {
-                                AreaMark(
-                                    x: .value("Date", dateCategory),
-                                    y: .value("Fillers", dataPoint.totalFillers)
-                                )
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [Color.Brand.primary.opacity(0.2), Color.Brand.primary.opacity(0.0)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                            }
-                            
-                            LineMark(
-                                x: .value("Date", dateCategory),
-                                y: .value("Fillers", dataPoint.totalFillers)
-                            )
-                            .foregroundStyle(by: .value("Section", dataPoint.sectionType))
-                            .lineStyle(StrokeStyle(lineWidth: 2))
-                            
-                            PointMark(
-                                x: .value("Date", dateCategory),
-                                y: .value("Fillers", dataPoint.totalFillers)
-                            )
-                            .foregroundStyle(by: .value("Section", dataPoint.sectionType))
-                            .symbol(Circle())
-                            .symbolSize(isSelected ? 200 : 80)
-                            .annotation(position: .top, spacing: isSelected ? 12 : 8) {
-                                Text("\(dataPoint.totalFillers)")
-                                    .font(isSelected ? .titleBold : .bodyBold)
-                                    .opacity(isSelected ? 1.0 : 0.8)
-                                    .foregroundColor(colorForSection(dataPoint.sectionType))
-                            }
-                        }
-                    }
-                    .chartForegroundStyleScale(
-                        domain: Array(colorMapping.keys).sorted(),
-                        range: Array(colorMapping.keys).sorted().map { colorMapping[$0]! }
-                    )
-                    .chartLegend(position: .bottom, spacing: 20)
-                    .chartOverlay { proxy in
-                        GeometryReader { geometry in
-                            Rectangle()
-                                .fill(Color.clear)
-                                .contentShape(Rectangle())
-                                .onTapGesture { location in
-                                    if let clickedDateStr = proxy.value(atX: location.x, as: String.self) {
-                                        if let session = allData.first(where: { $0.date.formatted(.dateTime.day().month()) == clickedDateStr }) {
-                                            withAnimation(.easeInOut(duration: 0.2)) {
-                                                selectedSessionID = session.originalSessionID
-                                            }
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(position: .bottom, values: .automatic) { value in
-                            AxisValueLabel()
-                                .font(.bodyMedium)
-                                .offset(y: 8)
-                        }
-                    }
-                    .chartYAxis {
-                        AxisMarks(position: .leading, values: .automatic) { value in
-                            AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [5]))
-                            AxisValueLabel()
-                                .font(.bodyMedium)
-                                .offset(x: -12)
-                        }
-                    }
-                    .frame(height: 250)
-                    .padding()
-                    
-                    Divider().padding(.vertical, 16)
-                    
-                    // MARK: - Interactive Card Slider
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 16) {
-                            let firstFillersDict = firstSessionFillers
-                            
-                            ForEach(allData) { dataPoint in
-                                let isSelected = selectedSessionID == dataPoint.originalSessionID
-                                let baseline = firstFillersDict[dataPoint.sectionType] ?? 0
-                                let isFirst = dataPoint.id == allData.filter { $0.sectionType == dataPoint.sectionType }.last?.id
-                                
-                                MultiSessionCard(
-                                    dataPoint: dataPoint,
-                                    firstSessionFillers: baseline,
-                                    isFirstSession: isFirst,
-                                    isSelected: isSelected
-                                )
-                                .onHover { isHovered in
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        if isHovered {
-                                            selectedSessionID = dataPoint.originalSessionID
-                                        } else if selectedSessionID == dataPoint.originalSessionID {
-                                            selectedSessionID = nil
-                                        }
-                                    }
-                                }
-                                .onTapGesture {
-                                    if dataPoint.isFullPresentation {
-                                        if let attempt = fullAttempts.first(where: { $0.id == dataPoint.originalSessionID }) {
-                                            router.navigate(to: .sessionDetail(attempt))
-                                        }
-                                    } else {
-                                        if let attempt = slideAttempts.first(where: { $0.id == dataPoint.originalSessionID }) {
-                                            router.navigate(to: .slideTranscript(parentSession, attempt))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 4)
-                        .padding(.bottom, 8)
-                    }
-                    
-                    PracticeAgainButton()
-                        .padding(.top, 24)
-                    
-                } else {
-                    // MARK: - 1 Session State (No Chart)
-                    VStack(spacing: 0) {
-                        VStack(spacing: 12) {
-                            Text("Chart Not Available Yet")
-                                .font(.bodyBold)
-                            
-                            Image(systemName: "chart.bar")
-                                .font(.system(size: 48))
-                                .foregroundColor(.secondary.opacity(0.3))
-                            
-                            Text("Complete one more practice session to see\nyour filler word progress here.")
-                                .font(.bodyRegular)
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(height: 200)
-                        .frame(maxWidth: .infinity)
-                        .padding()
+                // MARK: - Custom Stacked Bar Chart
+                Chart {
+                    ForEach(dailySummaries) { day in
+                        BarMark(
+                            x: .value("Date", day.date, unit: .day),
+                            y: .value("Count", day.normalWords),
+                            width: .fixed(100)
+                        )
+                        .foregroundStyle(by: .value("Type", "Normal"))
                         
-                        Divider().padding(.vertical, 16)
+                        BarMark(
+                            x: .value("Date", day.date, unit: .day),
+                            y: .value("Count", day.totalFillers),
+                            width: .fixed(100)
+                        )
+                        .foregroundStyle(by: .value("Type", "Filler"))
+                    }
                     
-                        VStack(spacing: 32) {
-                            if let firstData = allData.first {
-                                MultiSessionCard(
-                                    dataPoint: firstData,
-                                    firstSessionFillers: firstData.totalFillers,
-                                    isFirstSession: true,
-                                    isSelected: false
-                                )
-                            }
-                            
-                            VStack(spacing: 8) {
-                                Text("Start your practice")
-                                    .font(.title2)
-                                Text("Record presentations and see how your filler words, pauses and delivery develop with each session")
-                                    .font(.bodyRegular)
-                                    .foregroundColor(.secondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            
-                            PracticeAgainButton()
+                    if let hoveredDate,
+                       let summary = dailySummaries.first(where: { Calendar.current.isDate($0.date, inSameDayAs: hoveredDate) }),
+                       summary.sessionCount > 0 {
+
+                        PointMark(
+                            x: .value("Date", summary.date, unit: .day),
+                            y: .value("Anchor", summary.totalWords / 2)
+                        )
+                        .foregroundStyle(Color.clear)
+                        .annotation(position: .trailing, spacing: 12) {
+                                TooltipView(summary: summary)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
                     }
                 }
+                .chartXSelection(value: $hoveredDate)
+                .chartForegroundStyleScale([
+                    "Normal": Color.Chart.normal,
+                    "Filler": Color.red
+                ])
+                .chartLegend(.hidden)
+                .chartYScale(domain: 0...Int(Double(maxWordCount) * 1.3))
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .day)) { _ in
+                        AxisValueLabel(format: .dateTime.day().month(), centered: true)
+                            .font(.bodyMedium)
+                            .offset(y: 8)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                        .font(.bodyMedium)
+                        .offset(x: -12)
+                    }
+                }
+                .frame(height: 300)
+                .padding()
+                
+                // MARK: - Custom Legend
+                HStack(spacing: 32) {
+                    HStack(spacing: 8) {
+                        Rectangle()
+                            .fill(Color.gray.opacity(0.2))
+                            .frame(width: 20, height: 20)
+                        
+                        Text("Word Count")
+                            .font(.bodyMedium)
+                            .foregroundColor(.primary)
+                    }
+                    
+                    HStack(spacing: 8) {
+                        Rectangle()
+                            .fill(Color.red)
+                            .frame(width: 20, height: 20)
+                        
+                        Text("Filler Rate")
+                            .font(.bodyMedium)
+                            .foregroundColor(.primary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, 16)
+                
             }
-            .floatingCard(padding: 32)
-        }
-        .onAppear {
-            // No default hover state
+            .padding(.horizontal, 16)
+            .floatingCard(padding: 16)
         }
     }
     
-    // MARK: - Reusable Button Component
+    // MARK: - Extracted Tooltip View
     @ViewBuilder
-    func PracticeAgainButton() -> some View {
-        Button {
-            recordingVM.configureForPractice(presentationID: parentSession.id, slide: showFullPresentation ? nil : filterBySlideNumber, keynotePath: parentSession.keynotePath.isEmpty ? nil : parentSession.keynotePath, firstSlide: parentSession.firstSlide, lastSlide: parentSession.lastSlide)
-            if showFullPresentation {
-                router.path.append(RecordingRoute.active)
-            } else {
-                router.path.append(RecordingRoute.practice)
+    private func TooltipView(summary: DailySummary) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(summary.date.formatted(.dateTime.day().month()))
+                .font(.bodyBold)
+            
+            HStack(spacing: 8) {
+                Text("\(summary.totalWords)")
+                    .font(.bodyBold)
+                    .foregroundColor(.secondary)
+                Text("Words spoken")
+                    .font(.bodyRegular)
+                    .foregroundColor(.secondary)
             }
-        } label: {
-            Text("Practice Again")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.Brand.primary)
-                .foregroundColor(.white)
-                .clipShape(Capsule())
+            HStack(spacing: 8) {
+                Text("\(summary.totalFillers)")
+                    .font(.bodyBold)
+                    .foregroundColor(.secondary)
+                Text("Filler words")
+                    .font(.bodyRegular)
+                    .foregroundColor(.secondary)
+            }
+            HStack(spacing: 8) {
+                Text("\(summary.sessionCount)x")
+                    .font(.bodyBold)
+                    .foregroundColor(.secondary)
+                Text("Practice sessions")
+                    .font(.bodyRegular)
+                    .foregroundColor(.secondary)
+            }
         }
-        .buttonStyle(.plain)
-        .frame(width: 350)
-        .disabled(recordingVM.isBackgroundProcessing)
+        .padding(12)
+        .background(Color(NSColor.controlBackgroundColor))
+        .cornerRadius(8)
+        .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
     }
 }
 
-// MARK: - Multi-Session Card Component
-private struct MultiSessionCard: View {
-    let dataPoint: ChartDataPoint
-    let firstSessionFillers: Int
-    let isFirstSession: Bool
-    let isSelected: Bool
-    
-    var body: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(dataPoint.date.formatted(.dateTime.day().month()))
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                Text(dataPoint.sectionType)
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            
-            Spacer()
-            
-            VStack(alignment: .trailing, spacing: 4) {
-                HStack(spacing: 4) {
-                    if isFirstSession {
-                        Image(systemName: "minus")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    } else if dataPoint.totalFillers > firstSessionFillers {
-                        Image(systemName: "arrow.up")
-                            .foregroundColor(.red)
-                            .font(.caption)
-                    } else if dataPoint.totalFillers < firstSessionFillers {
-                        Image(systemName: "arrow.down")
-                            .foregroundColor(.green)
-                            .font(.caption)
-                    } else {
-                        Image(systemName: "minus")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    }
-                    
-                    Text("\(dataPoint.totalFillers)")
-                        .font(.title2.weight(.semibold))
-                        .foregroundColor(.primary)
-                }
-                
-                Text("Filler")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .padding(16)
-        .frame(width: 200)
-        .background(isSelected ? Color.Brand.primary.opacity(0.1) : Color(NSColor.controlBackgroundColor))
-        .cornerRadius(16)
-        .shadow(color: Color.black.opacity(isSelected ? 0.08 : 0.05), radius: isSelected ? 6 : 4, y: 2)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(isSelected ? Color.Brand.primary.opacity(0.3) : Color.clear, lineWidth: 1)
-        )
-    }
-}

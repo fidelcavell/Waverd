@@ -2,8 +2,6 @@ import SwiftData
 import SwiftUI
 import AppKit
 
-
-
 struct HomeView: View {
     // MARK: - Data & Logic Anchors
     @Query(
@@ -52,12 +50,14 @@ struct HomeView: View {
             }
             .padding(.top, 20)
             .padding(.horizontal, 32)
-            .padding(.bottom, 80)
+            .padding(.bottom, 60)
             
             // State Router
             Group {
                 let completedSessions = sessions.filter { !$0.fullAttempts.isEmpty }
-                let ongoingSessions = sessions.filter { $0.fullAttempts.isEmpty }
+                let ongoingSessions = sessions.filter { session in
+                    session.latestFullAttempt?.slideAttempts.contains { $0.fillerCount > 3 } ?? false
+                }
                 
                 if sessions.isEmpty {
                     EmptyStateView(recordingVM: recordingVM, onAddNewRecording: onAddNewRecording)
@@ -111,14 +111,13 @@ struct HomeView: View {
 }
 
 // MARK: - Empty State UI Slice
-
 private struct EmptyStateView: View {
     @ObservedObject var recordingVM: RecordingViewModel
     let onAddNewRecording: () -> Void
     
     var body: some View {
         VStack(spacing: 24) {
-            Image(systemName: "folder.badge.questionmark")
+            Image(systemName: Icon.emptyFolder)
                 .font(.system(size: 48, weight: .regular))
                 .foregroundStyle(Color.Brand.primary)
                 .frame(width: 120, height: 120)
@@ -149,8 +148,8 @@ private struct EmptyStateView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
-// MARK: - In Progress UI Slice
 
+// MARK: - In Progress UI Slice
 private struct InProgressStateView: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var sidebarVM: SidebarViewModel
@@ -172,19 +171,21 @@ private struct InProgressStateView: View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Ongoing Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
+                    PracticeSectionHeader(
+                        icon: "clock",
+                        title: "Ongoing Practice",
+                        description: "Some slides still need more practice"
+                    )
                     
                     ScrollView {
                         // Active card
-                        VStack(alignment: .leading, spacing: 0) {
-                            // Card header
+                        VStack(alignment: .leading) {
                             HStack {
                                 Text(ongoingSession.title.isEmpty ? "Untitled Presentation" : ongoingSession.title)
                                     .font(.titleBold)
+                                
                                 Spacer()
+
                                 Text(ongoingSession.createdAt, format: .dateTime.day().month().year())
                                     .font(.bodyRegular)
                                     .foregroundStyle(.secondary)
@@ -207,7 +208,7 @@ private struct InProgressStateView: View {
                                     ForEach(uniqueSlideAttempts) { attempt in
                                         SlideRow(
                                             slideName: "Slide \(attempt.slideNumber)",
-                                            status: attempt.fillerCount > 1 ? .needsPractice : .good,
+                                            status: attempt.fillerCount > 3 ? .needsPractice : .good,
                                             fillerCount: attempt.fillerCount,
                                             presentationID: ongoingSession.id,
                                             slideNumber: attempt.slideNumber
@@ -215,9 +216,11 @@ private struct InProgressStateView: View {
                                     }
                                 }
                             }
+                            
                             Divider()
                                 .padding(.horizontal, 24)
-                            // Hint + CTA footer
+                            
+                            // [TODO] - Need to re-adjust with real data
                             HStack(spacing: 12) {
                                 Image(systemName: "info.circle")
                                     .foregroundStyle(.secondary)
@@ -298,45 +301,83 @@ private struct InProgressStateView: View {
                         .background(Color(NSColor.controlBackgroundColor),
                                     in: RoundedRectangle(cornerRadius: Radius.largeCornerSize))
                         .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 40)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        
                     }
+                    .frame(width: geo.size.width * 0.6)
                 }
-                .frame(width: geo.size.width * 0.6)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 40)
                 
                 Divider()
                 
                 // MARK: Right column — Completed Practice
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Completed Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
+                    PracticeSectionHeader(
+                        icon: "checkmark.circle",
+                        title: "Completed Practice",
+                        description: "All slides are performing well"
+                    )
+                    .padding(.horizontal, 32)
                     
                     ScrollView {
-                        VStack(spacing: 12) {
-                            if completedSessions.isEmpty {
-                                Text("No completed practice sessions yet.")
+                        if completedSessions.isEmpty {
+                            VStack(alignment: .center , spacing: 12) {
+                                Spacer().frame(height: 40)
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.system(size: 32))
+                                    .foregroundStyle(.tertiary)
+                                Text("No completed practice sessions yet")
                                     .font(.bodyRegular)
                                     .foregroundStyle(.secondary)
-                                    .padding(.top, 16)
-                            } else {
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 32)
+                        } else {
+                            VStack(spacing: 12) {
                                 ForEach(completedSessions) { session in
                                     CompletedSessionCardWrapper(session: session)
                                 }
                             }
+                            .padding(.horizontal, 32)
+                            .padding(.bottom, 40)
                         }
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 40)
                     }
                 }
-                .frame(width: geo.size.width * 0.4)
+                .frame(maxWidth: geo.size.width > 600 ? geo.size.width * 0.4 : .infinity)
             }
         }
     }
 }
 
+// MARK: - Practice Section Header
+private struct PracticeSectionHeader: View {
+    let icon: String
+    let title: String
+    let description: String
+    
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Color.Brand.primary)
+                .frame(width: 52, height: 52)
+                .background(
+                    Color.Brand.primary.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.titleBold)
+                    .foregroundStyle(.primary)
+                
+                Text(description)
+                    .font(.bodyRegular)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
 // MARK: - Finished State
 
 private struct FinishedStateView: View {
@@ -348,10 +389,12 @@ private struct FinishedStateView: View {
         GeometryReader { geo in
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Ongoing Practice")
-                        .font(.titleBold)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 32)
+                    PracticeSectionHeader(
+                        icon: "clock.arrow.circlepath",
+                        title: "Ongoing Practice",
+                        description: "No active practice session right now"
+                    )
+                    .padding(.horizontal, 32)
                     
                     VStack(spacing: 24) {
                         Spacer()
@@ -403,16 +446,12 @@ private struct FinishedStateView: View {
                 
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Completed Practice")
-                            .font(.titleBold)
-                            .foregroundStyle(.secondary)
-//                        Spacer()
-//                        Button(action: { }) {
-//                            Text("View All >")
-//                                .font(.title3Regular)
-//                                .foregroundStyle(.secondary)
-//                        }
-//                        .buttonStyle(.plain)
+                        PracticeSectionHeader(
+                            icon: "checkmark.circle",
+                            title: "Completed Practice",
+                            description: "Review your completed practice sessions"
+                        )
+                        .padding(.horizontal, 32)
                     }
                     .padding(.horizontal, 32)
                     
@@ -440,7 +479,6 @@ private struct FinishedStateView: View {
 }
 
 // MARK: - Slide Row (replaces OverviewRow)
-
 private struct SlideRow: View {
     let slideName: String
     let status: SlideStatus
@@ -461,18 +499,11 @@ private struct SlideRow: View {
                 
                 Spacer()
                 
-                // Status pill
-                Label(status.label, systemImage: status.icon)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(status.color)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(status.color.opacity(0.15), in: Capsule())
+                StatusBadge(fillerCount: fillerCount)
                 
-                // Filler count
                 Text("\(fillerCount) Filler")
                     .font(.bodyRegular)
-                    .foregroundStyle(status == .needsPractice ? .red : .primary)
+                    .foregroundStyle(fillerCount > 3 ? .red : .primary)
                     .frame(width: 64, alignment: .trailing)
                 
                 Image(systemName: Icon.rightArrow)
@@ -488,7 +519,6 @@ private struct SlideRow: View {
 }
 
 // MARK: - Completed Session Card
-
 private struct CompletedSessionCard: View {
     let title: String
     let date: String
@@ -530,6 +560,7 @@ private struct CompletedSessionCard: View {
                 
                 Spacer()
                 
+                // Progress metric display column
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("PROGRESS")
                         .font(.caption)
@@ -539,7 +570,6 @@ private struct CompletedSessionCard: View {
                     HStack(spacing: 4) {
                         Text(progressArrow)
                             .foregroundStyle(progressColor)
-                        
                         Text("\(progressValue)%")
                             .foregroundStyle(.primary)
                     }
@@ -561,7 +591,7 @@ private struct CompletedSessionCard: View {
         .buttonStyle(.plain)
     }
 }
-
+    
 // MARK: - Completed Session Card Wrapper
 
 private struct CompletedSessionCardWrapper: View {
@@ -594,8 +624,6 @@ private struct CompletedSessionCardWrapper: View {
         )
     }
 }
-
-// MARK: - Presentation Title Prompt (unchanged)
 
 private struct PresentationTitlePrompt: View {
     @Binding var title: String
@@ -655,7 +683,6 @@ private struct PresentationTitlePrompt: View {
         onSave(trimmedTitle)
     }
 }
-
 
 #Preview {
     HomeView(recordingVM: RecordingViewModel())

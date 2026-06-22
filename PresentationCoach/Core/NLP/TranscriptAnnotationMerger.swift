@@ -1,10 +1,63 @@
 import Foundation
 
 struct TranscriptAnnotationMerger {
+
+    // ── Hesitation sounds ────────────────────────────────────────────────────
+    // These are non-word vocalizations. A [filler] token must NOT be injected
+    // immediately after one of these — the hesitation IS already the filler event.
+    // Real-word fillers ("tuh", "kan", "gitu" …) are NOT in this set, so a
+    // swallowed filler detected after them is still eligible for injection.
+    private static let hesitationSounds: Set<String> = [
+        "e", "m", "eh", "em", "emm", "eee", "eeee", "eeeee",
+        "ah", "ahh", "oh", "ohh", "um", "uhh", "hm", "hmm",
+        "uh", "uhm", "umm",
+    ]
+
+    /// Returns true when the word is a non-word hesitation sound (including
+    /// any all-same-char repetition of vowels/nasals like "eeeee", "hmmm").
+    private func isHesitationFiller(_ word: String) -> Bool {
+        let w = word
+            .trimmingCharacters(in: .punctuationCharacters)
+            .lowercased()
+        if Self.hesitationSounds.contains(w) { return true }
+        // Repetition sounds: single unique char from the hesitation set
+        let chars = Set(w)
+        let hesChars: Set<Character> = ["e", "a", "o", "u", "h", "m", "n"]
+        return chars.count == 1 && !chars.isDisjoint(with: hesChars)
+    }
+
+    /// Returns true when adding a [filler] token RIGHT NOW would create a
+    /// disallowed back-to-back filler sequence, given the current tail of `merged`.
+    ///
+    /// Disallowed predecessors:
+    ///   • Another [filler] token                     → [filler][filler] bad
+    ///   • A stretched word  ("presentasi...")        → stretch[filler] bad
+    ///   • A hesitation-sound filler ("um", "eh" …)  → um[filler] bad
+    ///
+    /// Allowed predecessors:
+    ///   • A real-word filler ("tuh", "kan", "gitu")  → kan[filler] ok
+    ///   • Any normal (non-filler) word               → word[filler] ok
+    private func wouldCreateConsecutiveFiller(merged: [HighlightedSegment]) -> Bool {
+        guard let prev = merged.last else { return false }
+
+        // Previous token is itself a [filler] injection
+        if prev.word == "[filler]" { return true }
+
+        if prev.isFiller {
+            // Stretched word (e.g. "presentasi...")
+            if prev.word.hasSuffix("...") { return true }
+            // Hesitation sound filler (e.g. "um", "eee")
+            if isHesitationFiller(prev.word) { return true }
+        }
+
+        return false
+    }
+
     func merge(
         textResult: FillerResult,
         wordSegments: [WordSegment],
-        audioEvents: [FillerEvent]
+        audioEvents: [FillerEvent],
+        secondPass: SecondPassResult = .empty
     ) -> [HighlightedSegment] {
         print("DEBUG TranscriptAnnotationMerger: Merging \(textResult.highlighted.count) words, \(wordSegments.count) whisper segments, \(audioEvents.count) audio events.")
         let words = textResult.highlighted.map {
@@ -50,44 +103,63 @@ struct TranscriptAnnotationMerger {
             // ── Gap-Based Swallowed Filler Detection ─────────────────────────
             if i > 0 {
                 let prevWord = alignedWords[i - 1]
-                let prevEnd = prevWord.end
-                let gap = word.start - prevEnd
+                let prevEnd  = prevWord.end
+                let gap      = word.start - prevEnd
 
-                // MARK: - FIX 5a
-                // Do not inject a gap-based [filler] immediately after a word that is
-                // already a dict/NLP filler (e.g. "hmm", "um", "ya"). The filler token
-                // for that hesitation sound was already placed by the NLP path. Adding
-                // another [filler] in the subsequent gap would double-count it.
-                //
-                // Exception: if the preceding filler is a stretch ("presentasi..."),
-                // the gap after it may still contain a separate swallowed filler.
-                let prevIsDictFiller = prevWord.segment.isFiller
-                    && !prevWord.segment.word.hasSuffix("...")
+                // Suppress if the previous word is a hesitation filler, a stretch,
+                // or already a [filler] token. Real-word fillers ("tuh", "kan") are
+                // allowed to be followed by a [filler].
+                let prevBlocksGapFiller =
+                    prevWord.segment.word == "[filler]"
+                    || (prevWord.segment.isFiller && prevWord.segment.word.hasSuffix("..."))
+                    || (prevWord.segment.isFiller && isHesitationFiller(prevWord.segment.word))
 
-                if gap > 0.4
-                    && !prevIsDictFiller
-                    && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents)
-                {
-                    let pauseInGap = audioEvents
-                        .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
-                        .max(by: { $0.end < $1.end })
-                    let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                if gap > 0.4 && !prevBlocksGapFiller && !wouldCreateConsecutiveFiller(merged: merged) {
 
-                    let separatorCount = audioEvents.filter {
-                        $0.type == .shortSilence &&
-                        $0.start >= postPauseStart &&
-                        $0.end <= word.start
-                    }.count
-                    // Cap to exactly 1 filler per gap to avoid UI clutter
-                    let fillerCount = 1
-                    print("DEBUG TranscriptAnnotationMerger: Detected swallowed filler in gap [\(String(format: "%.2f", prevEnd))-\(String(format: "%.2f", word.start))]s (post-pause start: \(String(format: "%.2f", postPauseStart))s, separators: \(separatorCount) → \(fillerCount) filler(s))")
-                    for _ in 0..<fillerCount {
+                    // ── Second-pass VAD decision ─────────────────────────────
+                    let hasConfirmed = secondPass.confirmedFillers.contains {
+                        $0.start < word.start && $0.end > prevEnd
+                    }
+                    let wasAnalyzed = secondPass.analyzedRanges.contains {
+                        $0.start < word.start && $0.end > prevEnd
+                    }
+
+                    if hasConfirmed {
+                        // Second-pass VAD found non-lexical audio in this gap → inject.
+                        // We still honour any pause event inside the gap to push the
+                        // filler token to the right start position.
+                        let pauseInGap = audioEvents
+                            .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
+                            .max(by: { $0.end < $1.end })
+                        let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                        print("DEBUG TranscriptAnnotationMerger: ✅ 2nd-pass confirmed filler in gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s")
                         merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
+
+                    } else if !wasAnalyzed
+                        && !isGapCoveredBySilence(start: prevEnd, end: word.start, audioEvents: audioEvents)
+                    {
+                        // No second-pass data for this gap → fall back to timing heuristic.
+                        let pauseInGap = audioEvents
+                            .filter { $0.type == .pause && $0.end > prevEnd && $0.start < word.start }
+                            .max(by: { $0.end < $1.end })
+                        let postPauseStart = pauseInGap.map { min($0.end, word.start) } ?? prevEnd
+                        let separatorCount = audioEvents.filter {
+                            $0.type == .shortSilence && $0.start >= postPauseStart && $0.end <= word.start
+                        }.count
+                        print("DEBUG TranscriptAnnotationMerger: Heuristic filler in gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s (no 2nd-pass data, separators: \(separatorCount))")
+                        merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: postPauseStart, end: word.start))
+
+                    } else if wasAnalyzed && !hasConfirmed {
+                        // Second-pass analysed and REJECTED this gap → suppress heuristic.
+                        print("DEBUG TranscriptAnnotationMerger: ❌ 2nd-pass rejected gap [\(String(format: "%.2f", prevEnd))–\(String(format: "%.2f", word.start))]s — no filler injected.")
                     }
                 }
             }
 
             // ── Absorbed-Filler Detection (next-word timestamp inflation) ─────
+            // Only fires when the preceding word is a REAL-WORD filler (e.g. "tuh",
+            // "kan"). Hesitation sounds like "um" are already the filler; injecting
+            // another [filler] after them would double-count.
             if i > 0 {
                 let prevWord = alignedWords[i - 1]
                 let compressedGap = word.start - prevWord.end
@@ -95,31 +167,35 @@ struct TranscriptAnnotationMerger {
                 let letters = word.segment.word.filter { $0.isLetter }.count
                 let letterCount = Double(max(1, letters))
                 let wordRatio = wordDuration / letterCount
-                if prevWord.segment.isFiller
+
+                let prevIsRealWordFiller = prevWord.segment.isFiller
                     && !prevWord.segment.word.hasSuffix("...")
+                    && !isHesitationFiller(prevWord.segment.word)
+                    && prevWord.segment.word != "[filler]"
+
+                if prevIsRealWordFiller
                     && compressedGap <= 0.15
                     && letters > 1
                     && wordRatio > absorbedFillerRatioThreshold
+                    && !wouldCreateConsecutiveFiller(merged: merged)
                 {
-                    print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-NLP-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
+                    print("DEBUG TranscriptAnnotationMerger: Suspected absorbed filler before [\(word.segment.word)] (post-real-word-filler, ratio: \(String(format: "%.3f", wordRatio))s/char)")
                     merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.start, end: word.start))
                 }
             }
 
-            // MARK: - FIX 1
-            // Redistribution target: FillerWordDetector detected that a filler was
-            // absorbed into THIS word's Whisper timestamp (via Duration Redistribution).
-            // Inject [filler] immediately before the word itself.
-            //
-            // We use the original word index in textResult.highlighted, which equals
-            // the position of `word.segment` in the original `words` array built from
-            // textResult. Because `alignedWords` is constructed via zip(words, wordSegments),
-            // the index `i` into alignedWords corresponds to the same index in `words`.
-            if textResult.redistributionFillerIndices.contains(i) {
+            // ── Redistribution target (FIX 1) ────────────────────────────────
+            // FillerWordDetector detected that a filler was absorbed into THIS
+            // word's Whisper timestamp. Inject [filler] immediately before it,
+            // but only if this wouldn't produce a back-to-back filler sequence.
+            if textResult.redistributionFillerIndices.contains(i),
+               !wouldCreateConsecutiveFiller(merged: merged)
+            {
                 print("DEBUG TranscriptAnnotationMerger: Injecting [filler] before [\(word.segment.word)] (Duration Redistribution target at index \(i))")
                 merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.start, end: word.start))
             }
 
+            // Append the word itself
             merged.append(
                 HighlightedSegment(
                     word: word.segment.word,
@@ -129,9 +205,10 @@ struct TranscriptAnnotationMerger {
                 )
             )
 
-            if word.segment.isFiller && word.segment.word.hasSuffix("...") {
-                merged.append(HighlightedSegment(word: "[filler]", isFiller: true, start: word.end, end: word.end + 0.1))
-            }
+            // NOTE: We intentionally do NOT inject a trailing [filler] after
+            // every stretched word ("presentasi..."). The stretch suffix already
+            // communicates the hesitation; a second [filler] token would be
+            // redundant and violates the consecutive-filler rule.
         }
 
         if alignedWords.count < words.count {
@@ -152,7 +229,10 @@ struct TranscriptAnnotationMerger {
         //      audio event's end time or the end of the last silence window).
         //   3. The trailing window is not fully covered by silence.
         //   4. The trailing window is long enough to contain a filler (> 0.3s of sound).
-        if let lastAligned = alignedWords.last {
+        //   5. The last segment in `merged` is not already a filler token/stretch.
+        if let lastAligned = alignedWords.last,
+           !wouldCreateConsecutiveFiller(merged: merged)
+        {
             let lastEnd = lastAligned.end
             // Approximate the recording end from the latest audio event timestamp.
             let recordingEnd = audioEvents.map { $0.end }.max() ?? lastEnd

@@ -127,12 +127,14 @@ struct Waveform: View {
             // Time labels — only in scrubber mode
             if interactive {
                 HStack {
-                    Text(formatTime(displayTime))
+                    Text(displayTime.asDurationString)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(isScrubbing ? .primary : .secondary)
                         .animation(.none, value: displayTime)
+                    
                     Spacer()
-                    Text(formatTime(duration))
+                    
+                    Text(duration.asDurationString)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -141,16 +143,10 @@ struct Waveform: View {
     }
 
     // MARK: - Helpers
-
     private func paddedSamples(count: Int) -> [Float] {
         if samples.isEmpty { return Array(repeating: 0, count: count) }
         if samples.count >= count { return Array(samples.suffix(count)) }
         return Array(repeating: 0, count: count - samples.count) + samples
-    }
-
-    private func formatTime(_ time: TimeInterval) -> String {
-        let t = max(0, Int(time))
-        return String(format: "%d:%02d", t / 60, t % 60)
     }
 }
 
@@ -159,19 +155,6 @@ struct Waveform: View {
 private extension CGFloat {
     func clamped(to range: ClosedRange<CGFloat>) -> CGFloat {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
-    }
-}
-
-private extension View {
-    /// Applies a gesture only when `condition` is true, so the view doesn't
-    /// accidentally intercept scroll events in non-interactive mode.
-    @ViewBuilder
-    func gestureIf<G: Gesture>(_ condition: Bool, gesture: G) -> some View {
-        if condition {
-            self.gesture(gesture)
-        } else {
-            self
-        }
     }
 }
 

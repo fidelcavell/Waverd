@@ -2,11 +2,18 @@ import AVFoundation
 import CoreML
 import Foundation
 
+protocol AudioFillerDetecting: AnyObject {
+    func start()
+    func process(_ event: AudioBufferEvent)
+    func stop() -> [FillerEvent]
+    func reset()
+}
+
 final class SileroAudioFillerDetector: AudioFillerDetecting {
     private let processingQueue = DispatchQueue(label: "PresentationCoach.SileroAudioFillerDetector", qos: .userInitiated)
 
     // Silero model and states
-    private static var sharedModel: MLModel?
+    static var sharedModel: MLModel?
     private var hiddenState: MLMultiArray?
     private var cellState: MLMultiArray?
 

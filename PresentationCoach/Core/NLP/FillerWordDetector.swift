@@ -122,6 +122,13 @@ struct FillerWordDetector {
             }
         }
 
+        // Reverse map: Whisper segment index → NLP token index.
+        // Used by the redistribution check to find the NLP token for the NEXT segment.
+        let segmentToTokenMap: [Int: Int] = Dictionary(
+            tokenSegmentMap.map { (tokenIdx, segIdx) in (segIdx, tokenIdx) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
         // Now evaluate acoustic stretch for each mapped token, and detect
         // redistribution targets (the NEXT token gets the filler injection flag).
         var redistributionFillerIndices: Set<Int> = []
@@ -196,10 +203,15 @@ struct FillerWordDetector {
                 if redistributedDuration >= 0.7 && redistributedRatio >= (stretchThresholdRatio * 0.9) {
                     print("DEBUG AcousticStretch: Duration Redistribution: '\(cleanToken)' actual=\(String(format: "%.2f", duration))s + stolen=\(String(format: "%.2f", stolenDuration))s from '\(nextWord)' → total=\(String(format: "%.2f", redistributedDuration))s, ratio=\(String(format: "%.3f", redistributedRatio)) (threshold=\(String(format: "%.3f", stretchThresholdRatio))) → Redistribution filler before '\(nextWord)'")
 
-                    // Find the NLP token index that corresponds to the CURRENT Whisper segment.
-                    // That token should receive the stretch suffix (...) because the user likely
-                    // stretched it, but Whisper gave the timestamp duration to the NEXT word.
+                    // Mark the CURRENT token as stretched (it was elongated by the swallowed filler).
                     directStretchIndices.insert(tokenIdx)
+
+                    // Mark the NEXT token so the merger injects [filler] immediately before it.
+                    // The next token's NLP index is looked up via the inverse segment→token map.
+                    if let nextTokenIdx = segmentToTokenMap[nextSegIdx] {
+                        redistributionFillerIndices.insert(nextTokenIdx)
+                        print("DEBUG AcousticStretch: Queued redistributionFillerIndex \(nextTokenIdx) for token before '\(nextWord)'")
+                    }
                 }
             }
         }

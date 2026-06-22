@@ -16,20 +16,20 @@ struct BottomTranscript: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var recordingVM: RecordingViewModel
     
-    var fillerRate: Int {
+    private var fillerRate: Int {
         guard session.totalWords > 0 else { return 0 }
         return Int((Double(session.fillerCount) / Double(session.totalWords)) * 100)
     }
     
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 24) {
+            HStack(spacing: 12) {
                 MetricCard(value: "\(fillerRate)%", label: "Filler rate")
-                MetricCard(value: "\(session.totalWords)", label: "Total kata")
+                MetricCard(value: "\(session.totalWords)", label: "Total words")
                 MetricCard(value: "\(session.fillerCount)", label: "Total filler", showChevron: true, action: {onFillerSummaryTapped?()})
             }
             
-            AudioPlayback(player: audioPlayer, fillerEvents: session.fillerEvents, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
+            AudioPlayback(audioPlayer: audioPlayer, highlightedSegments: session.highlightedSegments, slideAttempts: session as? SlideAttempt != nil ? [session as! SlideAttempt] : [])
             
             if hasPracticeButton {
                 Button {
@@ -45,19 +45,19 @@ struct BottomTranscript: View {
                     }
                     router.path.append(RecordingRoute.practice)
                 } label: {
-                    Text("Practice This Section Again")
+                    Text("Practice Again")
+                        .font(.bodyMedium)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
+                            .fill(Color.Brand.primary))
                 }
-                .background(RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
-                    .fill(Color.Brand.primary))
                 .buttonStyle(.plain)
                 .disabled(recordingVM.isBackgroundProcessing)
             }
         }
-        .padding(.horizontal, 32)
-        .padding(.vertical, 24)
+        .padding()
         .floatingCard(padding: 0)
     }
 }
@@ -74,26 +74,26 @@ private struct MetricCard: View {
             action?()
         }) {
             HStack {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(value)
-                        .font(.largeTitleBold)
+                        .font(.title2Bold)
                     
                     Text(label)
-                        .font(.title3Regular)
+                        .font(.bodyMedium)
                         .foregroundColor(.secondary)
                 }
                 Spacer()
                 
                 if showChevron {
-                    Image(systemName: Icon.rightArrow) // Kept your custom Icon!
-                        .font(.largeTitleRegular)
+                    Image(systemName: Icon.rightArrow)
+                        .font(.title3Regular)
                         .foregroundColor(.secondary.opacity(0.3))
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
-            .floatingCardInside(padding: 16)
+            .floatingCardInside(padding: 10)
         }
         .buttonStyle(.plain)
     }

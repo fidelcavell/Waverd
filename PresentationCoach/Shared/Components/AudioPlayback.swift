@@ -4,19 +4,20 @@
 //
 //  Created by Fidel Fausta Cavell on 07/06/26.
 //
+
 import SwiftUI
 
 struct AudioPlayback: View {
-    let player: AudioPlayer
-    let fillerEvents: [FillerEvent]
+    let audioPlayer: AudioPlayer
+    let highlightedSegments: [HighlightedSegment]
     let slideAttempts: [SlideAttempt]
     
     var body: some View {
         HStack(spacing: 16) {
             Button {
-                player.playPause()
+                audioPlayer.playPause()
             } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: audioPlayer.isPlaying ? Icon.pause : Icon.play)
                     .font(.bodyRegular)
                     .padding(12)
                     .background(Color(.lightGray).opacity(0.15))
@@ -26,24 +27,32 @@ struct AudioPlayback: View {
             
             // Audio wave indicator
             AudioTrack(
-                fillerEvents: fillerEvents,
-                currentTime: player.currentTime,
-                duration: player.duration,
-                onSeek: { player.seek(to: $0) },
+                highlightedSegments: highlightedSegments,
+                currentTime: audioPlayer.currentTime,
+                duration: audioPlayer.duration,
+                onSeek: { audioPlayer.seek(to: $0) },
                 slideAttempts: slideAttempts
             )
         }
         .padding()
-        // [TODO] - Need to refine more
-        .background(Color(.controlBackgroundColor))
-        .cornerRadius(12)
+        // Premium card backdrop design
+        .background(
+            RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
+                .fill(Color(.windowBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.mediumCornerSize)
+                .stroke(Color.primary.opacity(0.05), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.06), radius: 8, x: 0, y: 4)
     }
 }
 
 #Preview {
     AudioPlayback(
-        player: AudioPlayer(),
-        fillerEvents: [],
+        audioPlayer: AudioPlayer(),
+        highlightedSegments: [],
         slideAttempts: []
     )
+    .padding()
 }
